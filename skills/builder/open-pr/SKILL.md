@@ -15,8 +15,8 @@ compatibility: >-
   verification table's rows are looked at off simulator screenshots and written in the looked-at row
   format. Without git.trunk, read the repo's default branch from `gh repo view` and say which base
   you picked. With git.release null, the trunk is also the release branch and the § Variants
-  catch-up does not run. With issues.ladder null, no rung changes and the status ask is skipped in
-  one line.
+  catch-up does not run. With issues.ladder null, the repo declares no rungs, and the rung rows are
+  skipped in one line.
 metadata:
   suite: captain-phil
   hand: builder
@@ -59,11 +59,10 @@ Where the repo answers no `checks` block, run whatever its package manifest defi
 ## 4. Pick the template and fill it
 
 1. Pick by audience from `references/pr-templates.md` § Picking one, and take the reader-facing template wherever the call is close.
-2. Run `ask-issue-status` before drafting a reader-facing body, where `issues.ladder` names a file and the branch touches a surface declaring issues. It opens with one question, so a PR where nothing changed status costs a single click.
-3. Skip that ask for a fix body. An internal fix moves no rung.
-4. Say so in one line and move on where `issues.ladder` is `null` or absent. The repo tracks status somewhere this skill does not write, and `issues.doc` says where.
-5. Read every before and after value off the running app or off a check's output, per the repo's measuring rules at `verify.doc`. Where that slot is `null` or absent, the `verify-ui` skill's own bundled rules apply.
-6. Where `dev.platform` is `native`, or no probe ran, write each screen row in the looked-at format from `references/pr-templates.md` § The verification table, with the deep link and the taps that reach the screen. A check's output is still a measured row.
+2. Where `issues.ladder` names a file and the diff changes a rung in it, add one row per changed rung to the verification table: the issue, the rung it left and the rung it reached. A rung that changed with no row is a change nobody reviewing the PR can see.
+3. Say so in one line and move on where `issues.ladder` is `null` or absent. The repo tracks status somewhere this skill does not write, and `issues.doc` says where.
+4. Read every before and after value off the running app or off a check's output, per the repo's measuring rules at `verify.doc`. Where that slot is `null` or absent, the `verify-ui` skill's own bundled rules apply.
+5. Where `dev.platform` is `native`, or no probe ran, write each screen row in the looked-at format from `references/pr-templates.md` § The verification table, with the deep link and the taps that reach the screen. A check's output is still a measured row.
 
 ## 5. Open it, and keep it true
 

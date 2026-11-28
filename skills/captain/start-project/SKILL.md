@@ -121,7 +121,7 @@ The first surface declares which issues its screens answer, so the question "whe
 6. Run `checks.guard`, which enforces the rules on the declaration.
 7. Open the app's issue listing and check the rows appear grouped under the project's heading.
 
-**Skip this step where `issues.retired` is `true`.** The repo dropped the ladder on purpose, and a seed here puts back what `ask-issue-status` deleted. Skip it too where `issues.ladder` is `null`: the repo tracks status somewhere no skill writes.
+**Skip this step where `issues.retired` is `true`.** The repo dropped the ladder on purpose, and a seed here puts back the declarations it deleted. Skip it too where `issues.ladder` is `null`: the repo tracks status somewhere no skill writes.
 
 **No tracker project yet is a legal state.** Declare no issues, and record in the open-questions note that the ladder waits on the project. Come back to this step when the project exists.
 

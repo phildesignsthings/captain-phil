@@ -46,26 +46,26 @@ The installer writes `.agents/skills/<name>/` with a symlink from `.claude/skill
 
 Several skills need to know things only the repo can answer: which command starts the app, which branch a pull request goes to, where the design records live. The repo answers once in its host file, and every skill reads its answers by slot. The host file is kept in your brain repo rather than in the product repo, so the product repo stays untouched, and step 3 lists it in the brain's `captain.json`.
 
-Three templates ship in `host/templates/`. Pick the one that matches the repo, set `NAME` to the product repo's name, and paste its block from the root of the brain repo. Each writes `hosts/$NAME.json` and prints the name of the template it wrote, so you see a wrong pick straight away. Each downloads to a temporary file and moves it into place only when the fetch succeeds, so a failed fetch leaves no file behind and can simply be run again. Each refuses to overwrite an existing host file, because that file holds answers the template lacks. Move it aside first to start again.
+Three templates ship in `host/templates/`. Pick the one that matches the repo, set `NAME` to the product repo's name, and paste its block from the root of the brain repo. Each writes `hosts/$NAME.json` and prints the name of the template it wrote, so you see a wrong pick straight away. Each downloads to a temporary file and moves it into place only when the fetch succeeds, so a failed or interrupted fetch leaves no file behind and can simply be run again. Each refuses to overwrite an existing host file, because that file holds answers the template lacks. Move it aside first to start again.
 
 **Expo, React Native.** Starts with `npx expo start --ios`, checks with `tsc --build` and `npx expo lint`, screens under `src/app/`, primitives under `src/components/ui/`.
 
 ```bash
-(set -o pipefail; f="hosts/${NAME:?set NAME to the repo name}.json"; t="$f.$$"; trap 'rm -f "$t"' EXIT; mkdir -p hosts && gh api "repos/phildesignsthings/captain-phil/contents/host/templates/react-native-expo.json" \
+(set -o pipefail; f="hosts/${NAME:?set NAME to the repo name}.json"; t="$f.$$"; trap 'rm -f "$t"' EXIT INT TERM; mkdir -p hosts && gh api "repos/phildesignsthings/captain-phil/contents/host/templates/react-native-expo.json" \
   --jq .content | base64 -d > "$t" && [ -s "$t" ] && ln "$t" "$f") && grep '"template"' "hosts/$NAME.json"
 ```
 
 **React on the web.** Starts with `npm run dev` on port 5173, adds a Prettier check, routes under `src/routes/`, shadcn components under `src/components/ui/`.
 
 ```bash
-(set -o pipefail; f="hosts/${NAME:?set NAME to the repo name}.json"; t="$f.$$"; trap 'rm -f "$t"' EXIT; mkdir -p hosts && gh api "repos/phildesignsthings/captain-phil/contents/host/templates/react-web.json" \
+(set -o pipefail; f="hosts/${NAME:?set NAME to the repo name}.json"; t="$f.$$"; trap 'rm -f "$t"' EXIT INT TERM; mkdir -p hosts && gh api "repos/phildesignsthings/captain-phil/contents/host/templates/react-web.json" \
   --jq .content | base64 -d > "$t" && [ -s "$t" ] && ln "$t" "$f") && grep '"template"' "hosts/$NAME.json"
 ```
 
 **Anything else.** Sets the trunk to `main`, leaves every `checks` command, `docs.index` and `issues.retired` absent, sets the two lists, `records.design` and `surfaces.harnessMarkers`, to empty, and sets every other slot to `null`. A `null` is an answer: it says the repo has none of that thing, so a skill skips that step, says so in one line, and never asks. An absent slot means nobody answered yet, so a skill runs its fallback and offers to record what it finds. Start here when no other template is close, then replace each `null` the repo does have an answer for.
 
 ```bash
-(set -o pipefail; f="hosts/${NAME:?set NAME to the repo name}.json"; t="$f.$$"; trap 'rm -f "$t"' EXIT; mkdir -p hosts && gh api "repos/phildesignsthings/captain-phil/contents/host/templates/minimal.json" \
+(set -o pipefail; f="hosts/${NAME:?set NAME to the repo name}.json"; t="$f.$$"; trap 'rm -f "$t"' EXIT INT TERM; mkdir -p hosts && gh api "repos/phildesignsthings/captain-phil/contents/host/templates/minimal.json" \
   --jq .content | base64 -d > "$t" && [ -s "$t" ] && ln "$t" "$f") && grep '"template"' "hosts/$NAME.json"
 ```
 
@@ -77,10 +77,10 @@ A repo with no host file still works. Each skill names its fallback in its `comp
 
 The brain is the designer's own repo of taste, plans and notes, laid out however they like. Its root holds `captain.json`, which lists each product repo the designer works in and where that repo's host file is kept in the brain. A skill finds the host file through it, and falls back to the repo's `.agents/host.json` with a warning. The fallback will be removed in a future release; [Migrating from the in-repo host file](captain/README.md#migrating-from-the-in-repo-host-file) links the roadmap.
 
-From the root of the brain repo, fetch the filled template. It downloads to a temporary file and moves it into place only when the fetch succeeds, so a failed fetch leaves no file behind and can simply be run again. It refuses to overwrite an existing `captain.json`:
+From the root of the brain repo, fetch the filled template. It downloads to a temporary file and moves it into place only when the fetch succeeds, so a failed or interrupted fetch leaves no file behind and can simply be run again. It refuses to overwrite an existing `captain.json`:
 
 ```bash
-(set -o pipefail; t="captain.json.$$"; trap 'rm -f "$t"' EXIT; gh api "repos/phildesignsthings/captain-phil/contents/captain/templates/captain.json" \
+(set -o pipefail; t="captain.json.$$"; trap 'rm -f "$t"' EXIT INT TERM; gh api "repos/phildesignsthings/captain-phil/contents/captain/templates/captain.json" \
   --jq .content | base64 -d > "$t" && [ -s "$t" ] && ln "$t" captain.json) && cat captain.json
 ```
 

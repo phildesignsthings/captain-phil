@@ -44,6 +44,7 @@ The short version: find the tests folder, read the plan, survey the repo's test 
 
 - **Test what was decided, not what you would have built.** Every flow traces to a line in the plan, the gate or the spec. Where the source is unclear or contradicts itself, ask the designer, and fill no gap with your own view of the feature.
 - **Every pass line is measurable:** text visible, a request made, a status code, an exit code, a count, a number under a limit. "Works well" and "feels fast" are not checks.
+- **Every control of a kind gets its own flow.** Where a behaviour covers a set of controls, such as each toggle on a settings screen, write one flow per control: click that one and read its own resulting state. A sample of one lets a bug in any other control pass.
 - **The test plan lives in the brain, never on the build's branch.** A change cannot edit its own checks. A spec file the repo needs lands on the base branch in its own reviewed change, before the build starts.
 - **A source missing what a field needs gets bounced, not guessed at.** Name the missing field and ask for it.
 - **Write only into the brain,** after a yes, and never into the product repo. Into the tests folder, only the move in step 6.
@@ -84,8 +85,9 @@ A test plan written without this survey guesses at the stack, and the guesses tu
 Write the card in the shape `references/test-card.md` gives: build, workdir, start, tier, flows, out of scope, and a budget for an explore tier.
 
 1. Write one flow per behaviour from step 2, with its steps in order and one `pass:` line.
-2. Add one flow for the obvious way it fails, such as bad input, an empty state or no network, where the source covers that case.
-3. List what is out of scope in plain words, so "didn't test" in the report is honest.
+2. Where a behaviour covers a set of controls, list every interactive control in the set from the survey, and write one flow per control, named for it. Each one clicks that control and reads that control's resulting state.
+3. Add one flow for the obvious way it fails, such as bad input, an empty state or no network, where the source covers that case.
+4. List what is out of scope in plain words, so "didn't test" in the report is honest.
 
 ### 5. Read it as the builder
 
@@ -111,6 +113,6 @@ Tell the designer the file's path, the flow count and the tier, and that the bui
 | You need | Read |
 |---|---|
 | Where the brain is, the `plans` slot's states, the product's entry and its host file | `references/captain-lookup.md` |
-| The card's fields, what makes a pass line measurable, a flow with no browser, and the bounce message | `references/test-card.md` |
+| The card's fields, what makes a pass line measurable, a set of controls, a flow with no browser, and the bounce message | `references/test-card.md` |
 | The review that judges the build against this card | the `review-build` skill |
 | The run that tests a build against this card | the `qa-run` skill |

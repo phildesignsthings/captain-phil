@@ -42,7 +42,7 @@ The short version: pin the commit, make a fresh worktree at it, read the rules f
 - **Read-only.** Never push, commit, merge, approve, or comment on the pull request. The designer posts what they choose to.
 - **Never review in the main checkout.** Use a fresh worktree at the pinned commit, or read through git objects.
 - **Every finding has a severity and a place:** `important`, `nit` or `pre-existing`, with file and line, plus the command or the steps that show it. No place, no finding.
-- **Three rounds, then the designer.** Where the same check fails a third time, stop and hand it to them. There is no fourth round.
+- **Three rounds per branch, then the designer.** Where the same check fails a third time on one branch, stop and hand it to them. There is no fourth round.
 - **Never write "looks good".** A clean review says what it checked.
 
 ## Steps
@@ -62,9 +62,9 @@ Where any rule is missing, follow `references/permission-rule.md`:
 
 ### 3. Pin the commit and the round
 
-1. Resolve what the designer named to one SHA (`git rev-parse <ref>`). For a pull request, read its head and its base.
+1. Resolve what the designer named to one SHA (`git rev-parse <ref>`), and to the branch it is on. For a pull request, read its head, its head branch and its base. For a bare commit, take the one branch `git branch -r --contains <sha>` lists, and ask the designer where it lists none or several.
 2. Resolve the base: the pull request's base, then `git.trunk`, then the remote's default branch. Run `git fetch` first, and diff against `origin/<base>`, never a local branch that can lag.
-3. Count the round from the reports in `<plans>/reviews/` for this test plan. Where there is nowhere to save reports, ask the designer which round this is. A fourth round stops here, under the three-rounds rule.
+3. Count the round per branch, from the reports in `<plans>/reviews/` for this test plan and this branch, as `references/review-report.md` § Rounds names them. A review of another branch against the same test plan does not count. Where there is nowhere to save reports, ask the designer which round this is. A fourth round stops here, under the three-rounds rule.
 4. Make a fresh worktree at the SHA: `git worktree add --detach <scratch folder>/review-<short sha> <sha>`, in a scratch folder outside the repo.
 
 ### 4. Read the rules from outside the change
@@ -94,7 +94,7 @@ Where the test plan names a tier, run `qa-run` on the pinned SHA, and fold its f
 ### 7. Report and clean up
 
 1. Write the report in the shape `references/review-report.md` gives, and show it to the designer.
-2. Save it as `<plans>/reviews/<test plan name>-r<round>.md`.
+2. Save it as `<plans>/reviews/<test plan name>--<branch>-r<round>.md`, with each `/` in the branch name written as `-`.
 3. Remove the worktree (`git worktree remove <path>`), and delete any copy of the source a reviewer made inside the repo.
 4. Where a miss turns up, follow `references/review-report.md` § Misses become rules.
 
