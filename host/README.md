@@ -87,7 +87,7 @@ Every slot below names the skills that read it. A slot no skill reads is a slot 
 | `issues.tracker` | `start-project`, `plan-it`, `freeze-memory` |
 | `issues.ladder` | `open-pr`, `new-surface`, `start-project` |
 | `issues.retired` | `new-surface`, `start-project` |
-| `issues.ask` | None. It stays so a host file that sets it still validates, and a future release deletes it |
+| `issues.ask` | None. It stays so a host file that sets it still validates. The slot will be removed in a future release; see the roadmap: https://github.com/phildesignsthings/captain-phil/projects |
 | `issues.doc` | `open-pr`, `new-surface`, `start-project` |
 | `verify.mcp` | `verify-ui`, `wrap-gate`, `decision-request`, `add-primitive` |
 | `verify.probes`, `verify.agent` | `verify-ui`, `record-design` |
