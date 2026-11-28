@@ -13,14 +13,14 @@ This file is the suite's manual. It installs with the `articles` skill into ever
 
 ## Where to start
 
-1. Put a `captain.json` at the root of your brain repo, the repo that holds your taste, plans and notes. It lists each product repo with the place its host file is kept, and names your taste overrides file. [Step 3 of the README's install](https://github.com/phildesignsthings/captain-phil#step-3-the-brains-captainjson) fetches a filled template. Without it, a skill reads the repo's own `.agents/host.json` with a warning for one release, and runs its fallback where the repo has none.
+1. Put a `captain.json` at the root of your brain repo, the repo that holds your taste, plans and notes. It lists each product repo with the place its host file is kept, and names your taste overrides file. [Step 3 of the README's install](https://github.com/phildesignsthings/captain-phil#step-3-the-brains-captainjson) fetches a filled template. Without it, a skill reads the repo's own `.agents/host.json` with a warning, and runs its fallback where the repo has none. A future release stops reading `.agents/host.json`.
 2. Invoke `captain-phil-mode` at the start of a session. It loads the default taste with the overrides your `captain.json` names, and turns on checklists that call the matching skill before a question, a commit or a hand-back, so most skills run without being named.
 3. Invoke `confirm-scope` with a request written in prose, where the mode is not on. It reads the request back and waits for a go.
 4. Invoke a skill by name where the moment is clear, such as `open-pr` to raise the work or `verify-ui` to check a screen rendered.
 
 ## The host file
 
-Several skills need to know things only the repo can answer: which command starts the app, which branch a pull request goes to, where the design records live. The repo answers once in its host file, and every skill reads its answers by slot. The host file is kept in the designer's brain repo, and a skill finds it through the brain's `captain.json`, as each skill's `references/captain-lookup.md` describes. For one release, a repo's own `.agents/host.json` still works as a fallback, with a warning.
+Several skills need to know things only the repo can answer: which command starts the app, which branch a pull request goes to, where the design records live. The repo answers once in its host file, and every skill reads its answers by slot. The host file is kept in the designer's brain repo, and a skill finds it through the brain's `captain.json`, as each skill's `references/captain-lookup.md` describes. A repo's own `.agents/host.json` still works as a fallback, with a warning, until a future release removes it.
 
 - **A slot with a value** is the repo's answer, and the skill uses it.
 - **A `null` slot** means the repo has none of that thing, so the skill skips the step and says so in one line.

@@ -62,7 +62,7 @@ Three templates ship in `host/templates/`. Pick the one that matches the repo, s
   --jq .content | base64 -d > "hosts/${NAME:?set NAME to the repo name}.json") && grep '"template"' "hosts/$NAME.json"
 ```
 
-**Anything else.** Sets the trunk to `main` and leaves every other slot empty, the checks included, rather than guessing them. Start here when no other template is close, then fill the slots the repo can answer.
+**Anything else.** Sets the trunk to `main`, leaves every `checks` command, `docs.index` and `issues.retired` absent, and sets every other slot to `null`. A `null` is an answer: it says the repo has none of that thing, so a skill skips that step, says so in one line, and never asks. An absent slot means nobody answered yet, so a skill runs its fallback and offers to record what it finds. Start here when no other template is close, then replace each `null` the repo does have an answer for.
 
 ```bash
 (set -C; mkdir -p hosts && gh api repos/phildesignsthings/captain-phil/contents/host/templates/minimal.json \
@@ -77,11 +77,11 @@ A repo with no host file still works. Each skill names its fallback in its `comp
 
 The brain is the designer's own repo of taste, plans and notes, laid out however they like. Its root holds `captain.json`, which lists each product repo the designer works in and where that repo's host file is kept in the brain. A skill finds the host file through it, and falls back to the repo's `.agents/host.json` with a warning for one release.
 
-From the root of the brain repo, fetch the filled template. It refuses to overwrite an existing `captain.json`:
+From the root of the brain repo, fetch the filled template. It downloads to a temporary file and moves it into place only when the fetch succeeds, so a failed fetch leaves no file behind and can simply be run again. It refuses to overwrite an existing `captain.json`:
 
 ```bash
-(set -C; gh api repos/phildesignsthings/captain-phil/contents/captain/templates/captain.json \
-  --jq .content | base64 -d > captain.json) && cat captain.json
+(set -o pipefail; t="captain.json.$$"; trap 'rm -f "$t"' EXIT; gh api "repos/phildesignsthings/captain-phil/contents/captain/templates/captain.json" \
+  --jq .content | base64 -d > "$t" && [ -s "$t" ] && ln "$t" captain.json) && cat captain.json
 ```
 
 Edit its values to match the brain, then point sessions started outside the brain at it. [The brain index spec](captain/README.md) gives the pointer file, the `CAPTAIN_BRAIN` variable, each slot's meaning, and how to move a host file into the brain.
@@ -109,9 +109,9 @@ The manual is [the articles](skills/whole-sloop/articles/references/articles.md)
 **What v1 adds.** v1 lets any designer drive the suite from their own brain repo, with Phil's taste as the default.
 
 - **The brain's `captain.json`.** One index file at the root of your brain lists each product repo and the place its host file is kept, plus your taste overrides, plans folder and tools. Every skill that reads the host file finds it through `captain.json`, and an offer to record an answer writes to the brain, never into the product repo. [The brain index spec](captain/README.md) holds the slots.
-- **The default taste.** `captain-phil-mode` loads a default taste and a default motion at session open, then your overrides on top. A `[bar]` rule holds whatever the overrides say, and a `[style]` rule is yours to change.
+- **The default taste.** `captain-phil-mode` loads a default taste and a default motion at session open, then your overrides on top. A `[bar]` rule holds no matter what the overrides say, and a `[style]` rule is yours to change.
 - **Six skills.** `taste-grill` writes your overrides one question at a time. `plan-it` turns an idea into a gated plan. `test-plan`, `review-build` and `qa-run` write the checks before a build, review a commit against them through a fresh reviewer agent, and run them against a live build. `house-style` holds new code to the patterns of the repo's own code. [The articles](skills/whole-sloop/articles/references/articles.md) give each one's moment and hand.
-- **The reviewer's files are protected.** On its first run, `review-build` adds a rule to `~/.claude/settings.json` that stops a build session editing the test plans or the reviewer's own folder, unless you say no. The product repo is never touched.
+- **The reviewer's files are protected.** On its first run, `review-build` adds a rule to `~/.claude/settings.json` that stops a build session editing the test plans or the reviewer's own folder, unless you say no. The rule blocks the file-editing tools, and doesn't fully cover shell commands: a build session that writes to those files through the shell can still change them. The product repo is never touched.
 
 **Run the install command again, not only `update`.** `update` skips the six skills, because it walks the lock file and they are not in it. Step 1's install command adds them and leaves the rest alone.
 
