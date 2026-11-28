@@ -3,7 +3,7 @@ name: new-screen
 description: >-
   Build a screen inside an existing surface — read only the lessons that apply, propose the
   layout archetype, the density and the one hero moment, wait for the designer's nod, then build
-  all four data states and check the file shape.
+  all four data states, check the file shape, and stop every server it started.
 when_to_use: >-
   Use when a screen goes into an existing surface, when a screen is being redesigned, or when a
   screen is coming out as a stack of same-sized cards. Trigger phrases "add a screen", "build
@@ -24,7 +24,7 @@ metadata:
 
 # Build a screen
 
-The short version: read the lessons that match, propose archetype plus density plus hero moment, wait for the nod, build the four data states in branch order, then check the file shape.
+The short version: read the lessons that match, propose archetype plus density plus hero moment, wait for the nod, build the four data states in branch order, check the file shape, then stop every server you started.
 
 `references/composition.md` holds the archetype menu, the hierarchy rules, the four data states and the file-shape rules. The file named by `surfaces.compositionDoc` overrides it wherever the repo states its own. This skill is the order they get applied in, and **the pause in the middle is the point of it**.
 
@@ -71,8 +71,10 @@ Every screen that reads data has four states, and three of them get designed bad
 1. Run `checks.typecheck` and `checks.lint`, and compare each against its recorded baseline.
 2. Run `surfaces.limits`. The component-body limit is the one doing the work, because a file well under the file limit can still be one component doing everything. Where the slot is `null`, judge by reading: one component carrying most of its file is the signal.
 3. Split along the layer the file sits in, and cut at a seam that has a name. Two or three props means you found one; eleven means you cut through the middle of something.
-4. Verify the screen with the `verify-ui` skill, including the loading, empty and error states.
+4. Verify the screen with the `verify-ui` skill, including the loading, empty and error states. Record the process id and port of every server it or you start.
 
 ## Before handing back
 
-Report the archetype built, the four states, and anything the designer nodded at that the code did differently. Keep the surface's readme honest as screens land.
+1. Stop every server this run started, by the process id you recorded, never by name or by port. Leave none running so a link keeps working: a headless session waits on its background tasks and never exits. To show the screen, give the command that starts it instead.
+2. Check each port is free: `lsof -nP -iTCP:<port> -sTCP:LISTEN` prints nothing.
+3. Report the archetype built, the four states, anything the designer nodded at that the code did differently, and the servers stopped with their ports free. Keep the surface's readme honest as screens land.

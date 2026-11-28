@@ -142,18 +142,12 @@ Each group names a moment. The five after Switching on are `captain-phil-mode`'s
 | `write-doc` | Writes or rewrites a doc, a skill or a project note in the right place and to house style, with each fact kept in one home |
 | `freeze-memory` | Retires a project note that an external document has replaced, pointing it at the replacement and archiving it. Also reports which notes are ready to retire |
 
-### Tracking status by hand
-
-| Skill | What it does |
-|:---|:---|
-| `ask-issue-status` | Asks whether any hand-tracked issue changed status, writes the answers back to the repo's list, and adds the changes to the pull-request body |
-
 ## Hands
 
 Each skill also belongs to one hand, the member of the crew who would run it. The skill carries its hand as `metadata.hand` in its frontmatter. The suite's source files each skill under a folder named for its hand. An install leaves that folder out, so in your repo the tag is the only place the hand shows. Every hand loads the whole-sloop skills.
 
 - **whole-sloop**: captain-phil-mode, articles, crewman, unslop, confirm-scope, grill-me, show-me, decision-request, clean-done, work-report
-- **captain**: start-project, gate, wrap-gate, ask-issue-status
+- **captain**: start-project, gate, wrap-gate
 - **navigator**: run-spike, drift-check, workflow-reflection, plan-it
 - **designer**: paper, get-creative, ingest-theme, new-surface, taste-grill
 - **builder**: new-screen, add-primitive, receive-prototype, tidy-comments, open-pr, house-style

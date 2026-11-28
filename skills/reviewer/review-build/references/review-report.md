@@ -14,7 +14,7 @@ The report is the only part of a review the designer reads, so it carries the co
 ## The shape
 
 ```
-Reviewed <sha> (<repo>#<pull request>), round <n> of 3.
+Reviewed <sha> on <branch> (<repo>#<pull request>), round <n> of 3.
 
 important
 - <what is wrong, and who it hits>. <file>:<line>. Repro: <command or steps>.
@@ -53,8 +53,8 @@ Commit messages and trailers are outside `git diff`. Where a checklist item is a
 
 ## Rounds
 
-- **A round is one review of one pinned commit.** Its report is saved as `<plans>/reviews/<test plan name>-r<n>.md`, so the next round counts from disk. Where there is nowhere to save it, ask the designer which round this is.
-- **A later round starts from the last one.** Read the previous report, check each of its findings against this round's commit first, and say which are fixed. Then read the part of the diff that changed since the previous round's commit (`git diff <previous sha> <sha>`).
+- **Rounds are counted per branch.** A round is one review of one pinned commit on one branch. Its report is saved as `<plans>/reviews/<test plan name>--<branch>-r<n>.md`, with each `/` in the branch name written as `-`, so the next round on that branch counts from disk. A second branch built against the same test plan, such as a fix tried two ways, starts at round 1. Where there is nowhere to save it, ask the designer which round this is.
+- **A later round starts from the last one on the same branch.** Read the previous report, check each of its findings against this round's commit first, and say which are fixed. Then read the part of the diff that changed since the previous round's commit (`git diff <previous sha> <sha>`).
 - **Three rounds, then the designer.** Where the same check fails a third time, the report ends with that check, its three results, and one line handing it to the designer. There is no fourth round.
 
 ## Misses become rules

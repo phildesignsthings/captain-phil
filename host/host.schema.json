@@ -60,7 +60,7 @@
 
     "git": {
       "type": "object",
-      "description": "Branches and who merges. Read by open-pr, start-project and ask-issue-status.",
+      "description": "Branches and who merges. Read by open-pr and start-project.",
       "additionalProperties": false,
       "properties": {
         "trunk": {
@@ -80,7 +80,7 @@
 
     "docs": {
       "type": "object",
-      "description": "Where written rules live. Read by write-doc, new-screen, record-design, paper, ask-issue-status and drift-check.",
+      "description": "Where written rules live. Read by write-doc, new-screen, record-design, paper and drift-check.",
       "additionalProperties": false,
       "properties": {
         "root": {
@@ -182,7 +182,7 @@
 
     "issues": {
       "type": "object",
-      "description": "The tracker and the per-surface issue ladder. Read by ask-issue-status, open-pr, new-surface and start-project.",
+      "description": "The tracker and the per-surface issue ladder. Read by open-pr, new-surface and start-project.",
       "additionalProperties": false,
       "properties": {
         "tracker": {
@@ -191,7 +191,7 @@
         },
         "ladder": {
           "type": ["string", "null"],
-          "description": "Source file declaring which issues each surface's screens answer to, and each one's status. Null means the repo tracks status somewhere a skill does not write, and ask-issue-status exits in one line."
+          "description": "Source file declaring which issues each surface's screens answer to, and each one's status. Null means the repo tracks status somewhere a skill does not write, and each skill that reads it skips its issue step in one line."
         },
         "doc": {
           "type": ["string", "null"],
@@ -199,11 +199,11 @@
         },
         "ask": {
           "type": ["string", "null"],
-          "description": "Command that prints the rungs to put to the designer. Absent means read the ladder file directly."
+          "description": "Command that prints the rungs to put to the designer. No skill reads it. The slot stays so host files that set it still validate."
         },
         "retired": {
           "type": ["boolean", "null"],
-          "description": "True where the branch dropped the ladder on purpose. ask-issue-status then says so once and never asks again."
+          "description": "True where the branch dropped the ladder on purpose. new-surface then writes no issue declaration, and start-project seeds no rungs."
         }
       }
     },

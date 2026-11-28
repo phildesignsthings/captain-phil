@@ -3,6 +3,7 @@ house_style: true
 read_when:
   - "`test-plan` is about to write a test card"
   - "A pass line has to be made measurable"
+  - "A behaviour covers several controls of one kind, such as a screen of toggles"
   - "The build has no browser, and its flows are terminal commands"
   - "A source is missing what a field needs, and the card has to bounce"
 ---
@@ -50,6 +51,28 @@ A pass line names a thing a script or a reader can check, and the value it must 
 | The tests pass | `checks.test` exits 0, and its count is at or above the baseline |
 
 Each pass line holds one check. Two conditions joined by "and" are fine when they describe one state; two states are two flows.
+
+## A set of controls
+
+Where a behaviour covers several controls of one kind, such as the toggles on a settings screen or the delete button on each row, every control gets its own flow. List them from the survey, by their test ids or labels, and click each one. A plan that clicks one sample and assumes the rest lets a bug in any other control pass every line.
+
+```yaml
+flows:
+  - name: Mentions toggle saves
+    traces_to: "Gate 3: each notification toggle saves on click"
+    steps: click the Mentions toggle, then reload
+    pass: the Mentions toggle's `aria-checked` is `true`
+  - name: Replies toggle saves
+    traces_to: "Gate 3: each notification toggle saves on click"
+    steps: click the Replies toggle, then reload
+    pass: the Replies toggle's `aria-checked` is `true`
+  - name: Daily summary toggle saves
+    traces_to: "Gate 3: each notification toggle saves on click"
+    steps: click the Daily summary toggle, then reload
+    pass: the Daily summary toggle's `aria-checked` is `true`
+```
+
+Each pass line reads the state of the control its flow clicked. A line that reads a different control, or only a count, misses the control that failed.
 
 ## A build with no browser
 

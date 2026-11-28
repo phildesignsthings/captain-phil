@@ -17,10 +17,10 @@ The file sits in the designer's brain, at the path the repo's `products` entry i
 
 A host file kept in the repo at `.agents/host.json` still works as a fallback. The fallback will be removed in a future release; see the roadmap: https://github.com/phildesignsthings/captain-phil/projects. A skill walks up from the working directory to the repo's git root for it, and prints a warning naming `captain.json`. [Migrating from the in-repo host file](../captain/README.md#migrating-from-the-in-repo-host-file) moves it into the brain.
 
-Fill it by fetching a template into the brain and editing it. The templates live beside the skills in captain-phil rather than inside them, so an install does not put them in the consuming repo. Run this from the brain's root, with `NAME` set to the product repo's name. It downloads to a temporary file and moves it into place only when the fetch succeeds, so a failed fetch leaves no file behind, and it refuses to overwrite an existing host file:
+Fill it by fetching a template into the brain and editing it. The templates live beside the skills in captain-phil rather than inside them, so an install does not put them in the consuming repo. Run this from the brain's root, with `NAME` set to the product repo's name. It downloads to a temporary file and moves it into place only when the fetch succeeds, so a failed or interrupted fetch leaves no file behind, and it refuses to overwrite an existing host file:
 
 ```bash
-(set -o pipefail; f="hosts/${NAME:?set NAME to the repo name}.json"; t="$f.$$"; trap 'rm -f "$t"' EXIT; mkdir -p hosts && gh api "repos/phildesignsthings/captain-phil/contents/host/templates/minimal.json" \
+(set -o pipefail; f="hosts/${NAME:?set NAME to the repo name}.json"; t="$f.$$"; trap 'rm -f "$t"' EXIT INT TERM; mkdir -p hosts && gh api "repos/phildesignsthings/captain-phil/contents/host/templates/minimal.json" \
   --jq .content | base64 -d > "$t" && [ -s "$t" ] && ln "$t" "$f")
 ```
 
@@ -68,12 +68,12 @@ Every slot below names the skills that read it. A slot no skill reads is a slot 
 | `checks.format` | `wrap-gate`, `clean-done`, `open-pr`, `tidy-comments` |
 | `checks.guard` | `wrap-gate`, `write-doc`, `freeze-memory`, `ingest-theme` |
 | `git.trunk`, `git.release` | `open-pr`, `start-project` |
-| `git.doc` | `open-pr`, `ask-issue-status` |
+| `git.doc` | `open-pr`, `start-project` |
 | `docs.root` | `write-doc`, `drift-check` |
 | `docs.index` | `write-doc` |
 | `docs.glossary` | `write-doc` |
 | `docs.gotchas` | `new-screen`, `record-design`, `audit-design` |
-| `docs.local` | `ask-issue-status`, `paper`, `write-doc` |
+| `docs.local` | `paper`, `write-doc`, `workflow-reflection` |
 | `docs.retired` | `write-doc`, `freeze-memory` |
 | `records.product` | `audit-design`, `ingest-theme`, `start-project` |
 | `records.scope` | `drift-check` |
@@ -84,9 +84,11 @@ Every slot below names the skills that read it. A slot no skill reads is a slot 
 | `memory.root`, `memory.archive`, `memory.doc` | `write-doc`, `freeze-memory` |
 | `memory.gloss` | `write-doc` |
 | `memory.connectors` | `new-surface`, `start-project`, `drift-check` |
-| `issues.tracker` | `ask-issue-status`, `new-surface`, `start-project` |
-| `issues.ladder`, `issues.ask`, `issues.retired` | `ask-issue-status`, `new-surface`, `start-project` |
-| `issues.doc` | `ask-issue-status`, `open-pr` |
+| `issues.tracker` | `start-project`, `plan-it`, `freeze-memory` |
+| `issues.ladder` | `open-pr`, `new-surface`, `start-project` |
+| `issues.retired` | `new-surface`, `start-project` |
+| `issues.ask` | None. It stays so a host file that sets it still validates, and a future release deletes it |
+| `issues.doc` | `open-pr`, `new-surface`, `start-project` |
 | `verify.mcp` | `verify-ui`, `wrap-gate`, `decision-request`, `add-primitive` |
 | `verify.probes`, `verify.agent` | `verify-ui`, `record-design` |
 | `verify.doc` | `verify-ui`, `open-pr` |
