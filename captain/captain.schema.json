@@ -48,7 +48,7 @@
         },
         "host": {
           "type": ["string", "null"],
-          "description": "The repo's host file, kept in the brain and shaped by host/host.schema.json. A skill that offers to record an answer writes it here. Null means the repo has no host answers, and every skill runs its fallback without offering. Absent means nobody answered, and the skill reads the repo's own .agents/host.json as a fallback, with a warning."
+          "description": "The repo's host file, kept in the brain and shaped by host/host.schema.json. A skill that offers to record an answer writes it here. Null means the repo has no host answers: the skill skips the host file, says so in one line, and never offers to record an answer. Absent means nobody answered, and the skill reads the repo's own .agents/host.json as a fallback, with a warning."
         },
         "reference": {
           "type": ["string", "null"],

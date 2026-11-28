@@ -10,7 +10,7 @@ Run your agents as Captain Phil runs his company, and I'll thank you to note the
 
 ## Install
 
-Installing captain-phil takes three commands, not one. `npx skills add` installs skills and nothing else, and neither the host file nor the brain index is a skill, so steps 2 and 3 are separate fetches. Skip either one and every skill runs its own degraded fallback instead of reading the repo's answers, because a skill finds the host file through `captain.json`. The one exception lasts a release: a repo that still keeps its host file at `.agents/host.json` is read from there, with a warning.
+Installing captain-phil takes three commands, not one. `npx skills add` installs skills and nothing else, and neither the host file nor the brain index is a skill, so steps 2 and 3 are separate fetches. Skip either one and every skill runs its own degraded fallback instead of reading the repo's answers, because a skill finds the host file through `captain.json`. The one exception is the in-repo host file: a repo that still keeps it at `.agents/host.json` is read from there, with a warning, and that fallback will be removed in a future release.
 
 ### Step 1. The skills
 
@@ -46,27 +46,27 @@ The installer writes `.agents/skills/<name>/` with a symlink from `.claude/skill
 
 Several skills need to know things only the repo can answer: which command starts the app, which branch a pull request goes to, where the design records live. The repo answers once in its host file, and every skill reads its answers by slot. The host file is kept in your brain repo rather than in the product repo, so the product repo stays untouched, and step 3 lists it in the brain's `captain.json`.
 
-Three templates ship in `host/templates/`. Pick the one that matches the repo, set `NAME` to the product repo's name, and paste its block from the root of the brain repo. Each writes `hosts/$NAME.json` and prints the name of the template it wrote, so you see a wrong pick straight away. Each refuses to overwrite an existing host file, because that file holds answers the template lacks. Move it aside first to start again.
+Three templates ship in `host/templates/`. Pick the one that matches the repo, set `NAME` to the product repo's name, and paste its block from the root of the brain repo. Each writes `hosts/$NAME.json` and prints the name of the template it wrote, so you see a wrong pick straight away. Each downloads to a temporary file and moves it into place only when the fetch succeeds, so a failed fetch leaves no file behind and can simply be run again. Each refuses to overwrite an existing host file, because that file holds answers the template lacks. Move it aside first to start again.
 
 **Expo, React Native.** Starts with `npx expo start --ios`, checks with `tsc --build` and `npx expo lint`, screens under `src/app/`, primitives under `src/components/ui/`.
 
 ```bash
-(set -C; mkdir -p hosts && gh api repos/phildesignsthings/captain-phil/contents/host/templates/react-native-expo.json \
-  --jq .content | base64 -d > "hosts/${NAME:?set NAME to the repo name}.json") && grep '"template"' "hosts/$NAME.json"
+(set -o pipefail; f="hosts/${NAME:?set NAME to the repo name}.json"; t="$f.$$"; trap 'rm -f "$t"' EXIT; mkdir -p hosts && gh api "repos/phildesignsthings/captain-phil/contents/host/templates/react-native-expo.json" \
+  --jq .content | base64 -d > "$t" && [ -s "$t" ] && ln "$t" "$f") && grep '"template"' "hosts/$NAME.json"
 ```
 
 **React on the web.** Starts with `npm run dev` on port 5173, adds a Prettier check, routes under `src/routes/`, shadcn components under `src/components/ui/`.
 
 ```bash
-(set -C; mkdir -p hosts && gh api repos/phildesignsthings/captain-phil/contents/host/templates/react-web.json \
-  --jq .content | base64 -d > "hosts/${NAME:?set NAME to the repo name}.json") && grep '"template"' "hosts/$NAME.json"
+(set -o pipefail; f="hosts/${NAME:?set NAME to the repo name}.json"; t="$f.$$"; trap 'rm -f "$t"' EXIT; mkdir -p hosts && gh api "repos/phildesignsthings/captain-phil/contents/host/templates/react-web.json" \
+  --jq .content | base64 -d > "$t" && [ -s "$t" ] && ln "$t" "$f") && grep '"template"' "hosts/$NAME.json"
 ```
 
-**Anything else.** Sets the trunk to `main` and leaves every other slot empty, the checks included, rather than guessing them. Start here when no other template is close, then fill the slots the repo can answer.
+**Anything else.** Sets the trunk to `main`, leaves every `checks` command, `docs.index` and `issues.retired` absent, sets the two lists, `records.design` and `surfaces.harnessMarkers`, to empty, and sets every other slot to `null`. A `null` is an answer: it says the repo has none of that thing, so a skill skips that step, says so in one line, and never asks. An absent slot means nobody answered yet, so a skill runs its fallback and offers to record what it finds. Start here when no other template is close, then replace each `null` the repo does have an answer for.
 
 ```bash
-(set -C; mkdir -p hosts && gh api repos/phildesignsthings/captain-phil/contents/host/templates/minimal.json \
-  --jq .content | base64 -d > "hosts/${NAME:?set NAME to the repo name}.json") && grep '"template"' "hosts/$NAME.json"
+(set -o pipefail; f="hosts/${NAME:?set NAME to the repo name}.json"; t="$f.$$"; trap 'rm -f "$t"' EXIT; mkdir -p hosts && gh api "repos/phildesignsthings/captain-phil/contents/host/templates/minimal.json" \
+  --jq .content | base64 -d > "$t" && [ -s "$t" ] && ln "$t" "$f") && grep '"template"' "hosts/$NAME.json"
 ```
 
 Open the file afterwards and correct the paths the repo does not match, most often `surfaces.root`, `components.dir` and `theme.dir`. Point the `checks` commands at scripts the repo really has. [The host file spec](host/README.md) gives each slot's meaning, the three states a slot can be in, and which skills read it.
@@ -75,13 +75,13 @@ A repo with no host file still works. Each skill names its fallback in its `comp
 
 ### Step 3. The brain's captain.json
 
-The brain is the designer's own repo of taste, plans and notes, laid out however they like. Its root holds `captain.json`, which lists each product repo the designer works in and where that repo's host file is kept in the brain. A skill finds the host file through it, and falls back to the repo's `.agents/host.json` with a warning for one release.
+The brain is the designer's own repo of taste, plans and notes, laid out however they like. Its root holds `captain.json`, which lists each product repo the designer works in and where that repo's host file is kept in the brain. A skill finds the host file through it, and falls back to the repo's `.agents/host.json` with a warning. The fallback will be removed in a future release; [Migrating from the in-repo host file](captain/README.md#migrating-from-the-in-repo-host-file) links the roadmap.
 
-From the root of the brain repo, fetch the filled template. It refuses to overwrite an existing `captain.json`:
+From the root of the brain repo, fetch the filled template. It downloads to a temporary file and moves it into place only when the fetch succeeds, so a failed fetch leaves no file behind and can simply be run again. It refuses to overwrite an existing `captain.json`:
 
 ```bash
-(set -C; gh api repos/phildesignsthings/captain-phil/contents/captain/templates/captain.json \
-  --jq .content | base64 -d > captain.json) && cat captain.json
+(set -o pipefail; t="captain.json.$$"; trap 'rm -f "$t"' EXIT; gh api "repos/phildesignsthings/captain-phil/contents/captain/templates/captain.json" \
+  --jq .content | base64 -d > "$t" && [ -s "$t" ] && ln "$t" captain.json) && cat captain.json
 ```
 
 Edit its values to match the brain, then point sessions started outside the brain at it. [The brain index spec](captain/README.md) gives the pointer file, the `CAPTAIN_BRAIN` variable, each slot's meaning, and how to move a host file into the brain.
@@ -100,7 +100,7 @@ The manual is [the articles](skills/whole-sloop/articles/references/articles.md)
 - **Rollback** is `git revert` in the consuming repo, not a flag on the installer.
 - **Pinning** is not running `update`. The lock file records the hash a repo installed.
 - **Never hand-edit an installed skill.** `update` reinstalls from source and overwrites the edit without warning. Fix it in this repo, merge to `main`, then `npx skills update -p -y`.
-- **Migrate before you update.** Skills find a repo's host file through the brain's `captain.json`, and read the repo's own `.agents/host.json` only as a fallback that prints a warning. A later release, v2, drops the fallback, so move each host file into the brain before updating to it. [Migrating from the in-repo host file](captain/README.md#migrating-from-the-in-repo-host-file) holds the steps, and [the v1 release notes](#v1) say what else the update needs.
+- **Migrate before you update.** Skills find a repo's host file through the brain's `captain.json`, and read the repo's own `.agents/host.json` only as a fallback that prints a warning. The fallback will be removed in a future release, so move each host file into the brain before updating to it. [Migrating from the in-repo host file](captain/README.md#migrating-from-the-in-repo-host-file) holds the steps, and [the v1 release notes](#v1) say what else the update needs.
 
 ## Release notes
 
@@ -109,13 +109,13 @@ The manual is [the articles](skills/whole-sloop/articles/references/articles.md)
 **What v1 adds.** v1 lets any designer drive the suite from their own brain repo, with Phil's taste as the default.
 
 - **The brain's `captain.json`.** One index file at the root of your brain lists each product repo and the place its host file is kept, plus your taste overrides, plans folder and tools. Every skill that reads the host file finds it through `captain.json`, and an offer to record an answer writes to the brain, never into the product repo. [The brain index spec](captain/README.md) holds the slots.
-- **The default taste.** `captain-phil-mode` loads a default taste and a default motion at session open, then your overrides on top. A `[bar]` rule holds whatever the overrides say, and a `[style]` rule is yours to change.
+- **The default taste.** `captain-phil-mode` loads a default taste and a default motion at session open, then your overrides on top. A `[bar]` rule holds no matter what the overrides say, and a `[style]` rule is yours to change.
 - **Six skills.** `taste-grill` writes your overrides one question at a time. `plan-it` turns an idea into a gated plan. `test-plan`, `review-build` and `qa-run` write the checks before a build, review a commit against them through a fresh reviewer agent, and run them against a live build. `house-style` holds new code to the patterns of the repo's own code. [The articles](skills/whole-sloop/articles/references/articles.md) give each one's moment and hand.
-- **The reviewer's files are protected.** On its first run, `review-build` adds a rule to `~/.claude/settings.json` that stops a build session editing the test plans or the reviewer's own folder, unless you say no. The product repo is never touched.
+- **The reviewer's files are protected.** On its first run, `review-build` adds a rule to `~/.claude/settings.json` that stops a build session editing the test plans or the reviewer's own folder, unless you say no. The rule blocks the file-editing tools, and doesn't fully cover shell commands: a build session that writes to those files through the shell can still change them. The product repo is never touched.
 
 **Run the install command again, not only `update`.** `update` skips the six skills, because it walks the lock file and they are not in it. Step 1's install command adds them and leaves the rest alone.
 
-**Migrate before you update.** This release still reads a repo's own `.agents/host.json` when the brain has no host file for it, and prints a one-line warning naming `captain.json`. v2 drops that fallback, and a repo still relying on it then reads as having no host file. Move each host file into the brain and list its repo in `captain.json` before you update to v2. [Migrating from the in-repo host file](captain/README.md#migrating-from-the-in-repo-host-file) holds the steps.
+**Migrate before you update.** This release still reads a repo's own `.agents/host.json` when the brain has no host file for it, and prints a one-line warning naming `captain.json`. The fallback will be removed in a future release, and a repo still relying on it then reads as having no host file. Move each host file into the brain and list its repo in `captain.json` before you update to that release. [Migrating from the in-repo host file](captain/README.md#migrating-from-the-in-repo-host-file) holds the steps.
 
 ## Contributing
 

@@ -31,6 +31,7 @@ import { basename, delimiter, dirname, isAbsolute, join, relative, resolve } fro
 const RECORD = process.argv.includes("--record");
 
 const LOOKUP_URL = "https://github.com/phildesignsthings/captain-phil/blob/main/captain/README.md";
+const ROADMAP_URL = "https://github.com/phildesignsthings/captain-phil/projects";
 
 // The nearest folder at or above `dir` that holds `.git`, or null outside a repo.
 function findGitRoot(dir) {
@@ -183,8 +184,9 @@ function lookupConfig(start) {
   const config = findConfig(start, Boolean(brain.repoHost));
   if (config?.kind === "host")
     notes.push(
-      `Read this repo's \`.agents/host.json\`. A later release stops reading it there: move it into ` +
-        `your brain and list the repo in \`captain.json\` (${LOOKUP_URL}).`,
+      `Read this repo's \`.agents/host.json\`. Reading it there will be removed in a future release; ` +
+        `see the roadmap: ${ROADMAP_URL}. Move it into your brain and list the repo in \`captain.json\` ` +
+        `(${LOOKUP_URL}).`,
     );
   else if (brain.noHost) notes.push(brain.noHost);
   else if (brain.repoHost && !brain.brain)

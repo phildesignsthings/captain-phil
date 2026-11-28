@@ -14,7 +14,7 @@ A suite of agent skills for Claude Code, installed into a repo or globally with 
 
 - **Skills:** markdown `SKILL.md` files, each with `references/`, `scripts/` and `assets/` folders that install alongside it. Bundled scripts are Node on the standard library only, with no dependencies.
 - **Install:** the `skills` CLI (`npx skills add`, `npx skills update`), which records content hashes in `skills-lock.json`.
-- **Configuration:** `captain.json` at the root of the designer's brain repo. It points at the taste overrides, each product repo with its host answers, and plans. For one release, the old in-repo `.agents/host.json` is read as a fallback with a warning.
+- **Configuration:** `captain.json` at the root of the designer's brain repo. It points at the taste overrides, each product repo with its host answers, and plans. The old in-repo `.agents/host.json` is still read as a fallback with a warning. The fallback will be removed in a future release; `captain/README.md` links the roadmap.
 - **Guard:** `npm run guard` checks the repo's invariants and house style before every commit.
 
 ## Users

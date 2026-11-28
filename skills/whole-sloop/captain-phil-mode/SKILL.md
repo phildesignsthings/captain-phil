@@ -43,9 +43,9 @@ Run these in order when the session opens, so the taste is loaded before the che
 
 ### 1. Roll call
 
-The roll call says who holds the helm: !`f="${CLAUDE_SKILL_DIR}/scripts/roll-call.mjs"; [ -f "$f" ] || f="$CLAUDE_PROJECT_DIR/.claude/skills/captain-phil-mode/scripts/roll-call.mjs"; [ -f "$f" ] || f="$HOME/.claude/skills/captain-phil-mode/scripts/roll-call.mjs"; node "$f" 2>/dev/null || echo unknown`
+The roll call says who holds the helm. Run `node <this skill's folder>/scripts/roll-call.mjs` and read its answer.
 
-Where it shows no answer, run `node scripts/roll-call.mjs` from this skill's folder first.
+If that path doesn't exist, try `$CLAUDE_PROJECT_DIR/.claude/skills/captain-phil-mode/scripts/roll-call.mjs`, then `~/.claude/skills/captain-phil-mode/scripts/roll-call.mjs`. If none of them runs, or it prints nothing, treat the answer as unknown.
 
 ### 2. The crew's voice
 
@@ -55,7 +55,8 @@ Open the session with one or two sentences in the voice of Captain Phil's crew, 
   - "Damnation seize my soul, Captain, if that an't the most notorious mustache from Nassau to the Windward Passage."
   - "'Sblood, Captain, the company's been ashore a month and there's still no rival to that mustache."
   - "Aye, Captain. 'Tis a rum mustache, and the whole of Nassau knows it."
-- **`crew <name>`, or no answer:** welcome the shipmate back aboard by name, and offer the sailor's talk for the session, in the shape of these:
+- **An unknown answer:** greet the designer as "shipmate", with no name, and offer the sailor's talk, in the shape of the `crew <name>` samples below. Only `captain` makes the designer Captain Phil, so never give anyone else the Captain's title or name.
+- **`crew <name>`:** welcome the shipmate back aboard by that name, and offer the sailor's talk for the session, in the shape of these:
   - "Welcome back aboard, @arthur. Say the word and I'll keep the sailor's talk, or it's the Queen's plain English from here."
   - "There's a face the watch has missed, @ann. Plain English from here, unless you'd rather I spoke as the company does."
 

@@ -28,7 +28,9 @@ A skill finds the brain through the first of these that matches:
 
 [Step 3 of the README's install](../README.md#step-3-the-brains-captainjson) fetches the filled template from `captain/templates/` into the brain's root. Edit the template's values to match the brain: the taste overrides file, the plans folder, and one `products` entry per product repo. Delete the example product, and set any slot the brain has none of to `null`.
 
-To find the brain from a session started in a product repo, run this once from the brain's root. It writes the pointer file, and refuses to overwrite one that exists:
+The template's `$schema` is `../captain.schema.json`, a relative path that resolves only inside this repo. Copied into a brain, it points at nothing, so an editor offers no checking or completion for the file. The slots below, and `captain/captain.schema.json` in this repo, give each value's shape.
+
+A session started from the brain finds `captain.json` in its own folder, and needs nothing more. The pointer file is only for sessions started outside the brain, such as one opened in a product repo. To set it up, run this once from the brain's root. It writes `~/.claude/captain.json`, and refuses to overwrite one that exists:
 
 ```bash
 mkdir -p ~/.claude && (set -C; printf '{"brain": "%s"}\n' "$PWD" > ~/.claude/captain.json)
@@ -62,7 +64,7 @@ Two cases are particular to `captain.json`:
 
 ## Migrating from the in-repo host file
 
-For one release, a skill that finds no host file in the brain reads the product repo's `.agents/host.json` and prints a one-line warning naming `captain.json`. A later release drops the fallback, and a repo still relying on it then reads as having no host file.
+A skill that finds no host file in the brain reads the product repo's `.agents/host.json` and prints a one-line warning naming `captain.json`. The fallback will be removed in a future release; see the roadmap: https://github.com/phildesignsthings/captain-phil/projects. A repo still relying on it then reads as having no host file.
 
 To migrate a product repo, run this from its root, with `BRAIN` set to the brain's folder and `NAME` to the repo's entry name. It copies the host file into the brain, and leaves a host file already there untouched:
 
