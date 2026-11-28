@@ -17,11 +17,11 @@ The file sits in the designer's brain, at the path the repo's `products` entry i
 
 A host file kept in the repo at `.agents/host.json` still works as a fallback. The fallback will be removed in a future release; see the roadmap: https://github.com/phildesignsthings/captain-phil/projects. A skill walks up from the working directory to the repo's git root for it, and prints a warning naming `captain.json`. [Migrating from the in-repo host file](../captain/README.md#migrating-from-the-in-repo-host-file) moves it into the brain.
 
-Fill it by fetching a template into the brain and editing it. The templates live beside the skills in captain-phil rather than inside them, so an install does not put them in the consuming repo. Run this from the brain's root, with `NAME` set to the product repo's name:
+Fill it by fetching a template into the brain and editing it. The templates live beside the skills in captain-phil rather than inside them, so an install does not put them in the consuming repo. Run this from the brain's root, with `NAME` set to the product repo's name. It downloads to a temporary file and moves it into place only when the fetch succeeds, so a failed fetch leaves no file behind, and it refuses to overwrite an existing host file:
 
 ```bash
-(set -C; mkdir -p hosts && gh api repos/phildesignsthings/captain-phil/contents/host/templates/minimal.json \
-  --jq .content | base64 -d > "hosts/${NAME:?set NAME to the repo name}.json")
+(set -o pipefail; f="hosts/${NAME:?set NAME to the repo name}.json"; t="$f.$$"; trap 'rm -f "$t"' EXIT; mkdir -p hosts && gh api "repos/phildesignsthings/captain-phil/contents/host/templates/minimal.json" \
+  --jq .content | base64 -d > "$t" && [ -s "$t" ] && ln "$t" "$f")
 ```
 
 `host/templates/` carries three filled starting points: `minimal`, `react-web` and `react-native-expo`. Each one declares the template it came from in its `template` field, so a suite update can tell what a repo started from.
