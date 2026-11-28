@@ -31,9 +31,13 @@ Updated: <YYYY-MM-DD>
 ## Known exceptions
 
 - `<path>` uses <the other pattern>. Not copied.
+
+## Below the floor
+
+- **<Floor rule>.** `<path>:<lines>` <what it does>. New code <what it does instead>.
 ```
 
-Leave out § Decided by a change and § Known exceptions until each has an entry, because an empty heading tells the reader nothing.
+Leave out § Decided by a change, § Known exceptions and § Below the floor until each has an entry, because an empty heading tells the reader nothing.
 
 ## Writing a pattern
 
@@ -50,6 +54,7 @@ Cover these topics for each kind of code the change touches: shape and size, nam
 2. Where the code has moved on from a pattern, rewrite the line to match the code and cite the file again. Leave no superseded line behind, because the notes hold one live version.
 3. A pattern a change had to pick, because the reference showed none, goes under § Decided by a change with its date.
 4. A file that departs from the pattern most files share goes under § Known exceptions, so nobody copies it by accident.
-5. Read the file back from disk after writing it.
+5. A place where the reference falls below the skill's quality floor goes under § Below the floor, with its `path:lines` and the floor rule it breaks. A pattern line records a convention to copy, so a defect never becomes one, however many files share it. Remove the entry once the code meets the floor.
+6. Read the file back from disk after writing it.
 
 The notes describe the code, so they never outrank it. Where a pattern line and the trunk disagree, the trunk is right and the line gets rewritten.

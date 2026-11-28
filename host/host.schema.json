@@ -199,7 +199,7 @@
         },
         "ask": {
           "type": ["string", "null"],
-          "description": "Command that prints the rungs to put to the designer. No skill reads it. The slot stays so host files that set it still validate."
+          "description": "Command that prints the rungs to put to the designer. No skill reads it. The slot stays so host files that set it still validate, and will be removed in a future release; see the roadmap: https://github.com/phildesignsthings/captain-phil/projects"
         },
         "retired": {
           "type": ["boolean", "null"],

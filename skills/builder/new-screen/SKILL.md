@@ -75,6 +75,6 @@ Every screen that reads data has four states, and three of them get designed bad
 
 ## Before handing back
 
-1. Stop every server this run started, by the process id you recorded, never by name or by port. Leave none running so a link keeps working: a headless session waits on its background tasks and never exits. To show the screen, give the command that starts it instead.
+1. Stop every server this run started, by the process id you recorded, never by name or by port. Don't leave one running just so a link keeps working: a headless session waits on its background tasks and never exits. To show the screen, give the command that starts it instead.
 2. Check each port is free: `lsof -nP -iTCP:<port> -sTCP:LISTEN` prints nothing.
 3. Report the archetype built, the four states, anything the designer nodded at that the code did differently, and the servers stopped with their ports free. Keep the surface's readme honest as screens land.
