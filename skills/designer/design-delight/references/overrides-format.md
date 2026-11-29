@@ -21,20 +21,20 @@ An entry sits under a `##` heading that repeats the default's heading word for w
 
 ## The file
 
-The file opens with one title line, then one `##` heading for each default heading the designer has answered, in the default's order. A heading appears only once it holds an entry.
+The file opens with one title line, then one `##` heading for each default heading the designer has answered, in the order `design-process` lists them under Where each heading lives. A heading appears only once it holds an entry.
 
 ```markdown
 # Taste overrides
+
+## Density: the onion
+
+- Keep all.
 
 ## Copy
 
 - Change "Voice shows in small doses": a dry line on every screen, never a joke.
 - Drop "Name a kind by grouping, a header or an icon, never by an inline prefix"
 - Add: every number carries its unit.
-
-## Density: the onion
-
-- Keep all.
 ```
 
 An empty file, or a file holding only the title, has no overrides yet, and the default applies as shipped.

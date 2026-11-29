@@ -19,7 +19,7 @@ metadata:
 
 # Design process
 
-The suite's default product and UI design taste, as this index and seven pieces. Use it to make the call the default makes, and to check work before anyone sees it. This skill holds the one rule every design keeps, and a recipe for each design moment naming the pieces to load. Motion is not part of this taste, and its rules ship on their own.
+The suite's default product and UI design taste, as this index and seven pieces. Use it to make the call the default makes, and to check work before anyone sees it. This skill holds the one rule every design keeps, and a recipe for each design moment naming the pieces to load. Motion is not part of this taste: the `motion` skill holds its rules.
 
 Every rule is one bullet, and ends in one of two tags.
 
@@ -32,7 +32,7 @@ Every rule is one bullet, and ends in one of two tags.
 ## Steps
 
 1. **Find the overrides.** Resolve the `taste` slot through `references/captain-lookup.md`: step 1 finds the brain, and "The other `captain.json` slots" gives the three states. Taste belongs to the designer rather than to one product, so skip the lookup's product and host-file steps. A path names the overrides file: read it. Where that file is missing, the slot is `null` or absent, or no brain is found, use the rules as shipped and say which in one line. A `null` means the designer keeps the default as shipped.
-2. **Apply the entries no piece holds.** [Where each heading lives](#where-each-heading-lives) lists every piece's headings. An entry under a heading on none of them is this skill's to apply, as `references/overrides-format.md` sets out, and an entry under `The one rule: clarity` names a `[bar]` rule, so it is set aside in one line.
+2. **Apply the entries no piece holds.** [Where each heading lives](#where-each-heading-lives) lists every piece's headings. An entry under a heading on none of them is this skill's to apply, as `references/overrides-format.md` sets out. Every rule under `The one rule: clarity` is `[bar]`, so an entry there that names a rule is set aside in one line, and an `Add` there joins the heading as a `[style]` rule.
 3. **Load the recipe's pieces.** Find the moment in [Recipes](#recipes), and load each piece its row names by skill name. Load a piece once a session. Where the work moves to another moment, load that row's pieces too.
 4. **Keep the one rule on every call.** The clarity rules below hold in every moment, whatever the pieces or the overrides say.
 

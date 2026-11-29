@@ -14,7 +14,7 @@ This file is the suite's manual. It installs with the `articles` skill into ever
 ## Where to start
 
 1. Put a `captain.json` at the root of your brain repo, the repo that holds your taste, plans and notes. It lists each product repo with the place its host file is kept, and names your taste overrides file. [Step 3 of the README's install](https://github.com/phildesignsthings/captain-phil#step-3-the-brains-captainjson) fetches a filled template. Without it, a skill reads the repo's own `.agents/host.json` with a warning, and runs its fallback where the repo has none. A future release stops reading `.agents/host.json`.
-2. Invoke `captain-phil-mode` at the start of a session. It loads the default taste with the overrides your `captain.json` names, and turns on checklists that call the matching skill before a question, a commit or a hand-back, so most skills run without being named.
+2. Invoke `captain-phil-mode` at the start of a session. It turns on checklists that call the matching skill before a question, a commit or a hand-back, so most skills run without being named. The taste loads later, when a design call or a motion needs it.
 3. Invoke `confirm-scope` with a request written in prose, where the mode is not on. It reads the request back and waits for a go.
 4. Invoke a skill by name where the moment is clear, such as `open-pr` to raise the work or `verify-ui` to check a screen rendered.
 
@@ -45,7 +45,7 @@ Each group names a moment. The five after Switching on are `captain-phil-mode`'s
 
 | Skill | What it does |
 |:---|:---|
-| `captain-phil-mode` | Turns on Phil's working defaults: the default taste with your overrides, a checklist for each moment of a session that calls the right skill, and two hooks that keep the checklists running |
+| `captain-phil-mode` | Turns on Phil's working defaults: a checklist for each moment of a session that calls the right skill, and two hooks that keep the checklists running |
 | `taste-grill` | Interviews you about the default taste one numbered question at a time, and writes where your taste differs into your overrides file as each answer lands |
 | `articles` | Explains the suite: what each skill does and the moment it runs, how gates work, and what the host file answers. Ask it where to start |
 | `crewman` | Talks to you as Rodger, a pirate of Captain Phil's crew in 1716, for the rest of the session. Code, commands and files stay plain |
@@ -134,6 +134,7 @@ Each group names a moment. The five after Switching on are `captain-phil-mode`'s
 | `design-systems` | The default taste for design systems: work inside the system, no one-off variants, and one meaning per shape and per colour |
 | `design-copy` | The default taste for UI copy: plain, specific and short, voice in small doses, and drafts brought for you to react to |
 | `design-practice` | The default taste for working with people: the three-option loop, prototypes with a state switch, working with product and engineering, and critique |
+| `motion` | The default taste for motion: motion that informs or confirms, timing and easing tokens, how things enter, leave and answer a touch, with no overrides |
 
 ### Investigating
 
@@ -157,7 +158,7 @@ Each skill also belongs to one hand, the member of the crew who would run it. Th
 - **whole-sloop**: captain-phil-mode, articles, crewman, unslop, confirm-scope, grill-me, show-me, decision-request, clean-done, work-report
 - **captain**: start-project, gate, wrap-gate
 - **navigator**: run-spike, drift-check, workflow-reflection, plan-it
-- **designer**: paper, get-creative, ingest-theme, new-surface, taste-grill, design-process, design-start, design-data, design-delight, design-systems, design-copy, design-practice
+- **designer**: paper, get-creative, ingest-theme, new-surface, taste-grill, design-process, design-start, design-data, design-delight, design-systems, design-copy, design-practice, motion
 - **builder**: new-screen, add-primitive, receive-prototype, tidy-comments, open-pr, house-style
 - **reviewer**: verify-ui, audit-design, test-plan, review-build, qa-run, design-checks
 - **scribe**: write-doc, record-design, freeze-memory

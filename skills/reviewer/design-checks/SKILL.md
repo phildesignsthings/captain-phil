@@ -93,6 +93,7 @@ Run this on every screen and board before anyone sees it. It catches the tells t
 - **Tabular numbers** wherever figures change or line up: times, counts and money. [style]
 - **Every fetch has a loading state,** drawn rather than mentioned. [bar]
 - **Animate useful feedback.** The action confirms itself in place, such as Add to cart becoming Added, and nothing animates only to decorate. [style]
+
 ## When you need
 
 | You need | Read |

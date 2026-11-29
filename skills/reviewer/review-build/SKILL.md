@@ -73,6 +73,7 @@ Where any rule is missing, follow `references/permission-rule.md`:
 2. Read the test plan and the checklist from the brain.
 3. List the changed files (`git diff --name-only origin/<base>...<sha>`). Mark each one that judges the change: a test, a check's config, the spec, a baseline.
 4. Keep the checklist items whose trigger matches the diff, and only those.
+5. Where the diff changes anything that renders, load the `design-process` skill and its `design-checks` piece. Judge the rendered change against their rules yourself, and report each break as a finding of the same shape. The reviewer agent reviews the code alone.
 
 ### 5. Hand the diff to the reviewer agent
 

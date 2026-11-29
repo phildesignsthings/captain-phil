@@ -28,9 +28,7 @@ Each question covers one or more headings of the default taste, and asks only ab
 | 10 | What good looks like | Products that commit fully to a point of view, stay focused tools, curate over volume and use design to teach | Open prompt |
 | 11 | Things that make the default twitch | Pet peeves such as tight gaps between buttons, a modal on a modal, overused gradients and a coloured stroke down a card | Open prompt, then keep, change or drop |
 | 12 | Unslop design check | The tells of machine-made work: filler badges, redundant labels, a random italic word, decoration that does no work | Keep, change or drop |
-| 13 | Budget, The ambient glow, Timing and easing tokens | Motion informs or confirms, one motion story per interaction, nothing moves while idle, and everyday motion stays under 300 ms | Keep, change or drop |
-| 14 | Entering and leaving, Lists and detail, Moving things, Touch and gestures, Feedback, Haptics on mobile, React Native and Expo | Ease-out in and ease-in out, popovers grow from their trigger, no overshoot on everyday UI, and haptics confirm without decorating | Keep, change or drop |
-| 15 | Before showing anyone anything, Before calling motion done | Which of the designer's changes join the pre-flight checks | The closing question |
+| 13 | Before showing anyone anything | Which of the designer's changes join the pre-flight checks | The closing question |
 
 A Change can add questions: where the designer changes a heading without saying which rule, the follow-up is its own numbered question, and the total goes up by one.
 
@@ -39,7 +37,7 @@ A Change can add questions: where the designer changes a heading without saying 
 Every question follows one shape, so the designer reads each the same way:
 
 ```markdown
-**Q1 of ~15: Where a design starts**
+**Q1 of ~13: Where a design starts**
 
 The default starts from the user's moment and the constraints: who is using it, where they are, what they need to get done and the real data. It never starts from a concept.
 

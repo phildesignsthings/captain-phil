@@ -1,40 +1,40 @@
 ---
 house_style: true
 read_when:
-  - "A session loads the taste, and the designer's overrides file has to be laid on the default"
+  - "A taste piece loads, and the designer's overrides file has to be laid on its rules"
   - "A skill writes a taste call into the overrides file the `taste` slot names"
   - "Somebody asks how an override names the default rule it changes"
 ---
 
 # The taste overrides file
 
-The designer's overrides file holds only where their taste differs from the default taste. The `taste` slot of `captain.json` names it. `taste-grill` writes it, and `captain-phil-mode` lays it on `references/default-taste.md` and `references/default-motion.md` when a session opens.
+The default taste is one index, `design-process`, and seven pieces, each a skill holding the rules for some of its headings. The designer's overrides file holds only where their taste differs from the default. The `taste` slot of `captain.json` names it, and `taste-grill` writes it. Nothing reads it when a session opens: each piece lays the entries under its own headings on its rules when the piece loads, and `design-process` takes the entries under a heading no piece holds.
 
 ## How an entry names its rule
 
-A default rule has no id. It is named by two things, and the pair is unique across both default files:
+A default rule has no id. It is named by two things, and the pair is unique across the index and the pieces:
 
-1. **Its heading**, the nearest heading above the rule, such as `Copy` or `Entering and leaving`.
+1. **Its heading**, the nearest heading above the rule, such as `Copy` or `Density: the onion`.
 2. **Its lead**, the bold text the rule opens with, such as `Voice shows in small doses,`.
 
 An entry sits under a `##` heading that repeats the default's heading word for word, and quotes the lead between double quotes. Match a lead ignoring case and the punctuation at its end, so `"Voice shows in small doses"` names the rule whose lead is `Voice shows in small doses,`. A `Keep all.` or a `Drop all.` quotes no lead, and covers every `[style]` rule under its heading.
 
 ## The file
 
-The file opens with one title line, then one `##` heading for each default heading the designer has answered, in the default's order. A heading appears only once it holds an entry.
+The file opens with one title line, then one `##` heading for each default heading the designer has answered, in the order `design-process` lists them under Where each heading lives. A heading appears only once it holds an entry.
 
 ```markdown
 # Taste overrides
+
+## Density: the onion
+
+- Keep all.
 
 ## Copy
 
 - Change "Voice shows in small doses": a dry line on every screen, never a joke.
 - Drop "Name a kind by grouping, a header or an icon, never by an inline prefix"
 - Add: every number carries its unit.
-
-## Density: the onion
-
-- Keep all.
 ```
 
 An empty file, or a file holding only the title, has no overrides yet, and the default applies as shipped.
@@ -52,16 +52,16 @@ Each entry is one bullet, in the designer's words, never an elaboration of them.
 
 A heading holding any entry counts as answered. A later answer about the same rule edits its entry in place, so the file holds one live version of each.
 
-## Laying the overrides on the default
+## Laying the overrides on a piece
 
-Read the entries in file order, and apply each to the rule its heading and lead name.
+When a piece loads, read the entries in file order, take each one whose heading is one of the piece's own, and apply it to the rule its heading and lead name. Leave the other entries to the skill that holds their heading.
 
 1. **An entry that names a `[bar]` rule is set aside.** Name the rule in one line, and keep the default. The bar never bends.
 2. **A `Drop all.` stops each `[style]` rule under its heading,** as if each one had its own Drop. It leaves the heading's `[bar]` rules applying, and an `Add` under the same heading still joins it.
-3. **An entry whose heading or lead matches no default rule** gets one line naming it. A Change then applies as an Add, under that heading. A Drop or a Keep does nothing.
-4. **An `Add` under a heading the default lacks** starts a new section of style rules.
+3. **An entry whose lead matches no rule under its heading** gets one line naming it. A Change then applies as an Add, under that heading. A Drop or a Keep does nothing.
+4. **An entry under a heading no piece holds** is applied by `design-process`, which lists every piece's headings. An `Add` there starts a new section of style rules, and a Change applies as an Add. A Drop or a Keep gets one line naming it, and does nothing.
 5. **A product's design file sets the values a rule uses** after the merge, such as its spacing, colours and timings. It never changes a rule.
 
 ## The pre-flight list
 
-The default's `Before showing anyone anything` and `Before calling motion done` sections are the checks run before work is shown. The designer's entries under those two headings change the checks the same way, so a check they add runs beside the default's.
+The `Before showing anyone anything` section is the list of checks run before work is shown. The designer's entries under that heading change the checks the same way, so a check they add runs beside the default's.

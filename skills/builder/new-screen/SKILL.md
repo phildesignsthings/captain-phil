@@ -36,7 +36,7 @@ The short version: read the lessons that match, propose archetype plus density p
 
 ## 2. Propose the intent, then wait
 
-Put three values in front of the designer and stop.
+Load the `design-process` skill first, and the pieces its recipe names for starting a screen. Then put three values in front of the designer and stop.
 
 > **Archetype:** split-pane (member list + profile detail) · **Density:** dense, console-like ·
 > **Hero:** the profile header band with display-type name · **Reference:** a well-known issue view
