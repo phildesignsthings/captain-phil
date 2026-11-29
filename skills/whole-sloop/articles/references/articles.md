@@ -35,7 +35,7 @@ The suite plans anything longer than one session as gates. A gate is one reviewa
 - **`wrap-gate` closes a gate.** It runs the checks against their baselines, proves each changed screen rendered, and writes an entry to `gate-state.md` in the project's gitignored scratch folder. Then it stops for review.
 - **`gate` opens the next one** in a fresh chat. It reads that record rather than the transcript, and refuses where the previous gate is not closed.
 
-[Nightrun](https://github.com/phildesignsthings/nightrun) is the sister repo. It runs a gated plan unattended overnight, one fresh session per gate, and reads the same gate-state record to pick the next gate. Write each gate as a `## Gate <id>` heading and the plan runs either by hand or overnight.
+Write each gate as a `## Gate <id>` heading, so `gate` and `wrap-gate` can find it.
 
 ## Skills
 
