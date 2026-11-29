@@ -1,15 +1,30 @@
 ---
-house_style: true
-read_when:
-  - "Work adds or reviews motion: a transition, an enter or exit, a press state, a list appearing, a popover, a sheet, a drag, feedback, a shared element, a loading state or haptics"
-  - "Somebody asks to make an interface feel snappy, add delight, animate it or polish the motion"
+name: motion
+description: >-
+  The default taste's motion rules: motion that informs or confirms, a budget, timing and easing
+  tokens, how things enter, leave, move and answer a touch, and the checks run before motion is
+  done. They ship as they are, with no overrides.
+when_to_use: >-
+  Use when work adds or reviews motion: a transition, an enter or exit, a press state, a list
+  appearing, a popover, a sheet, a drag, feedback, a shared element, a loading state or haptics.
+  Also when somebody asks to make an interface feel snappy, to animate it or to polish its motion.
+  Trigger phrases "animate this", "add motion", "make it feel snappy", "polish the motion".
+metadata:
+  suite: captain-phil
+  hand: designer
 ---
 
-# The default motion
+# Motion
 
-How the default taste moves things. `references/default-taste.md` decides where delight goes, and this file decides how it moves. The tags work the same way: a `[bar]` rule is correctness and never changes, and a `[style]` rule is a taste call the designer's overrides can change. A product's design file sets the values a rule uses, such as the tokens below, and never changes a rule.
+How the default taste moves things. The `design-delight` piece decides where delight goes, and this skill decides how it moves. These rules ship as they are: no overrides file changes them, and the skill reads no `captain.json` slot. The tags still say what kind of rule each one is. A `[bar]` rule is correctness, and a `[style]` rule is the default's taste call. A product's design file sets the values a rule uses, such as the tokens below, and never changes a rule.
 
 Motion has two jobs. It informs, saying where something came from, where it went and what changed. It confirms, saying the tap worked or the thing saved. Delight comes from doing those two jobs fast and physically, never from extra animation.
+
+## Steps
+
+1. **Apply the rules below to every motion call** for the rest of the session, without reading this file again: each motion made, changed or reviewed.
+2. **Read `references/native.md` where the motion runs on a phone,** for haptics and for React Native and Expo.
+3. **Run [Before calling motion done](#before-calling-motion-done)** before anyone sees the motion.
 
 ## Budget
 
@@ -86,22 +101,6 @@ The one exception to nothing moving while idle is the glow behind a glass focus 
 - **A single pulse confirms success:** one scale from 1 to 1.04 and back, or one ring, about 300 ms, together with the label change. It never repeats. [style]
 - **Icons crossfade with scale and blur.** From copy to check, the old icon fades out at 0.8 scale with a few px of blur while the new one comes in from 0.8. Never a hard swap. [style]
 
-## Haptics on mobile
-
-- **Haptics confirm, the way motion does, and never decorate.** Selection for picks and toggles, a light impact for a press that commits, and the success, warning and error notifications for outcomes. [style]
-- **Never on scroll, on every row, or on anything that fires repeatedly.** [style]
-- **Haptics work on both mobile platforms,** and a device with no vibration motor never throws. [bar]
-- **Use `expo-haptics` in an Expo app.** It covers both platforms. [style]
-
-## React Native and Expo
-
-- **Reanimated for the tokens,** with `withTiming` and `Easing.bezier(...)`, and `withSpring` only with damping high enough for zero overshoot, except on a hero. Gesture Handler for anything under a finger, with the shared value following the gesture directly. [style]
-- **Reanimated's `sharedTransitionTag` is the shared layout ID.** Where it is unreliable on Android, Android falls back to a crossfade rather than shipping a broken move. [style]
-- **Read Reduce Motion with `useReducedMotion()`,** and branch at the token level, not per screen. [style]
-- **Every motion runs on iOS and Android.** Where the blur in an icon crossfade is expensive on Android, Android drops the blur and keeps scale and opacity. [bar]
-- **Entering rows use presets such as `entering={FadeInDown.delay(i * 30)}`,** on the first render only, guarded with a ref, never on refetch. [style]
-- **The ambient glow draws with Skia,** `@shopify/react-native-skia` with Reanimated values on the UI thread, so the blend and the blur are real on both platforms. [style]
-
 ## Before calling motion done
 
 - **Each motion says what it explains or confirms,** and the ones that can't are cut. [style]
@@ -112,3 +111,9 @@ The one exception to nothing moving while idle is the glow behind a glass focus 
 - **A dragged thing tracks the finger,** and rubber-bands at its bounds. [style]
 - **Reduce Motion keeps every confirmation.** [bar]
 - **It was checked on Android,** or the report flags it as read from code only. [bar]
+
+## When you need
+
+| You need | Read |
+|---|---|
+| Haptics, and the rules for React Native and Expo | `references/native.md` |

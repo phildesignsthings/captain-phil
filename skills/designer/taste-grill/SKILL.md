@@ -55,7 +55,7 @@ After a no to either offer, stop, because an answer with nowhere to go is lost.
 
 ### 2. Survey before Q1
 
-1. Read `references/default-taste.md` and `references/default-motion.md`. Every rule in them is tagged `[bar]` or `[style]`.
+1. Load the `design-process` skill, then each piece named in its § Where each heading lives, for the default's rules as written. Every rule in them is tagged `[bar]` or `[style]`. Motion is never asked about, because the `motion` skill takes no overrides.
 2. Read the overrides file, and any file it links to.
 3. Read `references/question-bank.md` for the planned questions. Drop each one whose headings all hold an entry, and count the rest for `~<total>`. A question with some of its headings answered stays in, covering only the unanswered ones: its title names those alone, and the default it states and its options speak only for them. The answered headings keep what the file holds.
 4. Open the message with one line saying what is settled: the bar, which is never asked, the headings the overrides file has answered, and anything the designer said this session. Then ask Q1 in the same message.
@@ -86,14 +86,14 @@ A taste question (products the designer admires, what makes them twitch) opens a
 ### 5. Close
 
 1. Ask the closing question from the bank: which of the designer's changes join the pre-flight list.
-2. Write the answer under `Before showing anyone anything` or `Before calling motion done`.
-3. Report in a few lines: the overrides file's path, one line per heading that changed, and that `captain-phil-mode` lays the overrides on the default when the next session opens.
+2. Write the answer under `Before showing anyone anything`.
+3. Report in a few lines: the overrides file's path, one line per heading that changed, and that each piece lays the overrides on its rules the next time it loads.
 
 ## When you need
 
 | You need | Read |
 |---|---|
-| The default rules, and which are bar and which are style | `references/default-taste.md`, `references/default-motion.md` |
+| The default rules, and which are bar and which are style | The `design-process` skill and its pieces |
 | How an entry names its rule, the four entries, and the merge | `references/overrides-format.md` |
 | The planned questions, the question shape, and how to read an answer | `references/question-bank.md` |
 | Where the brain is, the `taste` slot's states, and the offer to set it | `references/captain-lookup.md` |

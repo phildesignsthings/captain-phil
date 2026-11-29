@@ -1,15 +1,16 @@
 ---
 name: captain-phil-mode
 description: >-
-  Phil Davies's working defaults for a session: the default taste with the designer's overrides,
-  a checklist for each action that routes the work to the suite's skills, and two hooks that hold
-  the checklists in place for the rest of the session.
+  Phil Davies's working defaults for a session: a checklist for each action that routes the work
+  to the suite's skills, the taste skills loaded only when a design call or a motion needs them,
+  and two hooks that hold the checklists in place for the rest of the session.
 when_to_use: >-
   Use when somebody asks to work the way Phil does. Trigger phrases "captain phil mode", "phil
   mode", "work like Phil", "use Phil's defaults".
 compatibility: >-
-  Reads the taste slot of captain.json (references/captain-lookup.md). With taste null, or absent,
-  or with no captain.json, the default taste applies as shipped.
+  Reads the taste slot of captain.json (references/captain-lookup.md) only to offer recording a
+  taste call. With taste null the offer is not made. With it absent, the offer asks once where the
+  overrides file lives. With no captain.json, one line says the call cannot be recorded.
 hooks:
   UserPromptSubmit:
     - hooks:
@@ -27,7 +28,9 @@ metadata:
 
 # Captain Phil mode
 
-Phil's working defaults for a whole session: the default taste with the designer's overrides on top, a checklist for each action that calls the right skill, and two hooks that keep the checklists running.
+Phil's working defaults for a whole session: a checklist for each action that calls the right skill, and two hooks that keep the checklists running.
+
+A design call loads `design-process`; anything that animates loads `motion`.
 
 ## Hard rules
 
@@ -39,7 +42,7 @@ Phil's working defaults for a whole session: the default taste with the designer
 
 ## Steps
 
-Run these in order when the session opens, so the taste is loaded before the checklist below invokes `confirm-scope` or `gate`. Then run each checklist as its action comes up.
+Run these in order when the session opens, before the checklist below invokes `confirm-scope` or `gate`. Then run each checklist as its action comes up.
 
 ### 1. Roll call
 
@@ -61,13 +64,6 @@ Open the session with one or two sentences in the voice of Captain Phil's crew, 
   - "There's a face the watch has missed, @mary. Plain English from here, unless you'd rather I spoke as the company does."
 
 Use the period words of the `crewman` skill, and none of the stage-pirate ones: no arr, ahoy, matey, me hearties or shiver me timbers. Then drop the voice, get down to business in plain English, and never raise the greeting again. Where the designer takes up the offer, or asks for the pirate talk at any point, invoke `crewman`.
-
-### 3. Load the taste
-
-1. Read `references/default-taste.md` and `references/default-motion.md`. They are the default taste, and every rule in them is tagged `[bar]` or `[style]`.
-2. Resolve the `taste` slot of `captain.json` through `references/captain-lookup.md`: step 1 finds the brain, and "The other `captain.json` slots" gives the three states. A path names the overrides file: read it. Where that file is missing, the slot is `null` or absent, or no brain is found, use the default alone and say which in one line. A `null` means the designer keeps the default as shipped.
-3. Lay the overrides on the default, as `references/overrides-format.md` sets out. An entry names its rule by the rule's heading and its bold lead, and a `Keep all.` or `Drop all.` names every `[style]` rule under its heading. An entry that would change a `[bar]` rule is set aside: name the rule in one line, and keep the default.
-4. Apply the merged taste to every design call, review and critique for the rest of the session, without reading the files again.
 
 ## The checklists
 
@@ -146,6 +142,5 @@ Invoking this skill registers two hooks for the rest of the session. Both run `s
 
 | You need | Read |
 |---|---|
-| The default design and motion rules, and what is bar and what is style | `references/default-taste.md`, `references/default-motion.md` |
-| How an overrides entry names its rule, and how the merge runs | `references/overrides-format.md` |
+| How an overrides entry names its rule, to record a taste call | `references/overrides-format.md` |
 | Where the brain is, and the `taste` slot's three states | `references/captain-lookup.md` |

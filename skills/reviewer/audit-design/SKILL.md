@@ -21,7 +21,7 @@ metadata:
 
 The short version: fix the surface and the sweep version; read the records; run the sweep list in its four phases; write each finding to a board with its evidence, withdrawing on measurement; hand the findings to the scorer in a fresh context; run the script; split what survives into "just fix" and "needs a call"; render the run record. An audit reads and writes no boards.
 
-The bundle is self-contained. `references/criteria.md` holds the six criteria, the severity table, the mapping and the terms. `references/sweeps.md` holds the sweep list and the Paper MCP facts it relies on; `references/sweeps.json` holds the ready-made calls. `scorer.md` is the sub-agent prompt. `scripts/score.mjs` does the arithmetic and the writing. Nothing outside this folder is required.
+The bundle is self-contained. `references/criteria.md` holds the six criteria, the severity table, the mapping and the terms. `references/sweeps.md` holds the sweep list and the Paper MCP facts it relies on; `references/sweeps.json` holds the ready-made calls. `scorer.md` is the sub-agent prompt. `scripts/score.mjs` does the arithmetic and the writing. Nothing outside this folder is required, apart from the `design-process` skill that step 1 loads.
 
 `<skill dir>` in every command below is the folder holding this `SKILL.md`. An installed skill is a symlink into a lock-managed folder, so the path differs per repo and hardcoding one breaks the run.
 
@@ -33,9 +33,10 @@ Everything a run produces is scratch. It lands in a gitignored folder — `.cont
 2. Name the surface — for a Paper page, the file id and the page name — and pick a slug for the scratch folder. Where `$1` is given, it names the surface; otherwise ask.
 3. Name the sweep version: the highest version in `references/sweeps.md`. Refuse to score a kind of surface that file has no list for; write its v1 first.
 4. Read the product record — `PRODUCT.md`, a PRD, a brief, whatever the project has — and the surface's design record or rules board. Where no product record exists, write the six standards as stated assumptions in the skeleton's `assumptions` field and flag every finding that rests on one.
-5. Read the previous run's record in the scratch folder where one exists, and never re-raise a finding it withdrew on measurement.
-6. Set `loading_in_scope` (`references/criteria.md` § 6 states the rule) and the bar as a band; ask the designer for the bar when none was given, and default to Good when nobody answers.
-7. Create the findings file:
+5. Load the `design-process` skill, and the pieces its recipe names for reviewing a design. Each finding's design call is judged against the taste they hold, with the designer's overrides applied.
+6. Read the previous run's record in the scratch folder where one exists, and never re-raise a finding it withdrew on measurement.
+7. Set `loading_in_scope` (`references/criteria.md` § 6 states the rule) and the bar as a band; ask the designer for the bar when none was given, and default to Good when nobody answers.
+8. Create the findings file:
 
    ```bash
    node <skill dir>/scripts/score.mjs --skeleton \

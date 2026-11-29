@@ -52,7 +52,7 @@ Otherwise ask the intake questions one at a time, in this order, taking each ans
 
 ## 2. Design intent — before any code
 
-Run step 2 of the `new-screen` skill, which holds the contract's format and the menus behind its values. Wait for the nod.
+Load the `design-process` skill, then run step 2 of the `new-screen` skill, which holds the contract's format and the menus behind its values. Wait for the nod.
 
 This is the step that stops every screen becoming a stack of same-sized cards. Do not skip it, and do not bury it in a wall of text.
 
