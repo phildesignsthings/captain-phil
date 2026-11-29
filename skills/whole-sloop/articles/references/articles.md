@@ -100,6 +100,7 @@ Each group names a moment. The five after Switching on are `captain-phil-mode`'s
 | `test-plan` | Writes the checks before a build starts: one measurable pass line per behaviour the plan promises, saved in your brain's tests folder where the build cannot edit them |
 | `review-build` | Reviews one finished commit against its test plan through a fresh reviewer agent, and reports each finding as important, nit or pre-existing with its file and line, without touching the repo |
 | `qa-run` | Runs a test plan's flows against a running build, reports pass or fail for each with its evidence, and stops every server it started |
+| `design-checks` | The default taste's checks: what makes the default twitch, what good looks like, the list run before showing anyone anything, and the unslop design check |
 
 ### Starting a product
 
@@ -126,6 +127,13 @@ Each group names a moment. The five after Switching on are `captain-phil-mode`'s
 | `get-creative` | Rolls dice to set the constraints for off-the-wall design directions, and shows you the directions before anything is built |
 | `audit-design` | Scores a Paper page of boards against six criteria from the product record, and splits the findings into ones to fix and ones that need a call |
 | `record-design` | Fills or refreshes a surface's design record from the screens it shipped, and files each rule it finds into the lessons file or the record |
+| `design-process` | Holds the default taste's one rule, clarity, and names the taste pieces to load for each design moment, with your overrides applied |
+| `design-start` | The default taste for starting a design: the user's moment, the real data and every state, then conventions and where to break one |
+| `design-data` | The default taste for data on screen and density: counts that add up, stats that change what the user does next, and the layers of the onion |
+| `design-delight` | The default taste for delight: a few hero moments, and none where the stakes, the stress or the repetition are high |
+| `design-systems` | The default taste for design systems: work inside the system, no one-off variants, and one meaning per shape and per colour |
+| `design-copy` | The default taste for UI copy: plain, specific and short, voice in small doses, and drafts brought for you to react to |
+| `design-practice` | The default taste for working with people: the three-option loop, prototypes with a state switch, working with product and engineering, and critique |
 
 ### Investigating
 
@@ -149,9 +157,9 @@ Each skill also belongs to one hand, the member of the crew who would run it. Th
 - **whole-sloop**: captain-phil-mode, articles, crewman, unslop, confirm-scope, grill-me, show-me, decision-request, clean-done, work-report
 - **captain**: start-project, gate, wrap-gate
 - **navigator**: run-spike, drift-check, workflow-reflection, plan-it
-- **designer**: paper, get-creative, ingest-theme, new-surface, taste-grill
+- **designer**: paper, get-creative, ingest-theme, new-surface, taste-grill, design-process, design-start, design-data, design-delight, design-systems, design-copy, design-practice
 - **builder**: new-screen, add-primitive, receive-prototype, tidy-comments, open-pr, house-style
-- **reviewer**: verify-ui, audit-design, test-plan, review-build, qa-run
+- **reviewer**: verify-ui, audit-design, test-plan, review-build, qa-run, design-checks
 - **scribe**: write-doc, record-design, freeze-memory
 
 ## Keeping the suite current
