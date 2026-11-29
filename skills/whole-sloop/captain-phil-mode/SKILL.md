@@ -105,7 +105,7 @@ Route the correction by what it is, and write a memory only for the last row.
 |---|---|
 | A request for this task only | Nowhere |
 | How this repo works | The repo's agent instructions or a doc, through `write-doc` |
-| A taste call: how the designer wants things to look, read or move | An offer to write it as an entry (`references/overrides-format.md`) in the `taste` file, taking the case `references/captain-lookup.md` § Record into a `captain.json` slot matches |
+| A taste call: how the designer wants things to look or read | An offer to write it as an entry (`references/overrides-format.md`) in the `taste` file, taking the case `references/captain-lookup.md` § Record into a `captain.json` slot matches |
 | How the designer works, in every project | The captain-phil suite: this skill or another one |
 | A fact about the machine that no repo file can hold | A memory |
 

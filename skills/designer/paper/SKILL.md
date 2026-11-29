@@ -66,11 +66,11 @@ Drop the line for any slot that is `null` or absent, and say in the brief which 
 
 ## 3. Gate a fresh direction behind a brief
 
-Load the `design-process` skill before writing the brief, and the pieces its recipe names for the work the board does.
+Skip this step only where the task is reproduction or a read: that work makes no design call, so it loads no taste and posts no brief. Otherwise, load the `design-process` skill before writing the brief, and the pieces its recipe names for the work the board does.
 
 Post a design brief **before any mutation call**, and wait for the answer. This is a hard gate rather than a suggestion, because a board built against an unstated direction gets rejected whole.
 
-The brief carries six things, in this order: mood candidates, the chosen mood, the palette, the type scale, the direction, and what step 2 found — the components the board reuses and the ones it invents. Skip the gate only where the task is reproduction or a read.
+The brief carries six things, in this order: mood candidates, the chosen mood, the palette, the type scale, the direction, and what step 2 found — the components the board reuses and the ones it invents.
 
 ## 4. Build
 
