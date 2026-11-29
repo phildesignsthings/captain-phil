@@ -42,7 +42,7 @@ New code has to read as if the hand that wrote the repo's example code wrote it 
 
 The reference teaches two different things, and the skill treats them differently:
 
-- **Conventions** are the repo's choices: naming, folder layout, libraries and formatting. The change matches them even where another choice reads better, because a second convention is drift.
+- **Conventions** are the repo's choices: naming, folder layout, libraries, formatting and the way it styles, such as inline styles, classes or a styling library. The change matches them even where another choice reads better, because a second convention is drift. Where the reference styles inline, the change styles inline too, and a style it needs in two places goes into one shared style object rather than into classes.
 - **Quality** is whether the code is sound: file size, extracted components, data kept apart from the view, no copy-paste, names that say what they do, and real error and empty states. § The quality floor sets it, and no reference, notes file or agent index lowers it. Where the reference falls below the floor, the change meets the floor anyway and the report names the reference's weak spots.
 
 The short version: find the product and its notes, find the reference, write the patterns into the brain, write the change in the reference's conventions and above the floor, prove it, then run `tidy-comments`.
@@ -107,7 +107,7 @@ Before the first edit, write what the reference does into the notes file, in the
 
 1. Where the notes file is missing at the path `notes` names, create it there, with any folders it needs. Where step 1 keeps the notes in the chat, write them into the reply instead, in the same shape.
 2. Where the notes already hold a pattern, check it against the code read in step 2. Update the line where the code has moved on, and keep what still holds.
-3. Check the reference against § The quality floor. Each place it falls below a rule goes under § Below the floor in the notes, as `file:line` and the rule it breaks, never as a pattern to copy. The reference still sets the conventions.
+3. Check the reference against § The quality floor. Each place it falls below a rule goes under § Below the floor in the notes, as the path and line in the form step 7 gives and the rule it breaks, never as a pattern to copy. The reference still sets the conventions.
 4. Read the file back from disk.
 5. List the patterns in the reply, in a few lines, before any code, and the reference's weak spots after them. Where the designer asked for the notes only, stop here.
 
@@ -132,14 +132,14 @@ Read `references/comment-style.md` for the comment rules the reference doesn't s
 
 1. Add to the notes anything this change decided that the next change needs.
 2. Report in a few lines: the reference used and its commit, the notes file's path, what changed, the check results, and anything left for the designer.
-3. Name the reference's weak spots in the report, one line each: `file:line`, the floor rule it breaks, and what the change did instead. Leave that code as it is unless the request asked for a refactor, and offer the refactor as a change of its own. Where the reference meets the floor, say so in one line.
+3. Name the reference's weak spots in the report, one line each: the file's path from the repo root joined to the line, such as `src/screens/orders.js:400`, then the floor rule it breaks, and what the change did instead. Write the path on every line, never a bare `:400` or a line number under a file's heading, so each one opens on its own. Leave that code as it is unless the request asked for a refactor, and offer the refactor as a change of its own. Where the reference meets the floor, say so in one line.
 
 ## Review mode
 
 `review-build`, or a designer asking whether a diff matches the house style, runs steps 1 and 2 against the diff's base, then reads the diff against § The quality floor, the notes and the reference. A review writes nothing, the notes included. Each of these is a finding, tagged with `file:line` and the rule or pattern it breaks:
 
 - Any break of § The quality floor in code the diff writes, even where the reference does the same. A floor finding names its `[bar]` rule.
-- A file grown past the size the reference keeps, or a component defined inline where the reference extracts it.
+- A file the diff writes grown past the size the reference keeps, or a component the diff defines inside another, even where the reference does the same.
 - A folder, naming scheme or library the reference doesn't use.
 - Naming, props, styling or data access that departs from the notes.
 - A comment that restates the code, or one that breaks `references/comment-style.md`.
