@@ -11,15 +11,15 @@ Setup happens once per designer, in two steps: install the skills, then set up t
 | Part | Writes | Where |
 |:---|:---|:---|
 | Step 1 | The skills | Globally (default), or the product repo if the team asked |
-| Step 2 | `captain.json`, the brain's index, and the pointer file to it | The brain repo's root, and `~/.claude/captain.json` |
-| Add a product repo | One host file per product repo, `hosts/<repo>.json`, and the repo's entry in `captain.json` | The brain repo |
+| Step 2 | `captain.json`, the brain's index, and the pointer file to it | The brain's root, and `~/.claude/captain.json` |
+| Add a product repo | One host file per product repo, `hosts/<repo>.json`, and the repo's entry in `captain.json` | The brain |
 
 ## Setup, once per designer
 
 ### Before you start
 
 1. Confirm `npx` and `gh` run, and that `gh auth status` shows a logged-in account. Step 2 and adding a product repo fetch through `gh api`.
-2. Get the brain repo's path from the designer. The brain is the designer's own repo of taste, plans and notes, laid out however they like. Where they have none, ask before creating one.
+2. Get the brain's path from the designer. The brain is the designer's own folder of taste, plans and notes, laid out however they like. It can be a git repo, but it doesn't have to be. Where they have none, ask before creating one.
 3. Ask whether the designer already has a product repo, the repo the skills work in. The skills don't live there: they install globally (item 4). A product repo is optional at setup. Where they have one, get its path, and add it after setup in [Add a product repo](#add-a-product-repo).
 4. The skills install globally by default, so they go with the designer into every repo and the product repo stays untouched. **Warning:** don't install into the product repo unless the designer says their team wants the skills committed there. Don't ask; global is the answer unless they bring it up.
 
@@ -41,7 +41,7 @@ Run the global form unless the team asked for a project install (item 4). Never 
   npx skills add phildesignsthings/captain-phil --skill '*' --agent universal --agent claude-code -y
   ```
 
-**Name both `universal` and `claude-code`, and never use `--all`.** The installer picks its layout from how many directories it writes to. With one agent named, it writes a real copy of every skill into `.claude/skills/`. With `universal` named too, it writes each skill once into `.agents/skills/` and links to it. `--all` means `--skill '*' --agent '*' -y`, and the second wildcard installs into every agent the tool knows, which drops an `agent/` folder for Eve into repos that do not use Eve.
+**Name both `universal` and `claude-code`, and never use `--all`.** The installer picks its layout from how many directories it writes to. With one agent named, it writes a real copy of every skill into `.claude/skills/`. With `universal` named too, it writes each skill once into `.agents/skills/` and links to it. `--all` means `--skill '*' --agent '*' -y`, and the second wildcard installs into every agent the tool knows, which leaves folders for agents the designer doesn't use.
 
 To list what the repo publishes without installing anything, run `npx skills add phildesignsthings/captain-phil -l`.
 
