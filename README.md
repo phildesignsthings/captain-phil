@@ -15,6 +15,20 @@ captain-phil is a set of agent skills for designers who build with coding agents
 - **One report shape.** Finished work comes back as a one-screen report with a verdict and the next action.
 - **Done means seen.** Before the agent says a screen is done, it opens that screen in a browser and checks it looks right.
 
+### The crew
+
+Every skill belongs to one hand, the crew member who'd run it. One agent can run the whole crew. If you split the work across several agents, give each one a hand: its skills plus the whole-sloop ones. Each skill's hand is in its `metadata.hand`.
+
+| Hand | Runs |
+|:---|:---|
+| captain | Starting a product, opening and closing gates |
+| navigator | Plans, spikes, scope drift and workflow reviews |
+| designer | Taste, Paper boards, themes, creative directions |
+| builder | Screens, components, comments and pull requests |
+| reviewer | Test plans, reviews, QA runs and design checks |
+| scribe | Docs, design records and retiring old notes |
+| whole-sloop | What every hand needs: the mode, questions, reports and plain writing |
+
 Your brain repo is your own repo of taste, plans and notes, kept apart from the product repos the skills work in.
 
 The host file answers each product repo's questions, such as its start command, and lives in your brain repo. [The host file spec](host/README.md) lists every slot.
