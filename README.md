@@ -6,7 +6,7 @@ house_style: true
 
 ![Captain Phil raising a tankard by a beach fire in Nassau, his crew around him and the ship at anchor under a full moon](.github/captain-phil-nassau.jpg)
 
-captain-phil is a set of agent skills for product designers who build with coding agents. It works in any product repo, reads your taste and plans from a brain you keep beside it, and lets you run a coding agent the way you'd run a design review. That's the loop: you stay on the product experience, and the agent turns each call into a solid prototype or production-ready code. The full manual is [the articles](skills/whole-sloop/articles/references/articles.md).
+captain-phil is a set of agent skills for product designers who build with coding agents. It works in any product repo, reads your taste and plans from a brain you keep beside it, and lets you run a coding agent the way you'd run a design review. You stay on the product experience, while the agents turn each call into a solid prototype or production-ready code. The full manual is [the articles](skills/whole-sloop/articles/references/articles.md).
 
 ## How it works
 
