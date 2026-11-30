@@ -8,6 +8,19 @@ house_style: true
 
 captain-phil is a set of agent skills for designers who build with coding agents. It installs into any repo and gives the agent Captain Phil's working defaults: plans in reviewable gates, one way to ask, one way to report, and a rule that work isn't done until the agent has looked at it. They're the articles his crew sails under, and he'd thank you to note the mustache.
 
+## How it works
+
+- **Gates.** Work longer than one session splits into gates, and the agent stops at each one for your review.
+- **One question shape.** Every decision comes to you as a link and numbered steps to reach the thing.
+- **One report shape.** Finished work comes back as a one-screen report with a verdict and the next action.
+- **Done means seen.** Before the agent says a screen is done, it opens that screen in a browser and checks it looks right.
+
+Your brain repo is your own repo of taste, plans and notes, kept apart from the product repos the skills work in.
+
+The host file answers each product repo's questions, such as its start command, and lives in your brain repo. [The host file spec](host/README.md) lists every slot.
+
+`captain.json` sits at your brain repo's root and points the skills at your taste, plans and host files. [The brain index spec](captain/README.md) lists every slot.
+
 ## Install
 
 Tell your agent: install captain-phil from https://github.com/phildesignsthings/captain-phil/blob/main/INSTALL.md.
@@ -17,8 +30,6 @@ To type it yourself, run this from a project's root. It installs the skills only
 ```bash
 npx skills add phildesignsthings/captain-phil --skill '*' --agent universal --agent claude-code -y
 ```
-
-Your brain repo is your own repo of taste, plans and notes, kept apart from the product repos the skills work in.
 
 ## What's in it
 
@@ -71,17 +82,6 @@ Each moment is when a skill runs. [The articles](skills/whole-sloop/articles/ref
 | | `workflow-reflection` | Reads someone's session transcripts and writes up their method and gaps |
 | Writing | `write-doc` | Writes a doc or a skill in the right place, to house style |
 | | `freeze-memory` | Retires a project note that an outside document has replaced |
-
-## How it works
-
-- **Gates.** Work longer than one session splits into gates, and the agent stops at each one for your review.
-- **One question shape.** Every decision comes to you as a link and numbered steps to reach the thing.
-- **One report shape.** Finished work comes back as a one-screen report with a verdict and the next action.
-- **Done means seen.** Before the agent says a screen is done, it opens that screen in a browser and checks it looks right.
-
-The host file answers each product repo's questions, such as its start command, and lives in your brain repo. [The host file spec](host/README.md) lists every slot.
-
-`captain.json` sits at your brain repo's root and points the skills at your taste, plans and host files. [The brain index spec](captain/README.md) lists every slot.
 
 ## Versioning
 
