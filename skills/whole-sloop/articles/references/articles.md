@@ -7,7 +7,7 @@ read_when:
 
 # The articles
 
-captain-phil is a set of agent skills for designers who build with coding agents. It plans long work in gates you review, puts every question to you in one shape, reports finished work in one shape, and never calls a screen done until it has looked at it. This file is the suite's manual, and it installs with the `articles` skill.
+captain-phil is a set of agent skills for product designers who build with coding agents. It plans long work in gates you review, puts every question to you in one shape, reports finished work in one shape, and never calls a screen done until it has looked at it. This file is the suite's manual, and it installs with the `articles` skill.
 
 ## Where to start
 

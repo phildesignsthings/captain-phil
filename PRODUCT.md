@@ -44,7 +44,7 @@ Success means two checks pass on a cold run: a fresh brain with no agent-team to
 
 ## Positioning
 
-Most AI tooling for designers is prompt packs. captain-phil is a working discipline: gates, verification before "done", one shape for asking and one for reporting, and an independent reviewer. The discipline transfers. Phil's eye doesn't, and the suite doesn't claim it does.
+Most AI tooling for product designers is prompt packs. captain-phil is a working discipline: gates, verification before "done", one shape for asking and one for reporting, and an independent reviewer. The discipline transfers. Phil's eye doesn't, and the suite doesn't claim it does.
 
 It sits beside a sister product, an overnight runner, which runs a gated plan unattended overnight and reads the same gate-state record.
 
