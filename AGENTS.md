@@ -59,7 +59,7 @@ This repo publishes agent skills that install into other people's repos. Every r
 
 The guard never runs in a consuming repo, so a rule about how an installed skill behaves has to be tested by installing it:
 
-1. Create a scratch repo and run step 1 of [step 1 of INSTALL.md](INSTALL.md#step-1-install-the-skills) in it.
+1. Create a scratch repo and run the project form of [step 1 of INSTALL.md](INSTALL.md#step-1-install-the-skills) in it.
 2. Confirm `.claude/skills/<name>` is a symlink into `.agents/skills/`.
 3. Run [step 2](INSTALL.md#step-2-fetch-the-host-file) from a scratch brain, picking the block whose template matches the scratch repo, then [step 3](INSTALL.md#step-3-set-up-captainjson) to list the scratch repo in that brain's `captain.json`.
 4. Invoke the skill in a fresh session and read what it does with an absent slot and a `null` one.
