@@ -48,7 +48,7 @@ flowchart TD
 
 ### The crew
 
-Every skill belongs to one hand on deck, the crew member who'd run it. One agent can run the whole crew. If you split the work across several agents, give each one a hand: its skills plus the whole-sloop ones. Each skill's hand is in its `metadata.hand`.
+Every skill belongs to one hand on deck, the crew member who'd run it. One agent can run the whole crew. If you split the work across several agents, give each one a hand: its skills plus the all-hands ones. Each skill's hand is in its `metadata.hand`.
 
 | Hand | Runs |
 |:---|:---|
@@ -58,7 +58,7 @@ Every skill belongs to one hand on deck, the crew member who'd run it. One agent
 | builder | Screens, components, comments and pull requests |
 | reviewer | Test plans, reviews, QA runs and design checks |
 | scribe | Docs, design records and retiring old notes |
-| whole-sloop | What every hand needs: the mode, questions, reports and plain writing |
+| all-hands | What every hand needs: the mode, questions, reports and plain writing |
 
 ## Install
 
