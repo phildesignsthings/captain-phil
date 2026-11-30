@@ -71,7 +71,7 @@ These have one thing in common: each commits fully to a point of view, stays a f
 
 ## Unslop design check
 
-Run this on every screen and board before anyone sees it. It catches the tells that make work read as machine-made. A few items are for marketing sites, and most apply to product UI too.
+Run this on every screen and board before anyone sees it. It catches the tells that make work read as machine-made. A few items are for marketing sites, and most apply to product UI too. Adapted from "20 Ways to Unslop AI Designs" by charles.unemployed.
 
 - **Delete filler badges.** No "New", "Beta" or eyebrow pills that say nothing. A tag stays only where it changes what the reader does, such as *Proposed* on a board. [style]
 - **Drop redundant labels.** Where the content already says it, cut the label, such as a heading reading FAQ over the FAQs. [style]
@@ -88,6 +88,7 @@ Run this on every screen and board before anyone sees it. It catches the tells t
 - **Remove embellishments that do no work:** decorative gradients, glows, ornaments and the coloured left stroke on cards. [style]
 - **Concentric radii.** An inner radius is the outer radius minus the padding, so nested corners look parallel. [style]
 - **Text contrast meets AA,** muted text included, on glass and tints too. [bar]
+- **Controls and their edges meet 3:1** against what sits behind them: switch tracks, input borders and focus rings. [bar]
 - **Wrap headlines on purpose.** No one-word orphan lines, and a balanced break. [style]
 - **Align by eye, not only by the numbers.** Icons, glyph overhangs and round shapes get optical nudges. [style]
 - **Tabular numbers** wherever figures change or line up: times, counts and money. [style]

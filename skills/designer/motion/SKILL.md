@@ -18,7 +18,7 @@ metadata:
 
 How the default taste moves things. The `design-delight` piece decides where delight goes, and this skill decides how it moves. These rules ship as they are: no overrides file changes them, and the skill reads no `captain.json` slot. The tags still say what kind of rule each one is. A `[bar]` rule is correctness, and a `[style]` rule is the default's taste call. A product's design file sets the values a rule uses, such as the tokens below, and never changes a rule.
 
-Motion has two jobs. It informs, saying where something came from, where it went and what changed. It confirms, saying the tap worked or the thing saved. Delight comes from doing those two jobs fast and physically, never from extra animation.
+Motion has two jobs. It informs, saying where something came from, where it went and what changed. It confirms, saying the tap worked or the thing saved. Delight comes from doing those two jobs fast and physically, never from extra animation. Many of the rules are adapted from the video "20 Ways to Make Beautiful AI Animations".
 
 ## Steps
 

@@ -37,6 +37,7 @@ Run these once, when the piece loads. A piece already loaded this session stays 
 - **The system changes when the change improves the product, and the change works everywhere the component exists.** [style]
 - **No one-off variants and no detached components.** Creativity happens inside the system. [style]
 - **A status indicator lines up with the first line of the text it belongs to.** A dot beside a two-line label sits level with line one, not centred on the block. [style]
+- **A two-state control names its state in a word or glyph,** such as On or Off inside a switch track, or a check, and never in fill or knob position alone. [style]
 - **One shape, one meaning, across the product.** Once a shape means a status, every banner, problem line and nav item gets an icon that names its own problem rather than reusing that shape. [style]
 - **The action colour marks only what the user can act on:** buttons, links, focus and the active nav. Never charts or decoration, and not clickable words inside running text at rest. [style]
 - **The destructive style is only for what can't be undone.** A good outcome, such as Done, Resolve or Complete, takes the primary or secondary style. [style]
