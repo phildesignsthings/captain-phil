@@ -15,6 +15,14 @@ captain-phil is a set of agent skills for product designers who build with codin
 - **One report shape.** Finished work comes back as a one-screen report with a verdict and the next action.
 - **Done means seen.** Before the agent says a screen is done, it opens that screen in a browser and checks it looks right.
 
+### Your brain repo
+
+Your brain repo is your own repo of taste, plans and notes, kept apart from the product repos the skills work in.
+
+The host file answers each product repo's questions, such as its start command, and lives in your brain repo. [The host file spec](host/README.md) lists every slot.
+
+`captain.json` sits at your brain repo's root and points the skills at your taste, plans and host files. [The brain index spec](captain/README.md) lists every slot.
+
 ### The map
 
 ```mermaid
@@ -51,12 +59,6 @@ Every skill belongs to one hand, the crew member who'd run it. One agent can run
 | reviewer | Test plans, reviews, QA runs and design checks |
 | scribe | Docs, design records and retiring old notes |
 | whole-sloop | What every hand needs: the mode, questions, reports and plain writing |
-
-Your brain repo is your own repo of taste, plans and notes, kept apart from the product repos the skills work in.
-
-The host file answers each product repo's questions, such as its start command, and lives in your brain repo. [The host file spec](host/README.md) lists every slot.
-
-`captain.json` sits at your brain repo's root and points the skills at your taste, plans and host files. [The brain index spec](captain/README.md) lists every slot.
 
 ## Install
 
