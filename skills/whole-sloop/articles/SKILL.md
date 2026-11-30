@@ -26,7 +26,7 @@ The manual is `references/articles.md`. Read it before answering, and answer fro
 2. Give the three steps of the manual's "Where to start" section.
 3. List the moment headings of the manual's skills section, each with the names of its skills and nothing more.
 4. Mark any skill in the table that this session does not list as installed, and say that running step 1 of INSTALL.md again adds it.
-5. Resolve the host file through `references/captain-lookup.md`, and say where it was found: in the brain, in the repo's own `.agents/host.json` as the fallback, or nowhere. Where there is none, say the skills run their fallbacks, and link step 2 of INSTALL.md as the manual's host file section does.
+5. Resolve the host file through `references/captain-lookup.md`, and say where it was found: in the brain, in the repo's own `.agents/host.json` as the fallback, or nowhere. Where there is none, say the skills run their fallbacks, and link Add a product repo in INSTALL.md as the manual's host file section does.
 6. Offer to explain any one skill or topic.
 
 ## With an argument

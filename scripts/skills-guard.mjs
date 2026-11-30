@@ -708,7 +708,7 @@ function checkCaptainTemplates() {
   if (!names.length)
     fail(
       `captain/templates/ holds no template, so a designer has no filled \`captain.json\` to ` +
-        `start from. Step 3 of INSTALL.md fetches it by name.`,
+        `start from. Step 2 of INSTALL.md fetches it by name.`,
     );
   for (const name of names) {
     const path = join(CAPTAIN_TEMPLATES, name);
