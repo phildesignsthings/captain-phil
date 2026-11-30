@@ -139,7 +139,7 @@ A gate is one reviewable piece of work, sized to fit one session. The suite plan
 
 ## The host file
 
-The host file answers the questions only a repo can answer, such as the command that starts the app or the branch a pull request goes to. It lives in your brain repo, and a skill finds it through `captain.json`. Each slot is in one of three states.
+The host file answers the questions only a repo can answer, such as the command that starts the app or the branch a pull request goes to. It lives in your brain, and a skill finds it through `captain.json`. Each slot is in one of three states.
 
 - **A value** is the repo's answer. The skill uses it.
 - **A `null`** says the repo has none of that thing. The skill skips the step and says so in one line.

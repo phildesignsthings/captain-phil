@@ -1,7 +1,7 @@
 ---
 house_style: true
 read_when:
-  - "A designer is setting up a brain repo for the suite"
+  - "A designer is setting up a brain for the suite"
   - "A skill reports that it found no `captain.json`, or offers to add a product entry"
   - "A `captain.json` slot has to be added, renamed or retired"
   - "A repo still keeps its host file at `.agents/host.json` and has to migrate"
@@ -9,7 +9,7 @@ read_when:
 
 # The brain index
 
-A designer keeps their own brain repo: their taste, their plans, and their notes on each product repo they work in. The suite never lays the brain out. It reads one file at the brain's root, `captain.json`, and follows its slots to everything else.
+A designer keeps their own brain, a folder of their taste, their plans, and their notes on each product repo they work in. The suite never lays the brain out. It reads one file at the brain's root, `captain.json`, and follows its slots to everything else.
 
 `captain.json` works like the host file one level up. The host file answers one product repo's questions. `captain.json` says where the designer's taste and plans are, which product repos they work in, and where each repo's host file is kept in the brain. Product repos stay untouched.
 

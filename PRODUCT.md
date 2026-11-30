@@ -14,7 +14,7 @@ A suite of agent skills for Claude Code, installed into a repo or globally with 
 
 - **Skills:** markdown `SKILL.md` files, each with `references/`, `scripts/` and `assets/` folders that install alongside it. Bundled scripts are Node on the standard library only, with no dependencies.
 - **Install:** the `skills` CLI (`npx skills add`, `npx skills update`), which records content hashes in `skills-lock.json`.
-- **Configuration:** `captain.json` at the root of the designer's brain repo. It points at the taste overrides, each product repo with its host answers, and plans. The old in-repo `.agents/host.json` is still read as a fallback with a warning. The fallback will be removed in a future release; `captain/README.md` links the roadmap.
+- **Configuration:** `captain.json` at the root of the designer's brain. It points at the taste overrides, each product repo with its host answers, and plans. The old in-repo `.agents/host.json` is still read as a fallback with a warning. The fallback will be removed in a future release; `captain/README.md` links the roadmap.
 - **Guard:** `npm run guard` checks the repo's invariants and house style before every commit.
 
 ## Users
@@ -28,7 +28,7 @@ The job is the same at every stage. A designer who isn't Phil gets output with h
 
 captain-phil is Phil's working defaults, packaged so another designer can drive them. It plans work as gates that stop for review. It asks for each decision in one fixed shape and reports finished work in another. It never calls a screen done until it has looked at it.
 
-The designer keeps a brain repo of their own, laid out however they like. The suite reads it through `captain.json` and does the work in whichever product repo the designer points it at.
+The designer keeps a brain of their own, a folder laid out however they like. The suite reads it through `captain.json` and does the work in whichever product repo the designer points it at.
 
 v1 adds the following:
 
@@ -49,7 +49,7 @@ It sits beside a sister product, an overnight runner, which runs a gated plan un
 
 ## Operating Context
 
-- It runs in Claude Code sessions on the designer's own machine, started from their brain repo.
+- It runs in Claude Code sessions on the designer's own machine, started from their brain.
 - Product repos stay untouched by default. Opt-in hooks go into a product repo only where they're needed, and gitignore lines go in `.git/info/exclude`.
 - Gates are `## Gate <id>` headings in a plan, so a plan can be run by hand or overnight in the sister product.
 - Updates pull from `main`. A breaking change gets a release with a fallback first, then removal in a later release.

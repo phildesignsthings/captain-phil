@@ -30,5 +30,6 @@ A cold run of v1 in a fresh brain found two bugs that stopped setup and a handfu
 - **The reviewer skills check more.** `test-plan` writes a pass line for each control of a kind, not one sample. `review-build` counts review rounds per branch. `new-screen` stops every server it started before it hands back.
 - **`new-screen` runs the design checks.** It loads `design-checks` with the intent, and runs its pre-flight list and the unslop design check on every state before it hands back. The default taste also covers a settings page's title and row weight, a reading column on wide screens, a switch that names its state, an error that says what to do next, and 3:1 contrast on controls.
 - **`ask-issue-status` is retired.** No skill calls it, and the slots it read have other readers. To take an installed copy out of a repo, run `npx -y skills@1.9.0 remove ask-issue-status -y` there.
+- **The brain is a folder, not a repo.** The docs and the lookup call it "your brain", not "brain repo", because the lookup takes any folder and never needs git. `captain.json`, `CAPTAIN_BRAIN` and the pointer file work as before.
 
 **Run the install command again, not only `update`.** This adds nine skills: `design-process`, its seven pieces and `motion`. `update` skips them for the same reason it skips v1's six. With `ask-issue-status` removed, a full install holds 45 skills.

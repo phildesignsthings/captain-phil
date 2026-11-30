@@ -11,14 +11,14 @@ An install has three parts. `npx skills add` installs skills and nothing else, s
 | Step | Writes | Where |
 |:---|:---|:---|
 | 1 | The skills | The product repo, or globally |
-| 2 | One host file per product repo, `hosts/<repo>.json` | The brain repo |
-| 3 | `captain.json`, the brain's index | The brain repo's root |
+| 2 | One host file per product repo, `hosts/<repo>.json` | The brain |
+| 3 | `captain.json`, the brain's index | The brain's root |
 
 ## Before you start
 
 1. Confirm `npx` and `gh` run, and that `gh auth status` shows a logged-in account. Steps 2 and 3 fetch through `gh api`.
 2. Get the product repo's path from the designer. This is the repo the skills work in.
-3. Get the brain repo's path from the designer. The brain is the designer's own repo of taste, plans and notes, laid out however they like. Where they have none, ask before creating one.
+3. Get the brain's path from the designer. The brain is the designer's own folder of taste, plans and notes, laid out however they like. Where they have none, ask before creating one.
 4. Ask the designer where the skills go: into the product repo only (the project form), or into every session on the machine (the global form).
 
 Done when: you hold both paths and the designer's choice of form, and `gh auth status` exits 0.
