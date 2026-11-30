@@ -31,6 +31,7 @@ flowchart TD
   review --> commit[<b>Committing</b><br/>tidy-comments<br/>open-pr]
   commit --> report[<b>work-report</b>]
   report --> you
+  design <-. "see it, steer it" .-> look([You])
   open -. questions .-> ask[<b>Asking</b><br/>decision-request<br/>show-me]
   ask -.-> you
 ```
