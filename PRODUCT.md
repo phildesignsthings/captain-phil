@@ -20,7 +20,7 @@ A suite of agent skills for Claude Code, installed into a repo or globally with 
 ## Users
 
 - **First:** Phil alone. He's a product design lead who designs and prototypes in code with Claude Code, in gated plans that stop for his review.
-- **Next:** other designers who code with Claude Code. This includes designers at Phil's employer, who can choose to use it. It isn't a deliverable for his employer.
+- **Next:** other product designers who code with Claude Code. This includes designers at Phil's employer, who can choose to use it. It isn't a deliverable for his employer.
 - **Later:** anyone who finds the public repo.
 
 The job is the same at every stage. A designer who isn't Phil gets output with his process and his quality bar, using Claude Code only, with no bot team behind it.
