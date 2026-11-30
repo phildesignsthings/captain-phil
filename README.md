@@ -11,7 +11,7 @@ captain-phil is a set of agent skills for product designers who build with codin
 ## How it works
 
 - **Gates you approve.** Work longer than one session splits into gates. The agent stops at each one for your review, and the next gate starts in a fresh chat from the record the last one left.
-- **Decisions you answer in a line.** Every question comes to you as a link and numbered steps to reach the thing, so you decide from what you see, not from the code.
+- **Decisions you answer in a line.** Every question comes to you as a link and numbered steps to the exact screen it's about, so you decide from what you see, not from the code.
 - **Reports on one screen.** Finished work comes back as a one-screen report: a verdict, what changed, what to review, and the next action.
 - **Done means seen.** Before the agent calls a screen done, it opens that screen in a browser and checks it looks right, so nothing reaches you that it hasn't looked at.
 
@@ -83,7 +83,7 @@ Each moment is when a skill runs. [The articles](skills/whole-sloop/articles/ref
 | Opening | `confirm-scope` | Reads a request back in a fixed template and waits for your go |
 | | `gate` | Opens the next gate in a fresh chat from the record the last gate left |
 | Asking | `show-me` | Builds options you can see and move before you choose, such as Paper boards or motion sliders |
-| | `decision-request` | Asks for a decision as a link and numbered steps to reach the thing |
+| | `decision-request` | Asks for a decision as a link and numbered steps to the exact screen it's about |
 | | `unslop` | Cuts the patterns that make writing read as machine-written |
 | Correcting | `grill-me` | Interviews you about a plan until every branch is settled |
 | Finishing | `wrap-gate` | Closes a gate: runs the checks, opens each changed screen to check it, and stops for review |
