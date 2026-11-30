@@ -18,19 +18,20 @@ captain-phil is a set of agent skills for designers who build with coding agents
 ### The map
 
 ```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 260}}}%%
 flowchart TD
-  you([You]) --> mode[captain-phil-mode]
-  brain[(Your brain repo<br/>captain.json, taste, host files, plans)] -. read by every skill .-> mode
-  mode --> open[Opening<br/>confirm-scope, gate]
-  open --> plan[Planning<br/>plan-it, run-spike]
-  plan --> build[Building<br/>new-screen, add-primitive]
-  build <--> design[Designing<br/>design-process, paper]
-  build --> finish[Finishing<br/>verify-ui, wrap-gate]
-  finish --> review[Reviewing<br/>test-plan, review-build, qa-run]
-  review --> commit[Committing<br/>tidy-comments, open-pr]
-  commit --> report[work-report]
+  you([You]) --> mode[<b>Switching on</b><br/>captain-phil-mode]
+  brain[(<b>Your brain repo</b><br/>captain.json<br/>taste<br/>host files<br/>plans)] -. read by every skill .-> mode
+  mode --> open[<b>Opening</b><br/>confirm-scope<br/>gate]
+  open --> plan[<b>Planning</b><br/>plan-it<br/>run-spike]
+  plan --> build[<b>Building</b><br/>new-screen<br/>add-primitive]
+  build <--> design[<b>Designing</b><br/>design-process<br/>paper]
+  build --> finish[<b>Finishing</b><br/>verify-ui<br/>wrap-gate]
+  finish --> review[<b>Reviewing</b><br/>test-plan<br/>review-build<br/>qa-run]
+  review --> commit[<b>Committing</b><br/>tidy-comments<br/>open-pr]
+  commit --> report[<b>work-report</b>]
   report --> you
-  open -. questions .-> ask[Asking<br/>decision-request, show-me]
+  open -. questions .-> ask[<b>Asking</b><br/>decision-request<br/>show-me]
   ask -.-> you
 ```
 
