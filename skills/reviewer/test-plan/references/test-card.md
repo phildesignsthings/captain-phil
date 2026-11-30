@@ -20,7 +20,7 @@ Every field is required unless it is marked optional. A field nobody can fill is
 product: <the products entry's name in captain.json>
 source: <path to the plan, gate or spec the flows trace to>
 build: <branch, commit or deployed URL>   # never the main checkout
-workdir: <worktree path>                  # where the run happens, never the main checkout
+workdir: .context/worktrees/qa-<short sha> # a fresh worktree in the product repo, never the main checkout
 start: host file                          # the host file's dev.start, dev.cwd and dev.url,
                                           # or a literal command plus the URL to health-check
 tier: smoke                               # smoke | explore

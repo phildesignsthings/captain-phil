@@ -7,7 +7,7 @@
 //   the skill folders:   checkLayout, checkFrontmatter, checkSkillIndex,
 //                        checkHandIndex, checkSkillReferences, checkHostSlots,
 //                        checkNoHostPaths, checkCaptainSlots, checkLookupCopies,
-//                        checkOverridesCopies
+//                        checkOverridesCopies, checkScratchCopies
 //   the host schema:     checkHostSlots, checkTemplates
 //   the captain schema:  checkCaptainSlots, checkCaptainTemplates
 //   every markdown file: checkHouseStyle, which imports the only copy of the
@@ -34,6 +34,11 @@ const LOOKUP_COPY = join("references", "captain-lookup.md");
 // ships a copy under this name, and the copy has to match the canonical file.
 const OVERRIDES = join(root, "captain", "overrides-format.md");
 const OVERRIDES_COPY = join("references", "overrides-format.md");
+// Where a skill makes a worktree of the product repo, and how it removes it. Each skill that makes
+// one ships a copy under this name, and the copy has to match the canonical file.
+const SCRATCH = join(root, "captain", "scratch-worktrees.md");
+const SCRATCH_COPY = join("references", "scratch-worktrees.md");
+const SCRATCH_READERS = ["qa-run", "review-build"];
 // The suite's manual, and the index of its skills. It lives inside a skill so it installs into
 // every consuming repo, where the README never reaches.
 const INDEX = join(SKILLS, "whole-sloop", "articles", "references", "articles.md");
@@ -832,6 +837,37 @@ function checkOverridesCopies() {
   }
 }
 
+/*
+  captain/scratch-worktrees.md is the one canonical rule for where a skill
+  makes a worktree of the product repo, and how it removes it. qa-run and
+  review-build each carry a copy, so both leave the same nothing behind, and
+  the copies match the canonical file byte for byte.
+*/
+function checkScratchCopies() {
+  if (!existsSync(SCRATCH)) {
+    fail(`No captain/scratch-worktrees.md, so no skill has a canonical worktree rule to copy.`);
+    return;
+  }
+  const canonical = readFileSync(SCRATCH, "utf8");
+  for (const { dir, rel: folderRel } of skillFolders()) {
+    const copy = join(dir, SCRATCH_COPY);
+    const required = SCRATCH_READERS.includes(basename(dir));
+    if (!existsSync(copy)) {
+      if (required)
+        fail(
+          `${folderRel} makes worktrees and ships no ${SCRATCH_COPY}. Copy ` +
+            `captain/scratch-worktrees.md there.`,
+        );
+      continue;
+    }
+    if (readFileSync(copy, "utf8") !== canonical)
+      fail(
+        `${folderRel}/${SCRATCH_COPY} differs from captain/scratch-worktrees.md. Edit the canonical ` +
+          `file, then copy it over every skill's copy, so every run makes and removes worktrees the same way.`,
+      );
+  }
+}
+
 // ── 9. House style ──────────────────────────────────────────────────────────
 
 function styleReport() {
@@ -863,6 +899,7 @@ checkCaptainTemplates();
 checkCaptainSlots();
 checkLookupCopies();
 checkOverridesCopies();
+checkScratchCopies();
 const style = styleReport();
 findings.push(...style.findings);
 

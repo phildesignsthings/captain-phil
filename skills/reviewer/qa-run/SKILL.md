@@ -58,7 +58,7 @@ Resolve the `plans` slot and the product through `references/captain-lookup.md`,
 | Field | What the run uses it for |
 |---|---|
 | `build` | The commit the worktree checks out. Record its SHA |
-| `workdir` | Where the worktree goes, outside the main checkout |
+| `workdir` | Where the worktree goes: in the product repo's `.context/worktrees/`, never the main checkout |
 | `start` | How the app starts: the host file's `dev.*` slots, or a literal command and its URL |
 | `tier` | `smoke` or `explore`, from `references/qa-tiers.md` |
 | `flows` | What to run, each with a `pass:` line |
@@ -67,7 +67,7 @@ Resolve the `plans` slot and the product through `references/captain-lookup.md`,
 
 ### 2. Make the worktree
 
-Run `git fetch`, then `git worktree add --detach <workdir> <sha>`. Install the dependencies the repo's lockfile names, in the worktree. Keep the evidence folder outside the worktree, in `<plans>/runs/<test plan name>/<short sha>/`, written by the commands that produce it.
+Run `git fetch`, then make a detached worktree at the SHA named `qa-<short sha>`, in the product repo's `.context/worktrees/`, as `references/scratch-worktrees.md` says. Where the plan's `workdir` names the main checkout or a folder outside the repo, make the worktree here anyway, and say so in the report. Install the dependencies the repo's lockfile names, in the worktree. Keep the evidence folder outside the worktree, in `<plans>/runs/<test plan name>/<short sha>/`, written by the commands that produce it.
 
 ### 3. Start the app
 
@@ -104,7 +104,7 @@ Didn't test: <out_of_scope, plus anything skipped, and why>.
 
 1. Stop each server you started, by the process id you recorded, never by name or by port.
 2. Check its port is free (`lsof -iTCP:<port> -sTCP:LISTEN` prints nothing).
-3. Remove the worktree (`git worktree remove <workdir>`).
+3. Remove the worktree and any folder this run created for it, as `references/scratch-worktrees.md` § Remove it says.
 4. Say in one line what was stopped and that the port is free, and name the evidence folder.
 
 ## When you need
@@ -113,6 +113,7 @@ Didn't test: <out_of_scope, plus anything skipped, and why>.
 |---|---|
 | Where the brain is, the `plans` slot's states, the product's entry and its host file | `references/captain-lookup.md` |
 | What each tier runs, how to prove an assertion can fail, and when an explore stops | `references/qa-tiers.md` |
+| Where the worktree goes, keeping `.context/` out of git, and removing it after | `references/scratch-worktrees.md` |
 | The traps that make a run lie: paths, temp folders, stale bundles, caches, hit targets | `references/run-pitfalls.md` |
 | Proving a screen rendered, or measuring a value on it | the `verify-ui` skill |
 | The test plan's fields in full | the `test-plan` skill |

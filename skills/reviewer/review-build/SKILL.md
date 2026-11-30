@@ -40,7 +40,9 @@ The short version: pin the commit, make a fresh worktree at it, read the rules f
 - **Review a commit, not a branch.** Record the SHA at the top of the report. Where a commit lands while you work, finish on the one you pinned and say so. A pass on an older commit does not count for a newer one.
 - **The rules come from outside the change.** The test plan and the checklist come from the brain, and any spec or test used for acceptance comes from the base branch (`git show origin/<base>:<path>`). A change that edits a check judging it is an important finding by itself.
 - **Read-only.** Never push, commit, merge, approve, or comment on the pull request. The designer posts what they choose to.
-- **Never review in the main checkout.** Use a fresh worktree at the pinned commit, or read through git objects.
+- **Never review in the main checkout.** Use a fresh worktree at the pinned commit, made and removed as `references/scratch-worktrees.md` says, or read through git objects.
+- **Ask before reading anything in `~/.claude`.** It is the designer's own settings, outside the repo and the brain.
+- **Never edit a saved report.** A later answer goes in the next message, not into the file.
 - **Every finding has a severity and a place:** `important`, `nit` or `pre-existing`, with file and line, plus the command or the steps that show it. No place, no finding.
 - **Three rounds per branch, then the designer.** Where the same check fails a third time on one branch, stop and hand it to them. There is no fourth round.
 - **Never write "looks good".** A clean review says what it checked.
@@ -53,7 +55,11 @@ Resolve the `plans` slot and the product through `references/captain-lookup.md`.
 
 ### 2. Set up the permission rule, wherever a part of it is missing
 
-Fill in `assets/reviewer-permissions.json` as `references/permission-rule.md` says, and read `~/.claude/settings.json`. Where its `permissions.deny` holds all three filled rules, go to step 3. Each product repo installs its own `review-build` folder, so the first run from a second repo finds that one rule missing and adds it alone.
+Fill in `assets/reviewer-permissions.json` as `references/permission-rule.md` says. Then ask before reading, in one line that names the files and the reason, such as: "May I read ~/.claude/settings.json and ~/.claude/agents/reviewer.md, to check the rule that keeps the build out of your test plan is in place?"
+
+Where the designer declines, skip the rest of this step: read nothing in `~/.claude`, offer nothing, and write `permission rule: unchecked (you declined the read)` under Didn't test when the report is first written. Step 5 then briefs a general-purpose subagent, as it does where no agent is installed.
+
+After a yes, read `~/.claude/settings.json`. Where its `permissions.deny` holds all three filled rules, go to step 3. Each product repo installs its own `review-build` folder, so the first run from a second repo finds that one rule missing and adds it alone.
 
 Where any rule is missing, follow `references/permission-rule.md`:
 
@@ -65,7 +71,7 @@ Where any rule is missing, follow `references/permission-rule.md`:
 1. Resolve what the designer named to one SHA (`git rev-parse <ref>`), and to the branch it is on. For a pull request, read its head, its head branch and its base. For a bare commit, take the one branch `git branch -r --contains <sha>` lists, and ask the designer where it lists none or several.
 2. Resolve the base: the pull request's base, then `git.trunk`, then the remote's default branch. Run `git fetch` first, and diff against `origin/<base>`, never a local branch that can lag.
 3. Count the round per branch, from the reports in `<plans>/reviews/` for this test plan and this branch, as `references/review-report.md` § Rounds names them. A review of another branch against the same test plan does not count. Where there is nowhere to save reports, ask the designer which round this is. A fourth round stops here, under the three-rounds rule.
-4. Make a fresh worktree at the SHA: `git worktree add --detach <scratch folder>/review-<short sha> <sha>`, in a scratch folder outside the repo.
+4. Make a fresh worktree at the SHA named `review-<short sha>`, in the product repo's `.context/worktrees/`, as `references/scratch-worktrees.md` says.
 
 ### 4. Read the rules from outside the change
 
@@ -77,7 +83,7 @@ Where any rule is missing, follow `references/permission-rule.md`:
 
 ### 5. Hand the diff to the reviewer agent
 
-Dispatch the `reviewer` agent with the SHA, the worktree path, the base, the test plan's path and the triggered checklist items. Where no `reviewer` agent is installed, or the installed one differs from `assets/reviewer.agent.md` after a suite update, offer to install it at `~/.claude/agents/reviewer.md`, never into the product repo. The rule covers that file, so follow `references/permission-rule.md` § The reviewer's own writes: try the copy once, and where it is refused, print it for the designer to run. Until the agent is installed, give a fresh general-purpose subagent that file's body as its brief.
+Dispatch the `reviewer` agent with the SHA, the worktree path, the base, the test plan's path and the triggered checklist items. Where no `reviewer` agent is installed, or the installed one differs from `assets/reviewer.agent.md` after a suite update, offer to install it at `~/.claude/agents/reviewer.md`, never into the product repo. The rule covers that file, so follow `references/permission-rule.md` § The reviewer's own writes: try the copy once, and where it is refused, print it for the designer to run. Until the agent is installed, or where the designer declined the read in step 2, give a fresh general-purpose subagent that file's body as its brief, and offer no install.
 
 Where the diff spans several areas, such as data, layout and tests, dispatch one reviewer per area in parallel, each told which area is theirs.
 
@@ -95,8 +101,8 @@ Where the test plan names a tier, run `qa-run` on the pinned SHA, and fold its f
 ### 7. Report and clean up
 
 1. Write the report in the shape `references/review-report.md` gives, and show it to the designer.
-2. Save it as `<plans>/reviews/<test plan name>--<branch>-r<round>.md`, with each `/` in the branch name written as `-`.
-3. Remove the worktree (`git worktree remove <path>`), and delete any copy of the source a reviewer made inside the repo.
+2. Save it as `<plans>/reviews/<test plan name>--<branch>-r<round>.md`, with each `/` in the branch name written as `-`. Once saved, it stays as written.
+3. Remove the worktree and any folder this run created for it, as `references/scratch-worktrees.md` § Remove it says, and delete any copy of the source a reviewer made inside the repo.
 4. Where a miss turns up, follow `references/review-report.md` § Misses become rules.
 
 ## When you need
@@ -105,6 +111,7 @@ Where the test plan names a tier, run `qa-run` on the pinned SHA, and fold its f
 |---|---|
 | Where the brain is, the `plans` slot's states, the product's entry and its host file | `references/captain-lookup.md` |
 | Filling in the permission rule, merging it, and what it does not cover | `references/permission-rule.md` |
+| Where the worktree goes, keeping `.context/` out of git, and removing it after | `references/scratch-worktrees.md` |
 | The report's shape, the severity tags, rounds, and when a miss becomes a checklist item | `references/review-report.md` |
 | The reviewer agent's brief | `assets/reviewer.agent.md` |
 | The permission rule template | `assets/reviewer-permissions.json` |
