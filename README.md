@@ -6,7 +6,7 @@ house_style: true
 
 ![Captain Phil raising a tankard by a beach fire in Nassau, his crew around him and the ship at anchor under a full moon](.github/captain-phil-nassau.jpg)
 
-captain-phil is a set of agent skills for product designers who build with coding agents. It installs into any repo and lets you run a coding agent the way you'd run a design review: the agent plans in gates you approve, brings you decisions you can answer in a line, reports back on one screen, and won't call a screen done until it has opened it and looked. That's the loop: you stay on the product experience, and the agent turns each call into a solid prototype or production-ready code. The full manual is [the articles](skills/whole-sloop/articles/references/articles.md).
+captain-phil is a set of agent skills for product designers who build with coding agents. It works in any product repo, reads your taste and plans from a brain you keep beside it, and lets you run a coding agent the way you'd run a design review: the agent plans in gates you approve, brings you decisions you can answer in a line, reports back on one screen, and won't call a screen done until it has opened it and looked. That's the loop: you stay on the product experience, and the agent turns each call into a solid prototype or production-ready code. The full manual is [the articles](skills/whole-sloop/articles/references/articles.md).
 
 ## How it works
 
@@ -15,13 +15,13 @@ captain-phil is a set of agent skills for product designers who build with codin
 - **One report shape.** Finished work comes back as a one-screen report with a verdict and the next action.
 - **Done means seen.** Before the agent says a screen is done, it opens that screen in a browser and checks it looks right.
 
-### Your brain repo
+### Your brain
 
-Your brain repo is your own repo of taste, plans and notes, kept apart from the product repos the skills work in.
+Your brain is your own folder of taste, plans and notes, kept apart from the product repos the skills work in.
 
-Each product repo gets a host file in your brain repo. It tells the skills how that repo runs: how to start it, which URL to open, and how to run its checks. [The host file spec](host/README.md) lists every slot.
+Each product repo gets a host file in your brain. It tells the skills how that repo runs: how to start it, which URL to open, and how to run its checks. [The host file spec](host/README.md) lists every slot.
 
-`captain.json` sits at your brain repo's root and points the skills at your taste, plans and host files. [The brain index spec](captain/README.md) lists every slot.
+`captain.json` sits at your brain's root and points the skills at your taste, plans and host files. [The brain index spec](captain/README.md) lists every slot.
 
 ### The map
 
@@ -29,7 +29,7 @@ Each product repo gets a host file in your brain repo. It tells the skills how t
 %%{init: {"flowchart": {"wrappingWidth": 260}}}%%
 flowchart TD
   you([You]) --> mode[<b>Switching on</b><br/>captain-phil-mode]
-  brain[(<b>Your brain repo</b><br/>captain.json<br/>taste<br/>host files<br/>plans)] -. read by every skill .-> mode
+  brain[(<b>Your brain</b><br/>captain.json<br/>taste<br/>host files<br/>plans)] -. read by every skill .-> mode
   mode --> open[<b>Opening</b><br/>confirm-scope<br/>gate]
   open --> plan[<b>Planning</b><br/>plan-it<br/>run-spike]
   plan --> build[<b>Building</b><br/>new-screen<br/>add-primitive]
