@@ -20,7 +20,7 @@ Setup happens once per designer, in two steps: install the skills, then set up t
 
 1. Confirm `npx` and `gh` run, and that `gh auth status` shows a logged-in account. Step 2 and adding a product repo fetch through `gh api`.
 2. Get the brain repo's path from the designer. The brain is the designer's own repo of taste, plans and notes, laid out however they like. Where they have none, ask before creating one.
-3. Ask whether the designer already has a product repo, the repo the skills work in. A product repo is optional at setup. Where they have one, get its path, and add it after setup in [Add a product repo](#add-a-product-repo).
+3. Ask whether the designer already has a product repo, the repo the skills work in. The skills don't live there: they install globally (item 4). A product repo is optional at setup. Where they have one, get its path, and add it after setup in [Add a product repo](#add-a-product-repo).
 4. The skills install globally by default, so they go with the designer into every repo and the product repo stays untouched. Where the designer named a product repo, ask them one thing: "Does your team want the skills committed inside this product repo?" Use the project form only on an explicit yes. With no product repo, use the global form.
 
 Done when: you hold the brain's path, the product repo's path where the designer has one, the designer's answer to item 4 where it was asked, and `gh auth status` exits 0.
