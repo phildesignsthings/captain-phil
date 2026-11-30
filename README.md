@@ -6,14 +6,14 @@ house_style: true
 
 ![Captain Phil raising a tankard by a beach fire in Nassau, his crew around him and the ship at anchor under a full moon](.github/captain-phil-nassau.jpg)
 
-captain-phil is a set of agent skills for product designers who build with coding agents. It works in any product repo, reads your taste and plans from a brain you keep beside it, and lets you run a coding agent the way you'd run a design review: the agent plans in gates you approve, brings you decisions you can answer in a line, reports back on one screen, and won't call a screen done until it has opened it and looked. That's the loop: you stay on the product experience, and the agent turns each call into a solid prototype or production-ready code. The full manual is [the articles](skills/whole-sloop/articles/references/articles.md).
+captain-phil is a set of agent skills for product designers who build with coding agents. It works in any product repo, reads your taste and plans from a brain you keep beside it, and lets you run a coding agent the way you'd run a design review. That's the loop: you stay on the product experience, and the agent turns each call into a solid prototype or production-ready code. The full manual is [the articles](skills/whole-sloop/articles/references/articles.md).
 
 ## How it works
 
-- **Gates.** Work longer than one session splits into gates, and the agent stops at each one for your review.
-- **One question shape.** Every decision comes to you as a link and numbered steps to reach the thing.
-- **One report shape.** Finished work comes back as a one-screen report with a verdict and the next action.
-- **Done means seen.** Before the agent says a screen is done, it opens that screen in a browser and checks it looks right.
+- **Gates you approve.** Work longer than one session splits into gates. The agent stops at each one for your review, and the next gate starts in a fresh chat from the record the last one left.
+- **Decisions you answer in a line.** Every question comes to you as a link and numbered steps to reach the thing, so you decide from what you see, not from the code.
+- **Reports on one screen.** Finished work comes back as a one-screen report: a verdict, what changed, what to review, and the next action.
+- **Done means seen.** Before the agent calls a screen done, it opens that screen in a browser and checks it looks right, so nothing reaches you that it hasn't looked at.
 
 ### Your brain
 
