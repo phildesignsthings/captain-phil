@@ -41,7 +41,8 @@ The short version: pin the commit, make a fresh worktree at it, read the rules f
 - **Review a commit, not a branch.** Record the SHA at the top of the report. Where a commit lands while you work, finish on the one you pinned and say so. A pass on an older commit does not count for a newer one.
 - **The rules come from outside the change.** The test plan and the checklist come from the brain, and any spec or test used for acceptance comes from the base branch (`git show origin/<base>:<path>`). A change that edits a check judging it is an important finding by itself.
 - **Read-only.** Never push, commit, merge, approve, or comment on the pull request. The designer posts what they choose to.
-- **Never review in the main checkout.** Use a fresh worktree at the pinned commit, made and removed as `references/scratch-worktrees.md` says, or read through git objects.
+- **Never review in the main checkout.** Use a fresh worktree at the pinned commit, made and removed as `references/scratch-worktrees.md` says. Read through git objects only for a code read the designer chose, after they declined the exclude line. A code read never stands in for a browser run without them choosing it.
+- **A refused exclude line ends the turn.** Print the line, ask the designer, and save no report and no verdict until they answer.
 - **Ask before reading anything in `~/.claude`.** It is the designer's own settings, outside the repo and the brain.
 - **Never edit a saved report.** A later answer goes in the next message, not into the file.
 - **Every finding has a severity and a place:** `important`, `nit` or `pre-existing`, with file and line, plus the command or the steps that show it. No place, no finding.
@@ -72,7 +73,9 @@ Where any rule is missing, follow `references/permission-rule.md`:
 1. Resolve what the designer named to one SHA (`git rev-parse <ref>`), and to the branch it is on. For a pull request, read its head, its head branch and its base. For a bare commit, take the one branch `git branch -r --contains <sha>` lists, and ask the designer where it lists none or several.
 2. Resolve the base: the pull request's base, then `git.trunk`, then the remote's default branch. Run `git fetch` first, and diff against `origin/<base>`, never a local branch that can lag.
 3. Count the round per branch, from the reports in `<plans>/reviews/` for this test plan and this branch, as `references/review-report.md` § Rounds names them. A review of another branch against the same test plan does not count. Where there is nowhere to save reports, ask the designer which round this is. A fourth round stops here, under the three-rounds rule.
-4. Make a fresh worktree at the SHA named `review-<short sha>`, in the product repo's `.context/worktrees/`, as `references/scratch-worktrees.md` says.
+4. End the turn where `.context/` is not ignored and the exclude line can't be added. Run the check in `references/scratch-worktrees.md` § Ignore the scratch folder locally. Where the append is refused, or the check still exits 1, print the exact `printf` line with the absolute path, ask the designer to run it in their own terminal, and stop. Read nothing through git objects, run no other step, and save no report and no verdict until they answer. Once they say it is done and the check exits 0, go on to step 5.
+5. Where the designer declines the line, ask whether they want a code read through git objects (`git show <sha>:<path>`) with no browser run, or no review. Do a code read only where they choose it. Skip `qa-run` in step 6, and write `not measured: no browser run (<reason>)` under Didn't test, such as `(you declined the .context/ exclude line)`.
+6. Otherwise make a fresh worktree at the SHA named `review-<short sha>`, in the product repo's `.context/worktrees/`, as `references/scratch-worktrees.md` says.
 
 ### 4. Read the rules from outside the change
 
@@ -97,7 +100,7 @@ The agent's return is a draft. For each finding:
 3. Drop it where the place does not exist.
 4. Check the severity against `references/review-report.md` § Severity, and move it where it is wrong.
 
-Where the test plan names a tier, run `qa-run` on the pinned SHA, and fold its flow results into the report.
+Where the test plan names a tier, run `qa-run` on the pinned SHA, and fold its flow results into the report. Where no browser run happens, for any reason, never skip it quietly: say `not measured: no browser run (<reason>)` under Didn't test, and end the report as `references/review-report.md` § The shape says for a review with no browser run.
 
 ### 7. Report and clean up
 
