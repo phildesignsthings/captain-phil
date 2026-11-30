@@ -3,7 +3,8 @@ name: new-screen
 description: >-
   Build a screen inside an existing surface — read only the lessons that apply, propose the
   layout archetype, the density and the one hero moment, wait for the designer's nod, then build
-  all four data states, check the file shape, and stop every server it started.
+  all four data states, check the file shape, run the design checks on every state, and stop every
+  server it started.
 when_to_use: >-
   Use when a screen goes into an existing surface, when a screen is being redesigned, or when a
   screen is coming out as a stack of same-sized cards. Trigger phrases "add a screen", "build
@@ -24,7 +25,7 @@ metadata:
 
 # Build a screen
 
-The short version: read the lessons that match, propose archetype plus density plus hero moment, wait for the nod, build the four data states in branch order, check the file shape, then stop every server you started.
+The short version: read the lessons that match, propose archetype plus density plus hero moment, wait for the nod, build the four data states in branch order, check the file shape, run the design checks on every state, then stop every server you started.
 
 `references/composition.md` holds the archetype menu, the hierarchy rules, the four data states and the file-shape rules. The file named by `surfaces.compositionDoc` overrides it wherever the repo states its own. This skill is the order they get applied in, and **the pause in the middle is the point of it**.
 
@@ -36,7 +37,7 @@ The short version: read the lessons that match, propose archetype plus density p
 
 ## 2. Propose the intent, then wait
 
-Load the `design-process` skill first, and the pieces its recipe names for starting a screen. Then put three values in front of the designer and stop.
+Load the `design-process` skill first, and the pieces its recipe names for starting a screen. Load `design-checks` with them, so its checks shape the build rather than only judging it at the end. Then put three values in front of the designer and stop.
 
 > **Archetype:** split-pane (member list + profile detail) · **Density:** dense, console-like ·
 > **Hero:** the profile header band with display-type name · **Reference:** a well-known issue view
@@ -55,7 +56,7 @@ Every screen that reads data has four states, and three of them get designed bad
 1. Branch on the data hook's named fields in this order: pending, error, empty, content.
 2. Keep the states in their own file beside the page. Inline, they are the first thing that rots when the content layout changes.
 3. Build the skeleton to reproduce the layout's own rhythm — the row heights, the divider cadence, the mass of a full-bleed band. A grey block answers none of the question a skeleton exists for.
-4. Write empty and error as one quiet line each, until the screen earns more.
+4. Write empty as one quiet line, until the screen earns more. Write an error as what failed, whether anything was lost or changed, and the one next step, such as a retry. Keep it to one line only when all three fit.
 5. Leave forcing a state to the demo harness at `surfaces.seam`. A screen describes its states and never drives them. Where the slot is `null`, data is fetched at the call site: keep the four branches anyway, and say that forcing a state means editing the fixture.
 
 ## 4. Stay on the repo's own vocabulary
@@ -73,8 +74,16 @@ Every screen that reads data has four states, and three of them get designed bad
 3. Split along the layer the file sits in, and cut at a seam that has a name. Two or three props means you found one; eleven means you cut through the middle of something.
 4. Verify the screen with the `verify-ui` skill, including the loading, empty and error states. Record the process id and port of every server it or you start.
 
+## 6. Run the design checks before presenting
+
+`design-checks` loaded with the intent in step 2. Before the screen goes back to the designer, run its pass as well.
+
+1. Take a screenshot of every state, at every width the screen supports, from the `verify-ui` run.
+2. Run `design-checks` § Before showing anyone anything against those screenshots, the unslop design check included.
+3. Fix what fails, then take the screenshots again. A check that can't pass goes in the report by name, with the reason.
+
 ## Before handing back
 
 1. Stop every server this run started, by the process id you recorded, never by name or by port. Don't leave one running just so a link keeps working: a headless session waits on its background tasks and never exits. To show the screen, give the command that starts it instead.
 2. Check each port is free: `lsof -nP -iTCP:<port> -sTCP:LISTEN` prints nothing.
-3. Report the archetype built, the four states, anything the designer nodded at that the code did differently, and the servers stopped with their ports free. Keep the surface's readme honest as screens land.
+3. Report the archetype built, the four states, the design checks that failed and what changed, anything the designer nodded at that the code did differently, and the servers stopped with their ports free. Keep the surface's readme honest as screens land.

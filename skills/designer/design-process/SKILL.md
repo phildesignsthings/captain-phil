@@ -54,6 +54,7 @@ Every rule is one bullet, and ends in one of two tags.
 | Shaping, changing or placing a component | `design-systems` |
 | Showing stats, counts, lists or a dense view | `design-data` |
 | Exploring options, prototyping, critique, or working with product and engineering | `design-practice` |
+| Animating anything: a transition, a press, feedback | `motion` |
 | Reviewing a design or a build | `design-checks`, plus the piece for each moment the work covers |
 | Before showing anyone anything | `design-checks` |
 

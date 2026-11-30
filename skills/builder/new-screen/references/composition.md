@@ -27,6 +27,8 @@ Every screen gets a deliberate layout archetype, named in the design intent **be
 
 Two screens in the same surface can use different archetypes. That is usually a feature.
 
+A text-led page, such as a form, settings or an article, sits in a centred reading column about 60 to 75 characters wide. It never hugs the left edge of a wide window.
+
 ## On a phone, the navigation is part of the skeleton
 
 A native screen sits inside a navigator, and the navigator decides as much of the layout as the archetype does. Name both in the design intent, the archetype for the content and one of these for where the screen lives.
@@ -60,6 +62,8 @@ Keep the one primary action within thumb reach, at the bottom of the screen abov
 
 Pick the single element that carries the screen — a display-type headline, a full-bleed band, a big number, the one primary action — and give it real emphasis. Everything else stays quiet. Dominant-plus-accent beats evenly distributed emphasis: where everything is prominent, nothing is. This is also where motion belongs, never sprinkled.
 
+On a settings or form page the content is the hero, not the page title. Keep the title one step above the section heads, and give row titles more weight than their helper text, so each row's title reads before its explanation.
+
 ## Data states
 
 Every screen that reads data has **four** states, not one: loading, empty, error, content. Three of them get designed by default — badly — unless you decide them on purpose.
@@ -67,7 +71,8 @@ Every screen that reads data has **four** states, not one: loading, empty, error
 - **Branch on the hook's named fields**, in that order: pending, error, empty, content. A hook that hands back three-valued data pushes optional chaining into every screen that reads it.
 - **The screen describes the states; it never drives them.** Forcing loading, error or empty is the demo harness's job, one layer down at the fetch seam. Every hand-rolled version of this put the switcher in the screen, and the switcher and the screen drifted apart within weeks.
 - **A skeleton reproduces the layout's actual rhythm** — the row heights, the divider cadence, the mass of the full-bleed band. A generic grey block tells a designer nothing about whether the layout holds while it loads, which is the only question a skeleton exists to answer.
-- **Empty and error are usually one quiet line each.** Say what will land here and why it is empty; say what failed and offer the retry where there is one. A full-page illustration for "no activity yet" is a bigger design decision than the state deserves.
+- **Empty is usually one quiet line.** Say what will land here and why it is empty. A full-page illustration for "no activity yet" is a bigger design decision than the state deserves.
+- **An error is never a bare line.** It says what failed, whether anything was lost or changed, and the one next step, with the retry where there is one. It stays one line only when all three fit.
 - **Keep them in their own file beside the page.** Inline, they are the first thing that rots when the content layout changes.
 - **An empty region is not an empty screen.** A schedule with no rows still has seven day heads and three filters, so its empty state is designed inside the grid rather than instead of the page.
 
