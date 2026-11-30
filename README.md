@@ -15,6 +15,27 @@ captain-phil is a set of agent skills for designers who build with coding agents
 - **One report shape.** Finished work comes back as a one-screen report with a verdict and the next action.
 - **Done means seen.** Before the agent says a screen is done, it opens that screen in a browser and checks it looks right.
 
+### The map
+
+```mermaid
+flowchart TD
+  you([You]) --> mode[captain-phil-mode]
+  brain[(Your brain repo<br/>captain.json, taste, host files, plans)] -. read by every skill .-> mode
+  mode --> open[Opening<br/>confirm-scope, gate]
+  open --> plan[Planning<br/>plan-it, run-spike]
+  plan --> build[Building<br/>new-screen, add-primitive]
+  build <--> design[Designing<br/>design-process, paper]
+  build --> finish[Finishing<br/>verify-ui, wrap-gate]
+  finish --> review[Reviewing<br/>test-plan, review-build, qa-run]
+  review --> commit[Committing<br/>tidy-comments, open-pr]
+  commit --> report[work-report]
+  report --> you
+  open -. questions .-> ask[Asking<br/>decision-request, show-me]
+  ask -.-> you
+```
+
+Solid arrows are a session's path through the moments. Dotted arrows are questions coming back to you, and the brain every skill reads.
+
 ### The crew
 
 Every skill belongs to one hand, the crew member who'd run it. One agent can run the whole crew. If you split the work across several agents, give each one a hand: its skills plus the whole-sloop ones. Each skill's hand is in its `metadata.hand`.
