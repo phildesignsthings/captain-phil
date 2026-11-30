@@ -25,8 +25,8 @@ The manual is `references/articles.md`. Read it before answering, and answer fro
 1. Say in one sentence what the suite is, from the manual's opening paragraph.
 2. Give the three steps of the manual's "Where to start" section.
 3. List the moment headings of the manual's skills section, each with the names of its skills and nothing more.
-4. Mark any skill in the table that this session does not list as installed, and say that running the README's install again adds it.
-5. Resolve the host file through `references/captain-lookup.md`, and say where it was found: in the brain, in the repo's own `.agents/host.json` as the fallback, or nowhere. Where there is none, say the skills run their fallbacks, and link step 2 of the README's install as the manual's host file section does.
+4. Mark any skill in the table that this session does not list as installed, and say that running step 1 of INSTALL.md again adds it.
+5. Resolve the host file through `references/captain-lookup.md`, and say where it was found: in the brain, in the repo's own `.agents/host.json` as the fallback, or nowhere. Where there is none, say the skills run their fallbacks, and link step 2 of INSTALL.md as the manual's host file section does.
 6. Offer to explain any one skill or topic.
 
 ## With an argument
@@ -39,5 +39,5 @@ Where the manual says nothing about `$1`, say so in one line and list the moment
 
 ## Never
 
-- Never answer from another source about the suite. The manual installed with these skills, so it matches their version, and the README on GitHub can describe a newer one.
+- Never answer from another source about the suite. The manual installed with these skills, so it matches their version, and the README and INSTALL.md on GitHub can describe a newer one. For an install question, link INSTALL.md as the manual does.
 - Never edit an installed skill or the host file. The manual's last section says where a change goes.

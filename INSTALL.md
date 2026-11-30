@@ -1,0 +1,149 @@
+---
+house_style: true
+---
+
+# Installing captain-phil
+
+This is a runbook for an agent. Run the steps in order, and confirm each "Done when" line before the next step.
+
+An install has three parts. `npx skills add` installs skills and nothing else, so the host file and `captain.json` are separate fetches. Skip step 2 or step 3 and every skill runs its fallback in place of the repo's answers.
+
+| Step | Writes | Where |
+|:---|:---|:---|
+| 1 | The skills | The product repo, or globally |
+| 2 | One host file per product repo, `hosts/<repo>.json` | The brain repo |
+| 3 | `captain.json`, the brain's index | The brain repo's root |
+
+## Before you start
+
+1. Confirm `npx` and `gh` run, and that `gh auth status` shows a logged-in account. Steps 2 and 3 fetch through `gh api`.
+2. Get the product repo's path from the designer. This is the repo the skills work in.
+3. Get the brain repo's path from the designer. The brain is the designer's own repo of taste, plans and notes, laid out however they like. Where they have none, ask before creating one.
+4. Ask the designer where the skills go: into the product repo only (the project form), or into every session on the machine (the global form).
+
+Done when: you hold both paths and the designer's choice of form, and `gh auth status` exits 0.
+
+## Step 1. Install the skills
+
+Run only the form the designer chose.
+
+- The project form, from the product repo's root:
+
+  ```bash
+  npx skills add phildesignsthings/captain-phil --skill '*' --agent universal --agent claude-code -y
+  ```
+
+- The global form, from anywhere:
+
+  ```bash
+  npx skills add phildesignsthings/captain-phil -g --skill '*' --agent universal --agent claude-code -y
+  ```
+
+**Name both `universal` and `claude-code`, and never use `--all`.** The installer picks its layout from how many directories it writes to. With one agent named, it writes a real copy of every skill into `.claude/skills/`. With `universal` named too, it writes each skill once into `.agents/skills/` and links to it. `--all` means `--skill '*' --agent '*' -y`, and the second wildcard installs into every agent the tool knows, which drops an `agent/` folder for Eve into repos that do not use Eve.
+
+To list what the repo publishes without installing anything, run `npx skills add phildesignsthings/captain-phil -l`.
+
+Done when, for the project form, in the product repo:
+
+- `.agents/skills/articles/SKILL.md` exists.
+- `readlink .claude/skills/articles` prints `../../.agents/skills/articles`.
+- `skills-lock.json` exists and records each skill's content hash.
+
+Done when, for the global form:
+
+- `~/.agents/skills/articles/SKILL.md` exists.
+- `readlink ~/.claude/skills/articles` prints `../../.agents/skills/articles`.
+
+## Step 2. Fetch the host file
+
+The host file answers what only the product repo knows: the command that starts the app, the branch a pull request goes to, where the design records live. It lives in the brain, so the product repo stays untouched.
+
+1. Pick the template that matches the product repo:
+
+   | Template | Pick it for | What it sets |
+   |:---|:---|:---|
+   | `react-native-expo` | Expo and React Native | Starts with `npx expo start --ios`, checks with `tsc --build` and `npx expo lint`, screens in `src/app/`, primitives in `src/components/ui/` |
+   | `react-web` | React on the web | Starts with `npm run dev` on port 5173, adds a Prettier check, routes in `src/routes/`, shadcn components in `src/components/ui/` |
+   | `minimal` | Anything else | Trunk `main`. Every `checks` command, `docs.index` and `issues.retired` absent. `records.design` and `surfaces.harnessMarkers` empty. Every other slot `null` |
+
+2. From the brain's root, set `NAME` to the product repo's name, such as `export NAME=my-app`.
+3. Run the block for the template you picked. Each writes `hosts/$NAME.json` and prints the template it wrote.
+
+   Expo and React Native:
+
+   ```bash
+   (set -o pipefail; f="hosts/${NAME:?set NAME to the repo name}.json"; t="$f.$$"; trap 'rm -f "$t"' EXIT INT TERM; mkdir -p hosts && gh api "repos/phildesignsthings/captain-phil/contents/host/templates/react-native-expo.json" \
+     --jq .content | base64 -d > "$t" && [ -s "$t" ] && ln "$t" "$f") && grep '"template"' "hosts/$NAME.json"
+   ```
+
+   React on the web:
+
+   ```bash
+   (set -o pipefail; f="hosts/${NAME:?set NAME to the repo name}.json"; t="$f.$$"; trap 'rm -f "$t"' EXIT INT TERM; mkdir -p hosts && gh api "repos/phildesignsthings/captain-phil/contents/host/templates/react-web.json" \
+     --jq .content | base64 -d > "$t" && [ -s "$t" ] && ln "$t" "$f") && grep '"template"' "hosts/$NAME.json"
+   ```
+
+   Anything else:
+
+   ```bash
+   (set -o pipefail; f="hosts/${NAME:?set NAME to the repo name}.json"; t="$f.$$"; trap 'rm -f "$t"' EXIT INT TERM; mkdir -p hosts && gh api "repos/phildesignsthings/captain-phil/contents/host/templates/minimal.json" \
+     --jq .content | base64 -d > "$t" && [ -s "$t" ] && ln "$t" "$f") && grep '"template"' "hosts/$NAME.json"
+   ```
+
+4. Open `hosts/$NAME.json` and correct each path the product repo does not match, most often `surfaces.root`, `components.dir` and `theme.dir`.
+5. Point each `checks` command at a script the product repo has.
+6. Replace each `null` the product repo has an answer for.
+
+A block downloads to a temporary file and moves it into place only when the fetch succeeds, so a failed or interrupted fetch leaves no file behind and can run again. A block refuses to overwrite an existing host file, which holds answers the template lacks. To start again, move the old file aside.
+
+A slot has three states. A value is the answer. A `null` says the repo has none of that thing, so a skill skips the step, says so in one line, and never asks. An absent slot means nobody answered, so a skill runs its fallback and offers to record what it finds. [The host file spec](host/README.md) gives each slot's meaning and the skills that read it.
+
+A repo with no host file still works. Each skill names its fallback in its `compatibility` frontmatter, runs it, and offers once to write the answer into the brain's host file, never into the product repo.
+
+Done when:
+
+- The block printed the `"template"` line of the template you picked.
+- `node -e 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))' "hosts/$NAME.json"` exits 0.
+- Every path in the file exists in the product repo.
+
+## Step 3. Set up captain.json
+
+`captain.json` sits at the brain's root. It lists each product repo and the place its host file is kept, and names the taste overrides file and the plans folder. A skill finds the host file through it.
+
+1. From the brain's root, fetch the filled template. It downloads the same safe way as step 2, and refuses to overwrite an existing `captain.json`:
+
+   ```bash
+   (set -o pipefail; t="captain.json.$$"; trap 'rm -f "$t"' EXIT INT TERM; gh api "repos/phildesignsthings/captain-phil/contents/captain/templates/captain.json" \
+     --jq .content | base64 -d > "$t" && [ -s "$t" ] && ln "$t" captain.json) && cat captain.json
+   ```
+
+2. Set `taste` to the designer's overrides file, and `plans` to their plans folder.
+3. Replace the example `my-app` entry in `products` with one entry per product repo: its `name`, its `path`, and `host` set to `hosts/<name>.json` from step 2. Keep each entry's `reference` and `notes` slots. Fill them, or leave them as the template has them, and never drop them.
+4. Set any slot the brain has none of to `null`.
+5. Run this once from the brain's root, so a session in a product repo can find the brain. It writes the pointer file `~/.claude/captain.json`, and refuses to overwrite one:
+
+   ```bash
+   mkdir -p ~/.claude && (set -C; printf '{"brain": "%s"}\n' "$PWD" > ~/.claude/captain.json)
+   ```
+
+   A designer with more than one brain sets `CAPTAIN_BRAIN` per shell instead, and the variable wins over the pointer file.
+
+[The brain index spec](captain/README.md) gives each slot's meaning and the order a skill searches for the brain.
+
+Done when:
+
+- `node -e 'JSON.parse(require("fs").readFileSync("captain.json", "utf8"))'` exits 0 in the brain.
+- Each `products` entry's `path` is a product repo, and its `host` file exists in the brain.
+- A fresh session in the product repo runs `/articles`, and it reports the host file found in the brain.
+
+## Updating
+
+`main` is the released suite.
+
+- **Refresh installed skills** with `npx skills update -p -y` in the product repo.
+- **Add skills the suite gained** by running step 1's install command again. `update` walks `skills-lock.json`, so it never sees a skill added after the install. Each release in [CHANGELOG.md](CHANGELOG.md) says which of the two it needs.
+- **Remove a retired skill** with `npx -y skills@1.9.0 remove <skill> -y` in the product repo.
+- **Keep history** by committing `.agents/skills/` and `skills-lock.json`. `git log -- .agents/skills` is the record, and `git revert` is the rollback.
+- **Pin a version** by not running `update`. The lock file records the hash the repo installed.
+- **Never hand-edit an installed skill.** `update` reinstalls from source and overwrites the edit without warning. To change a skill, fork the repo, fix the skill in the fork, and install from the fork.
+- **Migrate before you update.** A repo that keeps its host file at `.agents/host.json` still works, with a warning naming `captain.json`. A future release stops reading it, so move each one into the brain first, by [Migrating from the in-repo host file](captain/README.md#migrating-from-the-in-repo-host-file).

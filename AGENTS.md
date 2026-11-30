@@ -9,11 +9,11 @@ This repo publishes agent skills that install into other people's repos. Every r
 ## What this repo is
 
 - `skills/<hand>/<skill>/SKILL.md` is one skill, filed under the hand that would run it. Its `references/`, `scripts/` and `assets/` folders install with it and are the only things it can read off disk. The installer drops the hand folder, so a consuming repo gets `.agents/skills/<skill>/` and reads the hand only from `metadata.hand`. The articles' `## Hands` section lists every hand and its skills.
-- `host/` is the questionnaire a consuming repo answers in a host file kept in the designer's brain, found through `captain.json`, with the repo's own `.agents/host.json` read as a fallback that will be removed in a future release; see the roadmap: https://github.com/phildesignsthings/captain-phil/projects. It holds the questionnaire, its schema, and three filled templates. **The installer copies skills and nothing else, so `host/` never reaches a consuming repo** — that is why the README's install has separate steps for the host file and `captain.json`, and why a template is fetched rather than copied. Read [the host file spec](host/README.md) before touching a slot.
+- `host/` is the questionnaire a consuming repo answers in a host file kept in the designer's brain, found through `captain.json`, with the repo's own `.agents/host.json` read as a fallback that will be removed in a future release; see the roadmap: https://github.com/phildesignsthings/captain-phil/projects. It holds the questionnaire, its schema, and three filled templates. **The installer copies skills and nothing else, so `host/` never reaches a consuming repo** — that is why `INSTALL.md` has separate steps for the host file and `captain.json`, and why a template is fetched rather than copied. Read [the host file spec](host/README.md) before touching a slot.
 - `captain/` is the spec for the brain's index, `captain.json`: its README, schema, one filled template, and two canonical files a skill copies into its own `references/`. `lookup.md`, the lookup that finds the brain, is copied to `references/captain-lookup.md`. `overrides-format.md`, the format of the designer's taste overrides, is copied to `references/overrides-format.md`. Like `host/`, it never reaches a consuming repo, apart from those copies.
 - The default taste ships as skills. `design-process` is the index, and loads seven pieces by design moment: six in the designer hand, and `design-checks` in the reviewer hand. `motion` holds the motion taste and takes no overrides. Each taste heading sits in exactly one of these skills, and `design-process` § Where each heading lives lists them all, motion's included, so an overrides entry finds its rule. A taste heading added, renamed or moved changes that table in the same commit.
 - `scripts/skills-guard.mjs` enforces the invariants. Run `npm run guard` before every commit.
-- `skills/whole-sloop/articles/references/articles.md` indexes the skills, and is the suite's manual. It lives inside a skill so it installs, where `README.md` never reaches a consuming repo. A skill and its table row land in the same commit. `README.md` holds the install and points at the articles.
+- `skills/whole-sloop/articles/references/articles.md` indexes the skills, and is the suite's manual. It lives inside a skill so it installs, where `README.md` never reaches a consuming repo. A skill and its table row land in the same commit, and so does its row in the README's `## What's in it` table. `INSTALL.md` is the install runbook an agent follows. `README.md` is the overview for a person, and points at both. `CHANGELOG.md` holds the release notes.
 - `npm run link-skills` links every skill into `.claude/skills/`, so a session here runs the working copy. The links are gitignored, because a committed one would sit in the repo the installer clones. Run it again after adding, renaming or deleting a skill.
 
 ## The rules
@@ -29,7 +29,7 @@ This repo publishes agent skills that install into other people's repos. Every r
 - **Cite a bundled reference by its path inside the skill** — `references/criteria.md`, never a path that walks out of the folder. An installed skill is one directory and nothing above it exists.
 - **Write to the house style.** `skills/scribe/write-doc/scripts/house-style.mjs` is the single copy of the mechanical rules; the guard runs it over every markdown file in the repo.
 - **Run a command verbatim before writing it down.** Every command this repo hands a user gets pasted into an empty directory first, and the result read. Two rounds shipped a command nobody had run: a `cp` whose path only resolves inside captain-phil, and a single-agent install that writes twenty-four real copies instead of symlinks. Both die in ten seconds in a scratch directory.
-- **The install command has one home, and it is `README.md`.** Anywhere else cites step 1 or step 2 by name rather than repeating the flags. A second copy is a copy that keeps the old flags: the commit that took `--all` out of the README left it in this file, and the whole subject of that commit was removing `--all`.
+- **The install commands have one home, and it is `INSTALL.md`.** Anywhere else cites a step by name rather than repeating the flags. A second copy is a copy that keeps the old flags: the commit that took `--all` out of the README left it in this file, and the whole subject of that commit was removing `--all`. The one exception is step 1's project command in `README.md`, for people who type it themselves, and the guard fails it when it differs from `INSTALL.md`.
 
 ## Adding a skill
 
@@ -38,17 +38,17 @@ This repo publishes agent skills that install into other people's repos. Every r
 3. Write `compatibility` naming the fallback for every slot listed.
 4. Add `argument-hint` where the body reads `$1`.
 5. Bundle whatever the skill reads off disk under `references/`, `scripts/` or `assets/`.
-6. Add one row to the `## Skills` table in `skills/whole-sloop/articles/references/articles.md`, under the moment the skill runs, saying what it does. Add the skill to its hand's bullet in the `## Hands` section.
+6. Add one row to the `## Skills` table in `skills/whole-sloop/articles/references/articles.md`, under the moment the skill runs, saying what it does. Add the skill to its hand's bullet in the `## Hands` section, and add the same row to the README's `## What's in it` table.
 7. Run `npm run link-skills`.
 8. Run `npm run guard`.
 
 ## Retiring a skill
 
 1. Delete `skills/<hand>/<skill>/`.
-2. Remove its row from the `## Skills` table and its name from its hand's bullet in the `## Hands` section of `skills/whole-sloop/articles/references/articles.md`.
-3. Remove every other mention: skills that call it, `host/README.md`, and the slot descriptions in `host/host.schema.json`. `git grep -n <skill>` then finds it only in the README's release notes.
+2. Remove its row from the `## Skills` table and its name from its hand's bullet in the `## Hands` section of `skills/whole-sloop/articles/references/articles.md`, and its row from the README's `## What's in it` table.
+3. Remove every other mention: skills that call it, `host/README.md`, and the slot descriptions in `host/host.schema.json`. `git grep -n <skill>` then finds it only in `CHANGELOG.md`.
 4. Check each slot it read still has a reader. A slot left with none is removed, by the reverse of `host/README.md` § Adding a slot.
-5. Say in the README's release notes that it is retired, with the command that takes an installed copy out of a repo, `npx -y skills@1.9.0 remove <skill> -y`.
+5. Say in `CHANGELOG.md` that it is retired, with the command that takes an installed copy out of a repo, `npx -y skills@1.9.0 remove <skill> -y`.
 6. Run `npm run link-skills`, then `npm run guard`.
 
 ## Adding a slot
@@ -59,7 +59,7 @@ This repo publishes agent skills that install into other people's repos. Every r
 
 The guard never runs in a consuming repo, so a rule about how an installed skill behaves has to be tested by installing it:
 
-1. Create a scratch repo and run step 1 of [the README's install](README.md#step-1-the-skills) in it.
+1. Create a scratch repo and run the project form of [step 1 of INSTALL.md](INSTALL.md#step-1-install-the-skills) in it.
 2. Confirm `.claude/skills/<name>` is a symlink into `.agents/skills/`.
-3. Run [step 2](README.md#step-2-the-host-file) from a scratch brain, picking the block whose template matches the scratch repo, then [step 3](README.md#step-3-the-brains-captainjson) to list the scratch repo in that brain's `captain.json`.
+3. Run [step 2](INSTALL.md#step-2-fetch-the-host-file) from a scratch brain, picking the block whose template matches the scratch repo, then [step 3](INSTALL.md#step-3-set-up-captainjson) to list the scratch repo in that brain's `captain.json`.
 4. Invoke the skill in a fresh session and read what it does with an absent slot and a `null` one.

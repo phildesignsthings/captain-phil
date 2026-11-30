@@ -77,7 +77,7 @@ It sits beside a sister product, an overnight runner, which runs a gated plan un
 ## Brand Commitments
 
 - **Name:** captain-phil. "Captain Phil mode" is the session switch.
-- **Voice:** the README opens in Captain Phil's pirate voice, with one plain paragraph above it that says what the suite does, so a coworker sees the substance before the bit. Skills, references and reports are plain, declarative and unslopped.
+- **Voice:** the README opens with one plain paragraph that says what the suite does, and keeps a single line of Captain Phil's pirate voice, so a stranger gets the substance in a minute. Skills, references and reports are plain, declarative and unslopped.
 - **MIT licensed**, public, read-only for outside contributors.
 
 ## Evidence on Hand

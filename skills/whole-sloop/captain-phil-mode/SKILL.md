@@ -1,7 +1,7 @@
 ---
 name: captain-phil-mode
 description: >-
-  Phil Davies's working defaults for a session: a checklist for each action that routes the work
+  Captain Phil's working defaults for a session: a checklist for each action that routes the work
   to the suite's skills, the taste skills loaded only when a design call or a motion needs them,
   and two hooks that hold the checklists in place for the rest of the session.
 when_to_use: >-

@@ -708,7 +708,7 @@ function checkCaptainTemplates() {
   if (!names.length)
     fail(
       `captain/templates/ holds no template, so a designer has no filled \`captain.json\` to ` +
-        `start from. Step 3 of README.md fetches it by name.`,
+        `start from. Step 3 of INSTALL.md fetches it by name.`,
     );
   for (const name of names) {
     const path = join(CAPTAIN_TEMPLATES, name);
@@ -868,6 +868,29 @@ function checkScratchCopies() {
   }
 }
 
+/*
+  INSTALL.md is the install command's home. README.md carries one copy, step
+  1's project command, for people who type it themselves. A copy that keeps
+  old flags is how `--all` survived its own removal, so the two must match.
+*/
+function checkInstallCopy() {
+  const install = join(root, "INSTALL.md");
+  const readme = join(root, "README.md");
+  if (!existsSync(install) || !existsSync(readme)) return;
+  const commands = (text) =>
+    text
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line.startsWith("npx skills add "));
+  const home = commands(readFileSync(install, "utf8"));
+  for (const line of commands(readFileSync(readme, "utf8")))
+    if (!home.includes(line))
+      fail(
+        `README.md runs \`${line}\`, which INSTALL.md does not. INSTALL.md is the install ` +
+          `command's home: change it there, then copy step 1's command into README.md.`,
+      );
+}
+
 // ── 9. House style ──────────────────────────────────────────────────────────
 
 function styleReport() {
@@ -875,7 +898,7 @@ function styleReport() {
     ...markdownUnder(SKILLS),
     ...markdownUnder(join(root, "host")),
     ...markdownUnder(join(root, "captain")),
-    ...["README.md", "AGENTS.md"]
+    ...["README.md", "INSTALL.md", "CHANGELOG.md", "AGENTS.md"]
       .map((n) => join(root, n))
       .filter((p) => existsSync(p)),
   ];
@@ -900,6 +923,7 @@ checkCaptainSlots();
 checkLookupCopies();
 checkOverridesCopies();
 checkScratchCopies();
+checkInstallCopy();
 const style = styleReport();
 findings.push(...style.findings);
 
