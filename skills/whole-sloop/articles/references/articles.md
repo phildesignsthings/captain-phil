@@ -152,7 +152,7 @@ A repo's own `.agents/host.json` still works, with a warning, until a future rel
 Each skill belongs to one hand, the member of the crew who runs it, tagged as `metadata.hand`. The suite's source files each skill under its hand's folder, and an install drops that folder, so in your repo the tag is the only place the hand shows. Every hand loads the whole-sloop skills.
 
 - **whole-sloop**: captain-phil-mode, articles, crewman, unslop, confirm-scope, grill-me, show-me, decision-request, clean-done, work-report
-- **captain**: start-project, gate, wrap-gate
+- **quartermaster**: start-project, gate, wrap-gate
 - **navigator**: run-spike, drift-check, workflow-reflection, plan-it
 - **designer**: paper, get-creative, ingest-theme, new-surface, taste-grill, design-process, design-start, design-data, design-delight, design-systems, design-copy, design-practice, motion
 - **builder**: new-screen, add-primitive, receive-prototype, tidy-comments, open-pr, house-style

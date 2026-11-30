@@ -85,7 +85,7 @@ An installed skill reads nothing outside its own folder, so each skill that read
 ```yaml
 metadata:
   suite: captain-phil
-  hand: captain
+  hand: quartermaster
   host: [checks.typecheck, dev.url]
   captain: [products]
 ```

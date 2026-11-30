@@ -43,7 +43,7 @@ Every skill belongs to one hand, the crew member who'd run it. One agent can run
 
 | Hand | Runs |
 |:---|:---|
-| captain | Starting a product, opening and closing gates |
+| quartermaster | Starting a product, opening and closing gates |
 | navigator | Plans, spikes, scope drift and workflow reviews |
 | designer | Taste, Paper boards, themes, creative directions |
 | builder | Screens, components, comments and pull requests |
