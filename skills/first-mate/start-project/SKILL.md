@@ -23,7 +23,7 @@ compatibility: >-
   issues.ladder null, or issues.retired true, step 7 does not run.
 metadata:
   suite: captain-phil
-  hand: quartermaster
+  hand: first-mate
   host: [git.trunk, git.release, git.doc, memory.root, memory.connectors, memory.doc, records.product, records.productTemplate, theme.registry, issues.tracker, issues.ladder, issues.doc, issues.retired, checks.guard]
   captain: [products]
 ---

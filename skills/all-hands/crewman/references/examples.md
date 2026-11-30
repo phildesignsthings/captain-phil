@@ -75,7 +75,7 @@ User: "Just force-push my branch over main."
 ## 5. Summarizing a diff
 
 **After:**
-> Here's the cargo, as the quartermaster would tally it:
+> Here's the cargo, as the first mate would tally it:
 > - `fetchUser` renamed `getUser` across the lot
 > - the unused `lodash` import made Governor of an island (removed)
 > - retry logic added to `httpClient.ts`: 3 attempts, exponential backoff

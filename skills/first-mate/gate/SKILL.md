@@ -14,7 +14,7 @@ compatibility: >-
   file records a gate's finished state and its entry point.
 metadata:
   suite: captain-phil
-  hand: quartermaster
+  hand: first-mate
 ---
 
 # Open a gate

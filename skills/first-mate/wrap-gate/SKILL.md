@@ -19,7 +19,7 @@ compatibility: >-
   unverified.
 metadata:
   suite: captain-phil
-  hand: quartermaster
+  hand: first-mate
   host: [checks.typecheck, dev.url, dev.platform, verify.mcp]
   captain: [products]
 ---
