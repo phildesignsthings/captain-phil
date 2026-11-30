@@ -64,10 +64,10 @@ Every skill belongs to one hand on deck who'd run it. One agent can run the whol
 
 Tell your agent: install captain-phil from https://github.com/phildesignsthings/captain-phil/blob/main/INSTALL.md.
 
-To type it yourself, run this from a project's root. It installs the skills only, and [INSTALL.md](INSTALL.md) has the host file and `captain.json` steps.
+To type it yourself, run this from anywhere. It installs the skills only, globally by default, and [INSTALL.md](INSTALL.md) has the host file and `captain.json` steps.
 
 ```bash
-npx skills add phildesignsthings/captain-phil --skill '*' --agent universal --agent claude-code -y
+npx skills add phildesignsthings/captain-phil -g --skill '*' --agent universal --agent claude-code -y
 ```
 
 ## What's in it

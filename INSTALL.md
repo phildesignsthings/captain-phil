@@ -10,7 +10,7 @@ An install has three parts. `npx skills add` installs skills and nothing else, s
 
 | Step | Writes | Where |
 |:---|:---|:---|
-| 1 | The skills | The product repo, or globally |
+| 1 | The skills | Globally (default), or the product repo if the team asked |
 | 2 | One host file per product repo, `hosts/<repo>.json` | The brain repo |
 | 3 | `captain.json`, the brain's index | The brain repo's root |
 
@@ -19,40 +19,40 @@ An install has three parts. `npx skills add` installs skills and nothing else, s
 1. Confirm `npx` and `gh` run, and that `gh auth status` shows a logged-in account. Steps 2 and 3 fetch through `gh api`.
 2. Get the product repo's path from the designer. This is the repo the skills work in.
 3. Get the brain repo's path from the designer. The brain is the designer's own repo of taste, plans and notes, laid out however they like. Where they have none, ask before creating one.
-4. Ask the designer where the skills go: into the product repo only (the project form), or into every session on the machine (the global form).
+4. The skills install globally by default, so they go with the designer into every repo and the product repo stays untouched. Ask the designer one thing: "Does your team want the skills committed inside this product repo?" Use the project form only on an explicit yes.
 
-Done when: you hold both paths and the designer's choice of form, and `gh auth status` exits 0.
+Done when: you hold both paths and the designer's answer to item 4, and `gh auth status` exits 0.
 
 ## Step 1. Install the skills
 
-Run only the form the designer chose.
+Run the global form unless the designer said yes in item 4. Never install into the brain: Claude Code loads project skills only from the folder the session runs in, and the designer works in the product repo.
 
-- The project form, from the product repo's root:
-
-  ```bash
-  npx skills add phildesignsthings/captain-phil --skill '*' --agent universal --agent claude-code -y
-  ```
-
-- The global form, from anywhere:
+- The default, the global form, from anywhere:
 
   ```bash
   npx skills add phildesignsthings/captain-phil -g --skill '*' --agent universal --agent claude-code -y
+  ```
+
+- Only if the team asked for it (item 4), the project form, from the product repo's root. It isn't the default because it puts 45 skills into someone else's repo, often committed, where teammates and clients see them.
+
+  ```bash
+  npx skills add phildesignsthings/captain-phil --skill '*' --agent universal --agent claude-code -y
   ```
 
 **Name both `universal` and `claude-code`, and never use `--all`.** The installer picks its layout from how many directories it writes to. With one agent named, it writes a real copy of every skill into `.claude/skills/`. With `universal` named too, it writes each skill once into `.agents/skills/` and links to it. `--all` means `--skill '*' --agent '*' -y`, and the second wildcard installs into every agent the tool knows, which drops an `agent/` folder for Eve into repos that do not use Eve.
 
 To list what the repo publishes without installing anything, run `npx skills add phildesignsthings/captain-phil -l`.
 
+Done when, for the global form:
+
+- `~/.agents/skills/articles/SKILL.md` exists.
+- `readlink ~/.claude/skills/articles` prints `../../.agents/skills/articles`.
+
 Done when, for the project form, in the product repo:
 
 - `.agents/skills/articles/SKILL.md` exists.
 - `readlink .claude/skills/articles` prints `../../.agents/skills/articles`.
 - `skills-lock.json` exists and records each skill's content hash.
-
-Done when, for the global form:
-
-- `~/.agents/skills/articles/SKILL.md` exists.
-- `readlink ~/.claude/skills/articles` prints `../../.agents/skills/articles`.
 
 ## Step 2. Fetch the host file
 
@@ -140,10 +140,10 @@ Done when:
 
 `main` is the released suite.
 
-- **Refresh installed skills** with `npx skills update -p -y` in the product repo.
-- **Add skills the suite gained** by running step 1's install command again. `update` walks `skills-lock.json`, so it never sees a skill added after the install. Each release in [CHANGELOG.md](CHANGELOG.md) says which of the two it needs.
-- **Remove a retired skill** with `npx -y skills@1.9.0 remove <skill> -y` in the product repo.
-- **Keep history** by committing `.agents/skills/` and `skills-lock.json`. `git log -- .agents/skills` is the record, and `git revert` is the rollback.
-- **Pin a version** by not running `update`. The lock file records the hash the repo installed.
+- **Refresh installed skills** with `npx skills update -g -y`. For a project install, run `npx skills update -p -y` in the product repo.
+- **Add skills the suite gained** by running step 1's install command again. `update` walks the lock file, `~/.agents/.skill-lock.json` globally or `skills-lock.json` in a project, so it never sees a skill added after the install. Each release in [CHANGELOG.md](CHANGELOG.md) says which of the two it needs.
+- **Remove a retired skill** with `npx -y skills@1.9.0 remove <skill> -g -y`. For a project install, drop `-g` and run it in the product repo.
+- **Keep history** in a project install by committing `.agents/skills/` and `skills-lock.json`. `git log -- .agents/skills` is the record, and `git revert` is the rollback.
+- **Pin a version** by not running `update`. The lock file records the hash you installed.
 - **Never hand-edit an installed skill.** `update` reinstalls from source and overwrites the edit without warning. To change a skill, fork the repo, fix the skill in the fork, and install from the fork.
 - **Migrate before you update.** A repo that keeps its host file at `.agents/host.json` still works, with a warning naming `captain.json`. A future release stops reading it, so move each one into the brain first, by [Migrating from the in-repo host file](captain/README.md#migrating-from-the-in-repo-host-file).

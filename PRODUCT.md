@@ -8,7 +8,7 @@
 
 agent skills
 
-A suite of agent skills for Claude Code, installed into a repo or globally with `npx skills add`. It has no app and no server. It runs inside whatever Claude Code session the designer opens.
+A suite of agent skills for Claude Code, installed globally by default with `npx skills add`, or into a product repo when its team asks. It has no app and no server. It runs inside whatever Claude Code session the designer opens.
 
 ## Stack
 

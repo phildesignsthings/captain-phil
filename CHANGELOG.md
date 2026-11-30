@@ -4,7 +4,7 @@ house_style: true
 
 # Changelog
 
-Each release says what it adds, and whether a consuming repo needs `npx skills update -p -y` or the install command again. [INSTALL.md](INSTALL.md#updating) has both.
+Each release says what it adds, and whether an install needs `npx skills update` or the install command again. [INSTALL.md](INSTALL.md#updating) has both.
 
 ## v1
 
