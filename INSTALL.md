@@ -19,32 +19,40 @@ An install has three parts. `npx skills add` installs skills and nothing else, s
 1. Confirm `npx` and `gh` run, and that `gh auth status` shows a logged-in account. Steps 2 and 3 fetch through `gh api`.
 2. Get the product repo's path from the designer. This is the repo the skills work in.
 3. Get the brain repo's path from the designer. The brain is the designer's own repo of taste, plans and notes, laid out however they like. Where they have none, ask before creating one.
+4. Ask the designer where the skills go: into the product repo only (the project form), or into every session on the machine (the global form).
 
-Done when: you hold both paths, and `gh auth status` exits 0.
+Done when: you hold both paths and the designer's choice of form, and `gh auth status` exits 0.
 
 ## Step 1. Install the skills
 
-1. Run this from the product repo's root:
+Run only the form the designer chose.
 
-   ```bash
-   npx skills add phildesignsthings/captain-phil --skill '*' --agent universal --agent claude-code -y
-   ```
+- The project form, from the product repo's root:
 
-2. Where the designer wants the skills in every session on the machine, run the global form in its place:
+  ```bash
+  npx skills add phildesignsthings/captain-phil --skill '*' --agent universal --agent claude-code -y
+  ```
 
-   ```bash
-   npx skills add phildesignsthings/captain-phil -g --skill '*' --agent universal --agent claude-code -y
-   ```
+- The global form, from anywhere:
+
+  ```bash
+  npx skills add phildesignsthings/captain-phil -g --skill '*' --agent universal --agent claude-code -y
+  ```
 
 **Name both `universal` and `claude-code`, and never use `--all`.** The installer picks its layout from how many directories it writes to. With one agent named, it writes a real copy of every skill into `.claude/skills/`. With `universal` named too, it writes each skill once into `.agents/skills/` and links to it. `--all` means `--skill '*' --agent '*' -y`, and the second wildcard installs into every agent the tool knows, which drops an `agent/` folder for Eve into repos that do not use Eve.
 
 To list what the repo publishes without installing anything, run `npx skills add phildesignsthings/captain-phil -l`.
 
-Done when, in the product repo:
+Done when, for the project form, in the product repo:
 
 - `.agents/skills/articles/SKILL.md` exists.
 - `readlink .claude/skills/articles` prints `../../.agents/skills/articles`.
 - `skills-lock.json` exists and records each skill's content hash.
+
+Done when, for the global form:
+
+- `~/.agents/skills/articles/SKILL.md` exists.
+- `readlink ~/.claude/skills/articles` prints `../../.agents/skills/articles`.
 
 ## Step 2. Fetch the host file
 
@@ -86,7 +94,7 @@ The host file answers what only the product repo knows: the command that starts 
 5. Point each `checks` command at a script the product repo has.
 6. Replace each `null` the product repo has an answer for.
 
-A block downloads to a temporary file and moves it into place only when the fetch succeeds, so a failed fetch leaves no file and can run again. A block refuses to overwrite an existing host file, which holds answers the template lacks. To start again, move the old file aside.
+A block downloads to a temporary file and moves it into place only when the fetch succeeds, so a failed or interrupted fetch leaves no file behind and can run again. A block refuses to overwrite an existing host file, which holds answers the template lacks. To start again, move the old file aside.
 
 A slot has three states. A value is the answer. A `null` says the repo has none of that thing, so a skill skips the step, says so in one line, and never asks. An absent slot means nobody answered, so a skill runs its fallback and offers to record what it finds. [The host file spec](host/README.md) gives each slot's meaning and the skills that read it.
 
@@ -110,9 +118,9 @@ Done when:
    ```
 
 2. Set `taste` to the designer's overrides file, and `plans` to their plans folder.
-3. Replace the example `my-app` entry in `products` with one entry per product repo: its `name`, its `path`, and `host` set to `hosts/<name>.json` from step 2.
+3. Replace the example `my-app` entry in `products` with one entry per product repo: its `name`, its `path`, and `host` set to `hosts/<name>.json` from step 2. Keep each entry's `reference` and `notes` slots. Fill them, or leave them as the template has them, and never drop them.
 4. Set any slot the brain has none of to `null`.
-5. Where sessions start outside the brain, such as in a product repo, run this once from the brain's root. It writes the pointer file `~/.claude/captain.json`, and refuses to overwrite one:
+5. Run this once from the brain's root, so a session in a product repo can find the brain. It writes the pointer file `~/.claude/captain.json`, and refuses to overwrite one:
 
    ```bash
    mkdir -p ~/.claude && (set -C; printf '{"brain": "%s"}\n' "$PWD" > ~/.claude/captain.json)
@@ -137,5 +145,5 @@ Done when:
 - **Remove a retired skill** with `npx -y skills@1.9.0 remove <skill> -y` in the product repo.
 - **Keep history** by committing `.agents/skills/` and `skills-lock.json`. `git log -- .agents/skills` is the record, and `git revert` is the rollback.
 - **Pin a version** by not running `update`. The lock file records the hash the repo installed.
-- **Never hand-edit an installed skill.** `update` reinstalls from source and overwrites the edit without warning. Fork the suite and install from the fork.
+- **Never hand-edit an installed skill.** `update` reinstalls from source and overwrites the edit without warning. To change a skill, fork the repo, fix the skill in the fork, and install from the fork.
 - **Migrate before you update.** A repo that keeps its host file at `.agents/host.json` still works, with a warning naming `captain.json`. A future release stops reading it, so move each one into the brain first, by [Migrating from the in-repo host file](captain/README.md#migrating-from-the-in-repo-host-file).

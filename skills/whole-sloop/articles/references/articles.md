@@ -161,4 +161,4 @@ Each skill belongs to one hand, the member of the crew who runs it, tagged as `m
 
 ## Keeping the suite current
 
-Never edit an installed skill. The next update overwrites it without warning. Fix the suite's own repo, then update. [Updating in INSTALL.md](https://github.com/phildesignsthings/captain-phil/blob/main/INSTALL.md#updating) has the commands.
+Never edit an installed skill. The next update overwrites it without warning. To change a skill, fork the repo, fix the skill in the fork, and install from the fork. [Updating in INSTALL.md](https://github.com/phildesignsthings/captain-phil/blob/main/INSTALL.md#updating) has the commands.

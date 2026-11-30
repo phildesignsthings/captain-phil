@@ -18,6 +18,8 @@ To type it yourself, run this from a project's root. It installs the skills only
 npx skills add phildesignsthings/captain-phil --skill '*' --agent universal --agent claude-code -y
 ```
 
+Your brain repo is your own repo of taste, plans and notes, kept apart from the product repos the skills work in.
+
 ## What's in it
 
 Each moment is when a skill runs. [The articles](skills/whole-sloop/articles/references/articles.md) are the full manual, and `/articles` answers the same questions in any repo with the suite.
