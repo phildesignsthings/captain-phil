@@ -48,11 +48,11 @@ flowchart TD
 
 ### The crew
 
-Every skill belongs to one hand, the crew member who'd run it. One agent can run the whole crew. If you split the work across several agents, give each one a hand: its skills plus the whole-sloop ones. Each skill's hand is in its `metadata.hand`.
+Every skill belongs to one hand on deck, the crew member who'd run it. One agent can run the whole crew. If you split the work across several agents, give each one a hand: its skills plus the whole-sloop ones. Each skill's hand is in its `metadata.hand`.
 
 | Hand | Runs |
 |:---|:---|
-| captain | Starting a product, opening and closing gates |
+| quartermaster | Starting a product, opening and closing gates |
 | navigator | Plans, spikes, scope drift and workflow reviews |
 | designer | Taste, Paper boards, themes, creative directions |
 | builder | Screens, components, comments and pull requests |
