@@ -21,7 +21,7 @@ Your brain is your own folder of taste, plans and notes, kept apart from the pro
 
 Each product repo gets a host file in your brain. It tells the skills how that repo runs: how to start it, which URL to open, and how to run its checks. [The host file spec](host/README.md) lists every question it answers.
 
-`captain.json` sits at your brain's root and points the skills at your taste, plans and host files. [The brain index spec](captain/README.md) lists every slot.
+`captain.json` sits at your brain's root and points the skills at your taste, plans and host files. [The brain index spec](captain/README.md) lists every setting.
 
 ### The map
 
