@@ -19,7 +19,7 @@ A suite of agent skills for Claude Code, installed into a repo or globally with 
 
 ## Users
 
-- **First:** Phil alone. He's a product design lead who designs and prototypes in code with Claude Code, in gated plans that stop for his review.
+- **First:** Captain Phil himself, a product designer who designs and prototypes in code with Claude Code, in gated plans that stop for his review.
 - **Next:** other product designers who code with Claude Code.
 - **Later:** anyone who finds the public repo.
 
