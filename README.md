@@ -25,6 +25,8 @@ Each product repo gets a host file in your brain. It tells the skills how that r
 
 ### The map
 
+Solid arrows are a session's path through the moments. Dotted arrows are questions coming back to you, and the brain every skill reads.
+
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 260}}}%%
 flowchart TD
@@ -43,8 +45,6 @@ flowchart TD
   open -. questions .-> ask[<b>Asking</b><br/>decision-request<br/>show-me]
   ask -.-> you
 ```
-
-Solid arrows are a session's path through the moments. Dotted arrows are questions coming back to you, and the brain every skill reads.
 
 ### The crew
 
