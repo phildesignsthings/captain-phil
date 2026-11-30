@@ -58,7 +58,7 @@ Where `$1` names the gate, use it verbatim in the record's heading and in the re
 
 ## 4. Write the gate-state record
 
-1. Write to a file named `gate-state.md` inside the project root's `.context/` folder, creating the folder where it is missing. The folder must be gitignored; add the line where it is not.
+1. Write to a file named `gate-state.md` inside the project root's `.context/` folder, creating the folder where it is missing. The folder must be ignored: where `git check-ignore -q .context/gate-state.md` exits 1, append the line `.context/` to the file `git rev-parse --path-format=absolute --git-path info/exclude` prints, and run the check again. Where the append is refused or the check still exits 1, print `printf '.context/\n' >> <that path>` for the designer to run in their own terminal, and wait. Write nothing in `.context/` until the check exits 0. Never add it to `.gitignore`, which is a tracked file.
 2. Fill `assets/gate-state.template.md` and append it under the previous gate's entry. Every heading in the template appears, in that order, even where its body is "none".
 3. List under **Landed** every path in `git diff --name-only <base>...HEAD`, and mark each one the plan did not name with its reason.
 4. Write the record before the report, never after.

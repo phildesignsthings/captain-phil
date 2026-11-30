@@ -49,14 +49,14 @@ Ask the looking questions: does the route render, did the dialog open, is the co
 **Where `dev.platform` is `native`, the simulator does the looking,** so a `null` `verify.mcp` does not stop the check. There is no accessibility tree to snapshot, so the screenshot is the evidence.
 
 1. Open the route by deep link: `xcrun simctl openurl booted <dev.url><route>`. A route no link reaches is opened by tapping from the nearest one that does, and with `dev.url` `null` every route is tapped to from launch. Write each tap down.
-2. Keep screenshots in the project root's `.context/` folder, out of the working tree. Run `mkdir -p .context`, then `git check-ignore -q .context/<screen>.png`. Exit 1 means the folder is not ignored: add `.context/` to `.gitignore` before writing anything.
+2. Keep screenshots in the project root's `.context/` folder, out of the working tree. Run `mkdir -p .context`, then `git check-ignore -q .context/<screen>.png`. Exit 1 means the folder is not ignored: append the line `.context/` to the file `git rev-parse --path-format=absolute --git-path info/exclude` prints, and run the check again. Where the append is refused or the check still exits 1, print `printf '.context/\n' >> <that path>` for the designer to run in their own terminal, and wait. Write nothing in `.context/` until the check exits 0. Never add it to `.gitignore`, which is a tracked file in the product repo.
 3. Wait for the screen to settle, then take the screenshot: `xcrun simctl io booted screenshot .context/<screen>.png`. A capture taken during a launch or a transition shows colours that look right and are not, so check one pixel you know the value of before reading the rest.
 4. Read the screenshot, and keep its path. The deep link, the taps and that path stand in for the URL wherever a later step asks for one.
 5. Report every value as looked at, never measured. A pixel read off a simulator screenshot is a reading of a screenshot.
 
 **Where `dev.platform` is `web`:** point `verify.mcp` at the URL.
 
-- Take the text snapshot rather than a screenshot. An image costs tokens, so spend one on a specific layout concern you can name.
+- Take the text snapshot rather than a screenshot. An image costs tokens, so spend one on a specific layout concern you can name. The design checks `new-screen` runs before presenting are one: take those screenshots, and keep them in `.context/`, ignored as step 2 of the native path says.
 - Where `verify.mcp` is `null`, nothing can drive the app. Report the change as unverified and name the diff as the only evidence. Never infer a rendered result from source.
 
 ## 3. Reach for a probe the moment a number gets asserted

@@ -48,7 +48,7 @@ A finished rule reads like `Edit(//Users/sam/brain/plans/tests/**)`. A bracket l
 
 ## Merging it
 
-1. Read `~/.claude/settings.json`. Where it does not exist, the merge creates it holding only the rule.
+1. Read `~/.claude/settings.json`, only after the designer has said yes to the read in the skill's step 2. Where it does not exist, the merge creates it holding only the rule.
 2. Compare the three filled rules with its `permissions.deny`, and keep the ones missing from it.
 3. Show the designer the missing rules and the file they go into, and ask once.
 4. After a yes, copy the file to `~/.claude/settings.json.bak`.

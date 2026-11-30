@@ -45,7 +45,8 @@ Load the `design-process` skill first, and the pieces its recipe names for start
 1. Name one archetype from the menu in `references/composition.md` § Choose the skeleton first. Two screens in one surface can take different archetypes, and that is usually a feature. Where `dev.platform` is `native`, also name where the screen lives. The choices are a tab stack, a sheet or a pushed screen, from § On a phone, the navigation is part of the skeleton.
 2. Name the density once, for the whole screen. The unchosen middle — medium padding on everything — is where the generic look lives.
 3. Name the single element that carries the screen, and keep everything else quiet.
-4. Wait for the nod. The proposal is cheap to write and cheap to veto, which is what makes the compositional decision happen at all.
+4. Wait for the nod. The proposal is cheap to write and cheap to veto, which is what makes the compositional decision happen at all. It asks that one question and nothing else.
+5. After the nod, where the designer has not named a review budget, ask for it as its own question, with a default they can take by saying "go": "Review budget: up to three review rounds, the most `review-build` runs on one branch. Say go, or name another." Never fold it into the proposal.
 
 **A dashboard, or a grid of identical cards, needs an argument.** Both are the last layout to reach for rather than the first. Hierarchy comes from the heading ramp and whitespace, so a section is a heading with breathing room rather than a boxed card.
 
@@ -72,13 +73,13 @@ Every screen that reads data has four states, and three of them get designed bad
 1. Run `checks.typecheck` and `checks.lint`, and compare each against its recorded baseline.
 2. Run `surfaces.limits`. The component-body limit is the one doing the work, because a file well under the file limit can still be one component doing everything. Where the slot is `null`, judge by reading: one component carrying most of its file is the signal.
 3. Split along the layer the file sits in, and cut at a seam that has a name. Two or three props means you found one; eleven means you cut through the middle of something.
-4. Verify the screen with the `verify-ui` skill, including the loading, empty and error states. Record the process id and port of every server it or you start.
+4. Verify the screen with the `verify-ui` skill, including the loading, empty and error states. Record the process id and port of every server it or you start. Where its screenshots go into `.context/` and the folder is not ignored, ignore it as `verify-ui` says, through the exclude file and never through `.gitignore`, so the build commits nothing the brief did not ask for.
 
 ## 6. Run the design checks before presenting
 
 `design-checks` loaded with the intent in step 2. Before the screen goes back to the designer, run its pass as well.
 
-1. Take a screenshot of every state, at every width the screen supports, from the `verify-ui` run.
+1. Take a screenshot of every state, at every width the screen supports, during the `verify-ui` run. Save them in the project root's `.context/`, ignored as `verify-ui` § 2. Look, step 2 says, and write nothing there until its check exits 0. On the web, this pass is the named layout concern `verify-ui` spends a screenshot on, so it keeps the text snapshot for everything else.
 2. Run `design-checks` § Before showing anyone anything against those screenshots, the unslop design check included.
 3. Fix what fails, then take the screenshots again. A check that can't pass goes in the report by name, with the reason.
 

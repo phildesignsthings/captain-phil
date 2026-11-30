@@ -14,7 +14,7 @@ Each of these has made a run report something false. Read the list before a run,
 
 - **Give every screenshot and log an absolute path.** A relative path resolves against the folder the tool runs in, and a wrapper that changes into the repo drops untracked files into the worktree under test.
 - **Write logs and scripts to a folder you named, not the shell's temp folder.** The temp folder an agent's shell reports can differ from the one its tools use, and a background server whose log redirect fails never starts, with no error on screen.
-- **Keep `verify-ui`'s screenshots out of the build.** It writes them to `.context/` in the project root, and adds that folder to `.gitignore` where it is not ignored. In a worktree under test that edit is a change to the build: copy the screenshots into the evidence folder, undo the edit with `git checkout -- .gitignore`, and say so in the report.
+- **Keep `verify-ui`'s screenshots out of the build.** It writes them to `.context/` in the worktree's root, which the repo's exclude file ignores, so they never show as a change. `git worktree remove` deletes them with the worktree: copy them into the evidence folder first.
 - **A scratch copy can miss a gitignored file the build needs,** such as a generated type file or a local env file. Run the same check on an unstripped checkout too, so a setup error is not blamed on the change.
 
 ## Stale state
@@ -35,7 +35,7 @@ Each of these has made a run report something false. Read the list before a run,
 
 When the plan says a refactor changed no behaviour, compare against the base commit:
 
-1. Make a second worktree at the base SHA, with its own dependencies.
+1. Make a second worktree at the base SHA named `qa-base-<short sha>`, as `references/scratch-worktrees.md` says, with its own dependencies.
 2. Serve the same data to both, on two ports.
 3. Dump each screen's text and each element's rounded box on both sides, and compare them as lists, with clock times masked.
 4. Report each difference by element. One extra wrapper is expected, and anything else moved.

@@ -32,6 +32,7 @@ VERDICT: PASS
 
 - **Leave out an empty severity group.** The three closing lines are always there.
 - **The verdict is `PASS` where there is no important finding,** and `FAIL` where there is at least one.
+- **A review with no browser run, where the test plan names a tier,** is never a `PASS` or a `FAIL`. It ends `VERDICT: NOT MEASURED (no browser run)`, keeps its findings in their severity groups, and says `not measured: no browser run (<reason>)` under Didn't test.
 - **Where a commit landed during the review,** add one line after the first: "Reviewed the commit pinned at the start. `<sha>` landed after it, and needs its own review."
 - **Name the flow** a finding breaks, from the test plan, where it breaks one.
 

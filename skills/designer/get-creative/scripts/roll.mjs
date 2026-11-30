@@ -17,6 +17,7 @@
 // prerequisite is missing, with the sentence to say to the designer.
 
 import { randomInt } from "node:crypto";
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, appendFileSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -212,17 +213,13 @@ function readRules(recordPath) {
   return { rules: [RESTRAINT, ...five], rulesSource: source };
 }
 
+// Asks git, so a .context/ ignored through .git/info/exclude counts as ignored. Outside a repo, or
+// with no git on the path, there is no git status to keep the log out of.
 function warnIfUnignored(path) {
   if (!path.includes("/.context/")) return;
-  let dir = dirname(path);
-  for (let i = 0; i < 8; i++) {
-    const gi = join(dir, ".gitignore");
-    if (existsSync(gi) && /^\.?\/?\.context\/?\s*$/m.test(readFileSync(gi, "utf8"))) return;
-    const parent = dirname(dir);
-    if (parent === dir) break;
-    dir = parent;
-  }
-  console.log("Note: .context/ is not in a .gitignore above the log, so the log will show up in git status.");
+  const check = spawnSync("git", ["check-ignore", "-q", path], { cwd: dirname(path) });
+  if (check.status !== 1) return;
+  console.log("Note: git does not ignore .context/ here, so the log will show up in git status. Add the line .context/ to the file `git rev-parse --git-path info/exclude` prints, not to .gitignore.");
 }
 
 function selfTest() {

@@ -71,7 +71,7 @@ Use the period words of the `crewman` skill, and none of the stage-pirate ones: 
 
 1. Invoke `confirm-scope` where the request is prose describing a want. Invoke `gate` where it picks up a wrapped gate or a handoff.
 2. Plan in gates where the work is bigger than one, and size each gate to fit a 250k context window.
-3. Ask the designer for the review budget where they have not named one.
+3. Leave the review budget to `new-screen` § 2, step 5, which asks it as its own question after the nod, with a default the designer takes by saying "go". Where the work has no new screen, ask it once in those same words before the first `review-build`. Where the designer has named a budget, ask nothing.
 
 ### Before asking the designer anything
 
