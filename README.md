@@ -6,7 +6,7 @@ house_style: true
 
 ![Captain Phil raising a tankard by a beach fire in Nassau, his crew around him and the ship at anchor under a full moon](.github/captain-phil-nassau.jpg)
 
-captain-phil is a set of agent skills for designers who build with coding agents. It installs into any repo and gives the agent Captain Phil's working defaults: plans in reviewable gates, one way to ask, one way to report, and a rule that nothing counts as rendered until something has looked at it. They're the articles his crew sails under, and he'd thank you to note the mustache.
+captain-phil is a set of agent skills for designers who build with coding agents. It installs into any repo and gives the agent Captain Phil's working defaults: plans in reviewable gates, one way to ask, one way to report, and a rule that work isn't done until the agent has looked at it. They're the articles his crew sails under, and he'd thank you to note the mustache.
 
 ## Install
 
@@ -36,8 +36,8 @@ Each moment is when a skill runs. [The articles](skills/whole-sloop/articles/ref
 | | `decision-request` | Asks for a decision as a link and numbered steps to reach the thing |
 | | `unslop` | Cuts the patterns that make writing read as machine-written |
 | Correcting | `grill-me` | Interviews you about a plan until every branch is settled |
-| Finishing | `wrap-gate` | Closes a gate: runs the checks, proves each changed screen rendered, and stops for review |
-| | `verify-ui` | Proves a UI change rendered by looking at it and measuring it |
+| Finishing | `wrap-gate` | Closes a gate: runs the checks, opens each changed screen to check it, and stops for review |
+| | `verify-ui` | Opens a changed screen in a browser and checks it looks right |
 | | `clean-done` | Stops what the session started and writes down anything that exists only in the chat |
 | | `work-report` | Writes the one-screen report: a verdict, what changed, what to review, and the next action |
 | Committing | `tidy-comments` | Rewrites the comments a change touched and deletes the ones that restate the code |
@@ -77,7 +77,7 @@ Each moment is when a skill runs. [The articles](skills/whole-sloop/articles/ref
 - **Gates.** Work longer than one session splits into gates, and the agent stops at each one for your review.
 - **One question shape.** Every decision comes to you as a link and numbered steps to reach the thing.
 - **One report shape.** Finished work comes back as a one-screen report with a verdict and the next action.
-- **Nothing is rendered until something looked at it.** The agent opens each changed screen and measures it before calling it done.
+- **Done means seen.** Before the agent says a screen is done, it opens that screen in a browser and checks it looks right.
 
 The host file answers each product repo's questions, such as its start command, and lives in your brain repo. [The host file spec](host/README.md) lists every slot.
 

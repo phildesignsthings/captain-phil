@@ -27,7 +27,7 @@ The job is the same at every stage. A designer who isn't Phil gets output with h
 
 ## Product Purpose
 
-captain-phil is Phil's working defaults, packaged so another designer can drive them. It plans work as gates that stop for review. It asks for each decision in one fixed shape and reports finished work in another. It never calls a screen rendered until something has looked at it.
+captain-phil is Phil's working defaults, packaged so another designer can drive them. It plans work as gates that stop for review. It asks for each decision in one fixed shape and reports finished work in another. It never calls a screen done until it has looked at it.
 
 The designer keeps a brain repo of their own, laid out however they like. The suite reads it through `captain.json` and does the work in whichever product repo the designer points it at.
 

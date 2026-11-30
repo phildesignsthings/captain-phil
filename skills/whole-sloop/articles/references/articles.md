@@ -7,7 +7,7 @@ read_when:
 
 # The articles
 
-captain-phil is a set of agent skills for designers who build with coding agents. It plans long work in gates you review, puts every question to you in one shape, reports finished work in one shape, and never calls a screen rendered until something has looked at it. This file is the suite's manual, and it installs with the `articles` skill.
+captain-phil is a set of agent skills for designers who build with coding agents. It plans long work in gates you review, puts every question to you in one shape, reports finished work in one shape, and never calls a screen done until it has looked at it. This file is the suite's manual, and it installs with the `articles` skill.
 
 ## Where to start
 
@@ -53,8 +53,8 @@ Each heading is the moment a skill runs. Opening, Asking, Correcting, Finishing 
 
 | Skill | What it does |
 |:---|:---|
-| `wrap-gate` | Closes a gate: runs the checks, proves each changed screen rendered, and stops for review |
-| `verify-ui` | Proves a UI change rendered by looking at it and measuring it |
+| `wrap-gate` | Closes a gate: runs the checks, opens each changed screen to check it, and stops for review |
+| `verify-ui` | Opens a changed screen in a browser and checks it looks right |
 | `clean-done` | Stops what the session started and writes down anything that exists only in the chat |
 | `work-report` | Writes the one-screen report: a verdict, what changed, what to review, and the next action |
 
