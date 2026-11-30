@@ -56,7 +56,7 @@ Ask the looking questions: does the route render, did the dialog open, is the co
 
 **Where `dev.platform` is `web`:** point `verify.mcp` at the URL.
 
-- Take the text snapshot rather than a screenshot. An image costs tokens, so spend one on a specific layout concern you can name.
+- Take the text snapshot rather than a screenshot. An image costs tokens, so spend one on a specific layout concern you can name. The design checks `new-screen` runs before presenting are one: take those screenshots, and keep them in `.context/`, ignored as step 2 of the native path says.
 - Where `verify.mcp` is `null`, nothing can drive the app. Report the change as unverified and name the diff as the only evidence. Never infer a rendered result from source.
 
 ## 3. Reach for a probe the moment a number gets asserted

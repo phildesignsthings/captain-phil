@@ -79,7 +79,7 @@ Every screen that reads data has four states, and three of them get designed bad
 
 `design-checks` loaded with the intent in step 2. Before the screen goes back to the designer, run its pass as well.
 
-1. Take a screenshot of every state, at every width the screen supports, from the `verify-ui` run.
+1. Take a screenshot of every state, at every width the screen supports, during the `verify-ui` run. Save them in the project root's `.context/`, ignored as `verify-ui` § 2. Look, step 2 says, and write nothing there until its check exits 0. On the web, this pass is the named layout concern `verify-ui` spends a screenshot on, so it keeps the text snapshot for everything else.
 2. Run `design-checks` § Before showing anyone anything against those screenshots, the unslop design check included.
 3. Fix what fails, then take the screenshots again. A check that can't pass goes in the report by name, with the reason.
 
