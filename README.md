@@ -19,7 +19,7 @@ captain-phil is a set of agent skills for product designers who build with codin
 
 Your brain repo is your own repo of taste, plans and notes, kept apart from the product repos the skills work in.
 
-The host file answers each product repo's questions, such as its start command, and lives in your brain repo. [The host file spec](host/README.md) lists every slot.
+Each product repo gets a host file in your brain repo. It tells the skills how that repo runs: how to start it, which URL to open, and how to run its checks. [The host file spec](host/README.md) lists every slot.
 
 `captain.json` sits at your brain repo's root and points the skills at your taste, plans and host files. [The brain index spec](captain/README.md) lists every slot.
 
