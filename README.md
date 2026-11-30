@@ -48,7 +48,7 @@ flowchart TD
 
 ### The crew
 
-Every skill belongs to one hand on deck, the crew member who'd run it. One agent can run the whole crew. If you split the work across several agents, give each one a hand: its skills plus the all-hands ones. Each skill's hand is in its `metadata.hand`.
+Every skill belongs to one hand on deck who'd run it. One agent can run the whole crew. If you split the work across several agents, give each one a hand: its skills plus the all-hands ones. Each skill's hand is in its `metadata.hand`.
 
 | Hand | Runs |
 |:---|:---|
