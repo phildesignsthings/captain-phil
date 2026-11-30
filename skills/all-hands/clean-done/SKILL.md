@@ -14,7 +14,7 @@ compatibility: >-
   that no automated checks exist.
 metadata:
   suite: captain-phil
-  hand: whole-sloop
+  hand: all-hands
 ---
 
 # Finish clean

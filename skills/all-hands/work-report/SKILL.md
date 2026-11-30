@@ -12,7 +12,7 @@ when_to_use: >-
   this skimmable", "tl;dr this", "hand this back".
 metadata:
   suite: captain-phil
-  hand: whole-sloop
+  hand: all-hands
 ---
 
 # Report finished work

@@ -12,7 +12,7 @@ when_to_use: >-
 argument-hint: '[skill or topic]'
 metadata:
   suite: captain-phil
-  hand: whole-sloop
+  hand: all-hands
   captain: [products]
 ---
 

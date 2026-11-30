@@ -19,7 +19,7 @@ compatibility: >-
   verify-ui's step 1; with it null, every screen is reached by taps from launch.
 metadata:
   suite: captain-phil
-  hand: whole-sloop
+  hand: all-hands
   host: [dev.start, dev.url, dev.platform, verify.mcp]
   captain: [products]
 ---

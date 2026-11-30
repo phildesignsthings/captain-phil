@@ -14,7 +14,7 @@ when_to_use: >-
   "step back", "this tells me nothing", "do we need to grill this".
 metadata:
   suite: captain-phil
-  hand: whole-sloop
+  hand: all-hands
 ---
 
 # Grill me

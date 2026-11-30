@@ -17,7 +17,7 @@ compatibility: >-
   one, ask a second round instead.
 metadata:
   suite: captain-phil
-  hand: whole-sloop
+  hand: all-hands
 ---
 
 # Confirm the scope

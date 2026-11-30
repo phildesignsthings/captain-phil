@@ -17,7 +17,7 @@ compatibility: >-
   link to the running app means a deep link plus taps, as decision-request describes.
 metadata:
   suite: captain-phil
-  hand: whole-sloop
+  hand: all-hands
   host: [dev.start, dev.url, dev.platform]
   captain: [products]
 ---

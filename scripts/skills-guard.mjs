@@ -41,8 +41,8 @@ const SCRATCH_COPY = join("references", "scratch-worktrees.md");
 const SCRATCH_READERS = ["qa-run", "review-build"];
 // The suite's manual, and the index of its skills. It lives inside a skill so it installs into
 // every consuming repo, where the README never reaches.
-const INDEX = join(SKILLS, "whole-sloop", "articles", "references", "articles.md");
-const INDEX_REL = "skills/whole-sloop/articles/references/articles.md";
+const INDEX = join(SKILLS, "all-hands", "articles", "references", "articles.md");
+const INDEX_REL = "skills/all-hands/articles/references/articles.md";
 // A house-style finding cites this file as the written rule. A path gives the reader a file to
 // open, where the name of a standard leaves them searching for it.
 const STANDARD = "skills/scribe/write-doc/references/house-style.md";

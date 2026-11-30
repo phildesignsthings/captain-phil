@@ -18,7 +18,7 @@ hooks:
           command: 'f="$CLAUDE_PROJECT_DIR/.claude/skills/crewman/scripts/crewman-hooks.mjs"; [ -f "$f" ] || f="$HOME/.claude/skills/crewman/scripts/crewman-hooks.mjs"; node "$f" prompt'
 metadata:
   suite: captain-phil
-  hand: whole-sloop
+  hand: all-hands
 ---
 
 # Captain Phil's crewman

@@ -22,7 +22,7 @@ hooks:
           command: 'f="$CLAUDE_PROJECT_DIR/.claude/skills/captain-phil-mode/scripts/phil-hooks.mjs"; [ -f "$f" ] || f="$HOME/.claude/skills/captain-phil-mode/scripts/phil-hooks.mjs"; node "$f" stop'
 metadata:
   suite: captain-phil
-  hand: whole-sloop
+  hand: all-hands
   captain: [products, taste]
 ---
 

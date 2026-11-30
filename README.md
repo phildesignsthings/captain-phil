@@ -39,7 +39,7 @@ Solid arrows are a session's path through the moments. Dotted arrows are questio
 
 ### The crew
 
-Every skill belongs to one hand, the crew member who'd run it. One agent can run the whole crew. If you split the work across several agents, give each one a hand: its skills plus the whole-sloop ones. Each skill's hand is in its `metadata.hand`.
+Every skill belongs to one hand, the crew member who'd run it. One agent can run the whole crew. If you split the work across several agents, give each one a hand: its skills plus the all-hands ones. Each skill's hand is in its `metadata.hand`.
 
 | Hand | Runs |
 |:---|:---|
@@ -49,7 +49,7 @@ Every skill belongs to one hand, the crew member who'd run it. One agent can run
 | builder | Screens, components, comments and pull requests |
 | reviewer | Test plans, reviews, QA runs and design checks |
 | scribe | Docs, design records and retiring old notes |
-| whole-sloop | What every hand needs: the mode, questions, reports and plain writing |
+| all-hands | What every hand needs: the mode, questions, reports and plain writing |
 
 Your brain repo is your own repo of taste, plans and notes, kept apart from the product repos the skills work in.
 
@@ -69,7 +69,7 @@ npx skills add phildesignsthings/captain-phil --skill '*' --agent universal --ag
 
 ## What's in it
 
-Each moment is when a skill runs. [The articles](skills/whole-sloop/articles/references/articles.md) are the full manual, and `/articles` answers the same questions in any repo with the suite.
+Each moment is when a skill runs. [The articles](skills/all-hands/articles/references/articles.md) are the full manual, and `/articles` answers the same questions in any repo with the suite.
 
 | Moment | Skill | What it does |
 |:---|:---|:---|
