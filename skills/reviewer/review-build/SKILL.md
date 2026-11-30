@@ -3,9 +3,10 @@ name: review-build
 description: >-
   Reviews one finished commit against the test plan written before it, through a fresh-context
   reviewer agent that reads the diff cold, and reports each finding tagged important, nit or
-  pre-existing with its file and line. It stays read-only on the repo, and whenever a part of the
-  permission rule is missing, as on its first run, it sets up the rule that keeps the build from
-  editing the reviewer's files.
+  pre-existing with its file and line. It changes no tracked file: in the repo it touches only the
+  line `.context/` in `.git/info/exclude` and a temporary worktree under `.context/`, which it
+  removes. Whenever a part of the permission rule is missing, as on its first run, it sets up the
+  rule that keeps the build from editing the reviewer's files.
 when_to_use: >-
   Use when a build has a commit or a pull request ready for review, when a designer asks for a
   code review against the checks, or when a later round of fixes needs reviewing again. Trigger
@@ -31,7 +32,7 @@ metadata:
 
 # Review a build
 
-This skill reviews one commit against the checks that were written before it. A fresh reviewer agent reads the diff cold, this session checks every finding it returns, and the designer gets a report they can act on. Nothing in the repo changes.
+This skill reviews one commit against the checks that were written before it. A fresh reviewer agent reads the diff cold, this session checks every finding it returns, and the designer gets a report they can act on. No tracked file changes. The only things the review touches in the repo are the line `.context/` in `.git/info/exclude`, added where it is missing, and a temporary worktree under `.context/`, which it removes, as `references/scratch-worktrees.md` says.
 
 The short version: pin the commit, make a fresh worktree at it, read the rules from outside the change, hand the diff to the reviewer agent, check each finding, report it, and clean up.
 

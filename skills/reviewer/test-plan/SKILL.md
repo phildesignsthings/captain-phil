@@ -82,7 +82,7 @@ A test plan written without this survey guesses at the stack, and the guesses tu
 
 ### 4. Write the flows
 
-Write the card in the shape `references/test-card.md` gives: build, workdir, start, tier, flows, out of scope, and a budget for an explore tier.
+Write the card in the shape `references/test-card.md` gives: build, start, tier, flows, out of scope, and a budget for an explore tier.
 
 1. Write one flow per behaviour from step 2, with its steps in order and one `pass:` line.
 2. Where a behaviour covers a set of controls, list every interactive control in the set from the survey, and write one flow per control, named for it. Each one clicks that control and reads that control's resulting state.

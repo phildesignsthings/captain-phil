@@ -73,7 +73,7 @@ Every screen that reads data has four states, and three of them get designed bad
 1. Run `checks.typecheck` and `checks.lint`, and compare each against its recorded baseline.
 2. Run `surfaces.limits`. The component-body limit is the one doing the work, because a file well under the file limit can still be one component doing everything. Where the slot is `null`, judge by reading: one component carrying most of its file is the signal.
 3. Split along the layer the file sits in, and cut at a seam that has a name. Two or three props means you found one; eleven means you cut through the middle of something.
-4. Verify the screen with the `verify-ui` skill, including the loading, empty and error states. Record the process id and port of every server it or you start. Where its screenshots go into `.context/` and the folder is not ignored, ignore it through the file `git rev-parse --git-path info/exclude` prints, never through `.gitignore`, so the build commits nothing the brief did not ask for.
+4. Verify the screen with the `verify-ui` skill, including the loading, empty and error states. Record the process id and port of every server it or you start. Where its screenshots go into `.context/` and the folder is not ignored, ignore it as `verify-ui` says, through the exclude file and never through `.gitignore`, so the build commits nothing the brief did not ask for.
 
 ## 6. Run the design checks before presenting
 

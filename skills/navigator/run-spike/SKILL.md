@@ -35,7 +35,7 @@ The short version: number the questions, write the results file, build a scratch
 
 ## 2. Open the results file
 
-1. Confirm the project's `.context/` folder is ignored with `git check-ignore -q .context/spikes`. Exit 1 means it is not: append the line `.context/` to the file `git rev-parse --git-path info/exclude` prints, before writing anything. Never add it to `.gitignore`, which is a tracked file.
+1. Confirm the project's `.context/` folder is ignored with `git check-ignore -q .context/spikes`. Exit 1 means it is not: append the line `.context/` to the file `git rev-parse --path-format=absolute --git-path info/exclude` prints, and run the check again. Where the append is refused or the check still exits 1, print `printf '.context/\n' >> <that path>` for the designer to run in their own terminal, and wait. Write nothing in `.context/` until the check exits 0. Never add it to `.gitignore`, which is a tracked file.
 2. Copy `assets/results.template.md` to `.context/spikes/RESULTS-<spike>.md`.
 3. Fill one row per question, every row marked not measured. A row changes to measured when a case proves it, so an unanswered question stays visible.
 

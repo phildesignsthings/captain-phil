@@ -58,7 +58,6 @@ Resolve the `plans` slot and the product through `references/captain-lookup.md`,
 | Field | What the run uses it for |
 |---|---|
 | `build` | The commit the worktree checks out. Record its SHA |
-| `workdir` | Where the worktree goes: in the product repo's `.context/worktrees/`, never the main checkout |
 | `start` | How the app starts: the host file's `dev.*` slots, or a literal command and its URL |
 | `tier` | `smoke` or `explore`, from `references/qa-tiers.md` |
 | `flows` | What to run, each with a `pass:` line |
@@ -67,7 +66,7 @@ Resolve the `plans` slot and the product through `references/captain-lookup.md`,
 
 ### 2. Make the worktree
 
-Run `git fetch`, then make a detached worktree at the SHA named `qa-<short sha>`, in the product repo's `.context/worktrees/`, as `references/scratch-worktrees.md` says. Where the plan's `workdir` names the main checkout or a folder outside the repo, make the worktree here anyway, and say so in the report. Install the dependencies the repo's lockfile names, in the worktree. Keep the evidence folder outside the worktree, in `<plans>/runs/<test plan name>/<short sha>/`, written by the commands that produce it.
+Run `git fetch`, then make a detached worktree at the SHA named `qa-<short sha>`, in the product repo's `.context/worktrees/`, as `references/scratch-worktrees.md` says. Where an older plan still carries a `workdir` field, ignore it. Install the dependencies the repo's lockfile names, in the worktree. Keep the evidence folder outside the worktree, in `<plans>/runs/<test plan name>/<short sha>/`, written by the commands that produce it.
 
 ### 3. Start the app
 

@@ -14,9 +14,16 @@ A skill that runs a build away from the main checkout makes a detached worktree 
 
 The scratch folder is `.context/` at the product repo's root. It is ignored through the repo's exclude file, never through `.gitignore`, so ignoring it changes no tracked file and nothing about it reaches a commit.
 
-1. Run `git check-ignore -q .context/worktrees` from the product repo's root. Exit 0 means the folder is ignored already: go on.
-2. Exit 1 means it is not. Print the exclude file's path with `git rev-parse --git-path info/exclude`, and append the line `.context/` to that file. Every worktree of the repo reads this one file, so the line covers them all.
-3. Never add `.context/` to `.gitignore`, and never commit anything under it.
+Do this before making any worktree, and make none until the check in step 1 or step 3 exits 0.
+
+1. Run `git check-ignore -q .context/` from the product repo's root. Exit 0 means the folder is ignored already: go on to Make the worktree.
+2. Exit 1 means it is not. Print the exclude file's absolute path with `git rev-parse --path-format=absolute --git-path info/exclude`, and append the line `.context/` to that file. Every worktree of the repo reads this one file, so the line covers them all.
+3. Run `git check-ignore -q .context/` again. Exit 0 means the line is in place: go on.
+4. Where the append was refused, as Claude Code refuses a write under `.git/` as a sensitive file, or the check still exits 1, stop. Print the command with the absolute path from step 2, such as `printf '.context/\n' >> /abs/repo/.git/info/exclude`, ask the designer to run it in their own terminal, outside Claude Code, and wait. Run step 3 again once they say it is done.
+5. Where the designer declines, make no worktree. `review-build` reads through git objects instead, and `qa-run` stops and says why.
+6. Write what happened on the report's Measured line when the report is first written, not only in the chat: `.context/ exclude: append refused, the designer added the line`, or `declined, no worktree made`.
+7. Never make a worktree in a `.context/` that is not ignored. The main checkout would show `?? .context/`, and `git add -A` would stage the worktree as an embedded repo.
+8. Never add `.context/` to `.gitignore`, and never commit anything under it.
 
 ## Make the worktree
 
@@ -30,7 +37,8 @@ Every time, pass or fail:
 
 1. Copy anything you want to keep out of the worktree first. `git worktree remove` deletes ignored files with it, screenshots included.
 2. Run `git worktree remove <path>` for each worktree the run made.
-3. Where step 1 of Make the worktree found `.context/worktrees/` missing, run `rmdir <repo root>/.context/worktrees`. Where it found `.context/` missing too, run `rmdir <repo root>/.context` after that. `rmdir` removes only an empty folder, so one still holding another run's worktree or any evidence stays, and its error is the right result.
-4. Run `git worktree list`, and check it lists none of this run's paths.
+3. Where it exits 128 because the worktree "contains modified or untracked files", list them with `git -C <path> status --short`. Where every file listed is one this run made or changed inside the worktree, such as a test-results file, copy out what you want to keep and run `git worktree remove --force <path>`. Where any file is not, leave the worktree in place, and name its path and those files in the report and to the designer.
+4. Where step 1 of Make the worktree found `.context/worktrees/` missing, run `rmdir <repo root>/.context/worktrees`. Where it found `.context/` missing too, run `rmdir <repo root>/.context` after that. `rmdir` removes only an empty folder, so one still holding another run's worktree or any evidence stays, and its error is the right result.
+5. Run `git worktree list`, and check it lists none of this run's paths.
 
 Run each command on its own. Some permission setups refuse a chained command.

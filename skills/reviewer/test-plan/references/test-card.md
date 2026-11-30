@@ -20,7 +20,6 @@ Every field is required unless it is marked optional. A field nobody can fill is
 product: <the products entry's name in captain.json>
 source: <path to the plan, gate or spec the flows trace to>
 build: <branch, commit or deployed URL>   # never the main checkout
-workdir: .context/worktrees/qa-<short sha> # a fresh worktree in the product repo, never the main checkout
 start: host file                          # the host file's dev.start, dev.cwd and dev.url,
                                           # or a literal command plus the URL to health-check
 tier: smoke                               # smoke | explore
@@ -33,7 +32,7 @@ out_of_scope: <what is not tested, in plain words>
 budget: <explore only: minutes or turns, then stop and report>
 ```
 
-- **`build`** names what the review will pin to one commit. A branch is fine at plan time, because the review records the SHA it read.
+- **`build`** names what the review will pin to one commit. A branch is fine at plan time, because the review records the SHA it read. There is no `workdir` field: `qa-run` always makes its worktree in the product repo's `.context/worktrees/`.
 - **`start: host file`** means `qa-run` resolves `dev.start`, `dev.cwd` and `dev.url` through the lookup. Where the host file has no `dev.start`, write the literal command and the URL it serves.
 - **`tier`** is `smoke` for scripted checks that run on every change, and `explore` for a budgeted look that can find problems but never return a pass.
 - **`traces_to`** is what lets the review tell a missing behaviour from an extra one.
