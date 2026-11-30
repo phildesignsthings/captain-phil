@@ -52,7 +52,7 @@ Every skill belongs to one hand on deck, the crew member who'd run it. One agent
 
 | Hand | Runs |
 |:---|:---|
-| quartermaster | Starting a product, opening and closing gates |
+| first mate | Starting a product, opening and closing gates |
 | navigator | Plans, spikes, scope drift and workflow reviews |
 | designer | Taste, Paper boards, themes, creative directions |
 | builder | Screens, components, comments and pull requests |
