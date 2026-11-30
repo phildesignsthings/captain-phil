@@ -72,7 +72,7 @@ npx skills add phildesignsthings/captain-phil --skill '*' --agent universal --ag
 
 ## What's in it
 
-Each moment is when a skill runs. [The articles](skills/whole-sloop/articles/references/articles.md) are the full manual, and `/articles` answers the same questions in any repo with the suite.
+Each row is a moment in a session and the skill that runs then. For more detail, read [the articles](skills/whole-sloop/articles/references/articles.md). Too lazy? Prompt `/articles` in any repo with the suite and ask what you like.
 
 | Moment | Skill | What it does |
 |:---|:---|:---|
