@@ -21,7 +21,6 @@ A suite of agent skills for Claude Code, installed into a repo or globally with 
 
 - **First:** Captain Phil himself, a product designer who designs and prototypes in code with Claude Code, in gated plans that stop for his review.
 - **Next:** other product designers who code with Claude Code.
-- **Later:** anyone who finds the public repo.
 
 The job is the same at every stage. A designer who isn't Phil gets output with his process and his quality bar, using Claude Code only, with no bot team behind it.
 
