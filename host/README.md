@@ -9,7 +9,7 @@ read_when:
 
 # The host file
 
-A portable skill never names a host repo's paths. Each consuming repo answers a fixed questionnaire once, in a host file kept in the designer's brain repo, and every skill reads its answers by slot.
+A portable skill never names a host repo's paths. Each consuming repo answers a fixed questionnaire once, in a host file kept in the designer's brain, and every skill reads its answers by slot.
 
 ## Where it lives
 

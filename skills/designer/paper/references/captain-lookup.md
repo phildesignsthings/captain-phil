@@ -7,7 +7,7 @@ read_when:
 
 # Finding the brain and the host file
 
-A product repo's answers live in a host file, and the host file lives in the designer's brain repo. The brain's root holds `captain.json`, an index that lists each product repo and the host file kept for it. Run this lookup before reading any slot, in the order written, and stop at the step that settles it.
+A product repo's answers live in a host file, and the host file lives in the designer's brain. The brain's root holds `captain.json`, an index that lists each product repo and the host file kept for it. Run this lookup before reading any slot, in the order written, and stop at the step that settles it.
 
 The lookup itself writes nothing. Where a step offers to write, ask once, and write only after a yes. A run with nobody to answer writes nothing and carries on. Every write goes into the brain, never into the product repo.
 

@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://github.com/phildesignsthings/captain-phil/captain/captain.schema.json",
   "title": "captain-phil brain index",
-  "description": "The index at the root of a designer's brain repo. It points the suite at the designer's taste overrides, their plans, their tools, and each product repo with its host file. A slot carrying a value is the answer; a slot set to null says the brain has none of that thing, and the skill skips the step and says so in one line; an absent slot means nobody answered, and the skill runs its compatibility fallback. A relative path resolves against the folder holding this file, and a path starting with ~/ resolves against the home folder.",
+  "description": "The index at the root of a designer's brain. It points the suite at the designer's taste overrides, their plans, their tools, and each product repo with its host file. A slot carrying a value is the answer; a slot set to null says the brain has none of that thing, and the skill skips the step and says so in one line; an absent slot means nobody answered, and the skill runs its compatibility fallback. A relative path resolves against the folder holding this file, and a path starting with ~/ resolves against the home folder.",
   "type": "object",
   "additionalProperties": false,
   "properties": {
