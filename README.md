@@ -6,7 +6,7 @@ house_style: true
 
 ![Captain Phil raising a tankard by a beach fire in Nassau, his crew around him and the ship at anchor under a full moon](.github/captain-phil-nassau.jpg)
 
-captain-phil is a set of agent skills for product designers who build with coding agents. It works in any product repo, reads your taste and plans from a brain you keep beside it, and lets you run a coding agent the way you'd run a design review. You stay on the product experience, while the agents turn each call into a solid prototype or production-ready code. The full manual is [the articles](skills/whole-sloop/articles/references/articles.md).
+captain-phil is a set of agent skills for product designers who build with coding agents. It works in any product repo, reads your taste and plans from a brain you keep beside it, and lets you run a coding agent the way you'd run a design review. You stay on the product experience, while the agents turn each call into a solid prototype or production-ready code. The full manual is [the articles](skills/all-hands/articles/references/articles.md).
 
 ## How it works
 
@@ -72,7 +72,7 @@ npx skills add phildesignsthings/captain-phil -g --skill '*' --agent universal -
 
 ## What's in it
 
-Each row is a moment in a session and the skill that runs then. For more detail, read [the articles](skills/whole-sloop/articles/references/articles.md). Too lazy? Prompt `/articles` in any repo with the suite and ask what you like.
+Each row is a moment in a session and the skill that runs then. For more detail, read [the articles](skills/all-hands/articles/references/articles.md). Too lazy? Prompt `/articles` in any repo with the suite and ask what you like.
 
 | Moment | Skill | What it does |
 |:---|:---|:---|

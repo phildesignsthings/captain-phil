@@ -13,7 +13,7 @@ This repo publishes agent skills that install into other people's repos. Every r
 - `captain/` is the spec for the brain's index, `captain.json`: its README, schema, one filled template, and two canonical files a skill copies into its own `references/`. `lookup.md`, the lookup that finds the brain, is copied to `references/captain-lookup.md`. `overrides-format.md`, the format of the designer's taste overrides, is copied to `references/overrides-format.md`. Like `host/`, it never reaches a consuming repo, apart from those copies.
 - The default taste ships as skills. `design-process` is the index, and loads seven pieces by design moment: six in the designer hand, and `design-checks` in the reviewer hand. `motion` holds the motion taste and takes no overrides. Each taste heading sits in exactly one of these skills, and `design-process` § Where each heading lives lists them all, motion's included, so an overrides entry finds its rule. A taste heading added, renamed or moved changes that table in the same commit.
 - `scripts/skills-guard.mjs` enforces the invariants. Run `npm run guard` before every commit.
-- `skills/whole-sloop/articles/references/articles.md` indexes the skills, and is the suite's manual. It lives inside a skill so it installs, where `README.md` never reaches a consuming repo. A skill and its table row land in the same commit, and so does its row in the README's `## What's in it` table. `INSTALL.md` is the install runbook an agent follows. `README.md` is the overview for a person, and points at both. `CHANGELOG.md` holds the release notes.
+- `skills/all-hands/articles/references/articles.md` indexes the skills, and is the suite's manual. It lives inside a skill so it installs, where `README.md` never reaches a consuming repo. A skill and its table row land in the same commit, and so does its row in the README's `## What's in it` table. `INSTALL.md` is the install runbook an agent follows. `README.md` is the overview for a person, and points at both. `CHANGELOG.md` holds the release notes.
 - `npm run link-skills` links every skill into `.claude/skills/`, so a session here runs the working copy. The links are gitignored, because a committed one would sit in the repo the installer clones. Run it again after adding, renaming or deleting a skill.
 
 ## The rules
@@ -38,14 +38,14 @@ This repo publishes agent skills that install into other people's repos. Every r
 3. Write `compatibility` naming the fallback for every slot listed.
 4. Add `argument-hint` where the body reads `$1`.
 5. Bundle whatever the skill reads off disk under `references/`, `scripts/` or `assets/`.
-6. Add one row to the `## Skills` table in `skills/whole-sloop/articles/references/articles.md`, under the moment the skill runs, saying what it does. Add the skill to its hand's bullet in the `## Hands` section, and add the same row to the README's `## What's in it` table.
+6. Add one row to the `## Skills` table in `skills/all-hands/articles/references/articles.md`, under the moment the skill runs, saying what it does. Add the skill to its hand's bullet in the `## Hands` section, and add the same row to the README's `## What's in it` table.
 7. Run `npm run link-skills`.
 8. Run `npm run guard`.
 
 ## Retiring a skill
 
 1. Delete `skills/<hand>/<skill>/`.
-2. Remove its row from the `## Skills` table and its name from its hand's bullet in the `## Hands` section of `skills/whole-sloop/articles/references/articles.md`, and its row from the README's `## What's in it` table.
+2. Remove its row from the `## Skills` table and its name from its hand's bullet in the `## Hands` section of `skills/all-hands/articles/references/articles.md`, and its row from the README's `## What's in it` table.
 3. Remove every other mention: skills that call it, `host/README.md`, and the slot descriptions in `host/host.schema.json`. `git grep -n <skill>` then finds it only in `CHANGELOG.md`.
 4. Check each slot it read still has a reader. A slot left with none is removed, by the reverse of `host/README.md` § Adding a slot.
 5. Say in `CHANGELOG.md` that it is retired, with the command that takes an installed copy out of a repo, `npx -y skills@1.9.0 remove <skill> -y`.
