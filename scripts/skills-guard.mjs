@@ -708,7 +708,7 @@ function checkCaptainTemplates() {
   if (!names.length)
     fail(
       `captain/templates/ holds no template, so a designer has no filled \`captain.json\` to ` +
-        `start from. Step 3 of INSTALL.md fetches it by name.`,
+        `start from. Step 2 of INSTALL.md fetches it by name.`,
     );
   for (const name of names) {
     const path = join(CAPTAIN_TEMPLATES, name);
@@ -870,7 +870,7 @@ function checkScratchCopies() {
 
 /*
   INSTALL.md is the install command's home. README.md carries one copy, step
-  1's project command, for people who type it themselves. A copy that keeps
+  1's default global command, for people who type it themselves. A copy that keeps
   old flags is how `--all` survived its own removal, so the two must match.
 */
 function checkInstallCopy() {

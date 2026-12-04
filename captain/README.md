@@ -26,7 +26,7 @@ A skill finds the brain through the first of these that matches:
 
 ## Setting up a brain
 
-[Step 3 of INSTALL.md](../INSTALL.md#step-3-set-up-captainjson) fetches the filled template from `captain/templates/` into the brain's root. Edit the template's values to match the brain: the taste overrides file, the plans folder, and one `products` entry per product repo. Delete the example product, and set any slot the brain has none of to `null`.
+[Step 2 of INSTALL.md](../INSTALL.md#step-2-set-up-captainjson) fetches the filled template from `captain/templates/` into the brain's root. Edit the template's values to match the brain: the taste overrides file and the plans folder. Replace the example product with an empty `products` list, and set any slot the brain has none of to `null`. [Add a product repo](../INSTALL.md#add-a-product-repo) adds one `products` entry per product repo, at setup or any time later.
 
 The template's `$schema` is `../captain.schema.json`, a relative path that resolves only inside this repo. Copied into a brain, it points at nothing, so an editor offers no checking or completion for the file. The slots below, and `captain/captain.schema.json` in this repo, give each value's shape.
 

@@ -8,7 +8,7 @@
 
 agent skills
 
-A suite of agent skills for Claude Code, installed into a repo or globally with `npx skills add`. It has no app and no server. It runs inside whatever Claude Code session the designer opens.
+A suite of agent skills for Claude Code, installed globally by default with `npx skills add`, or into a product repo when its team asks. It has no app and no server. It runs inside whatever Claude Code session the designer opens.
 
 ## Stack
 
@@ -19,9 +19,8 @@ A suite of agent skills for Claude Code, installed into a repo or globally with 
 
 ## Users
 
-- **First:** Phil alone. He's a product design lead who designs and prototypes in code with Claude Code, in gated plans that stop for his review.
-- **Next:** other designers who code with Claude Code. This includes designers at Phil's employer, who can choose to use it. It isn't a deliverable for his employer.
-- **Later:** anyone who finds the public repo.
+- **First:** Captain Phil himself, a product designer who designs and prototypes in code with Claude Code, in gated plans that stop for his review.
+- **Next:** other product designers who code with Claude Code.
 
 The job is the same at every stage. A designer who isn't Phil gets output with his process and his quality bar, using Claude Code only, with no bot team behind it.
 
@@ -44,7 +43,7 @@ Success means two checks pass on a cold run: a fresh brain with no agent-team to
 
 ## Positioning
 
-Most AI tooling for designers is prompt packs. captain-phil is a working discipline: gates, verification before "done", one shape for asking and one for reporting, and an independent reviewer. The discipline transfers. Phil's eye doesn't, and the suite doesn't claim it does.
+Most AI tooling for product designers is prompt packs. captain-phil is a working discipline: gates, verification before "done", one shape for asking and one for reporting, and an independent reviewer. The discipline transfers. Phil's eye doesn't, and the suite doesn't claim it does.
 
 It sits beside a sister product, an overnight runner, which runs a gated plan unattended overnight and reads the same gate-state record.
 

@@ -7,7 +7,7 @@ read_when:
 
 # The articles
 
-captain-phil is a set of agent skills for designers who build with coding agents. It plans long work in gates you review, puts every question to you in one shape, reports finished work in one shape, and never calls a screen done until it has looked at it. This file is the suite's manual, and it installs with the `articles` skill.
+captain-phil is a set of agent skills for product designers who build with coding agents. It plans long work in gates you review, puts every question to you in one shape, reports finished work in one shape, and never calls a screen done until it has looked at it. This file is the suite's manual, and it installs with the `articles` skill.
 
 ## Where to start
 
@@ -145,7 +145,7 @@ The host file answers the questions only a repo can answer, such as the command 
 - **A `null`** says the repo has none of that thing. The skill skips the step and says so in one line.
 - **An absent slot, or no host file,** means nobody answered. The skill runs its fallback and offers once to record the answer in the brain.
 
-A repo's own `.agents/host.json` still works, with a warning, until a future release drops it. [Step 2 of INSTALL.md](https://github.com/phildesignsthings/captain-phil/blob/main/INSTALL.md#step-2-fetch-the-host-file) fetches a host file. [The host file spec](https://github.com/phildesignsthings/captain-phil/blob/main/host/README.md) gives every slot.
+A repo's own `.agents/host.json` still works, with a warning, until a future release drops it. [Add a product repo in INSTALL.md](https://github.com/phildesignsthings/captain-phil/blob/main/INSTALL.md#add-a-product-repo) fetches a host file. [The host file spec](https://github.com/phildesignsthings/captain-phil/blob/main/host/README.md) gives every slot.
 
 ## Hands
 

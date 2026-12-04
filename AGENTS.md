@@ -61,5 +61,5 @@ The guard never runs in a consuming repo, so a rule about how an installed skill
 
 1. Create a scratch repo and run the project form of [step 1 of INSTALL.md](INSTALL.md#step-1-install-the-skills) in it.
 2. Confirm `.claude/skills/<name>` is a symlink into `.agents/skills/`.
-3. Run [step 2](INSTALL.md#step-2-fetch-the-host-file) from a scratch brain, picking the block whose template matches the scratch repo, then [step 3](INSTALL.md#step-3-set-up-captainjson) to list the scratch repo in that brain's `captain.json`.
+3. From a scratch brain, run [step 2](INSTALL.md#step-2-set-up-captainjson) to set up its `captain.json`, then [Add a product repo](INSTALL.md#add-a-product-repo) to give the scratch repo a host file and list it there, picking the block whose template matches the scratch repo.
 4. Invoke the skill in a fresh session and read what it does with an absent slot and a `null` one.
