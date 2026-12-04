@@ -6,22 +6,32 @@ house_style: true
 
 ![Captain Phil raising a tankard by a beach fire in Nassau, his crew around him and the ship at anchor under a full moon](.github/captain-phil-nassau.jpg)
 
-captain-phil is a set of agent skills for designers who build with coding agents. It installs into any repo and gives the agent Captain Phil's working defaults: plans in reviewable gates, one way to ask, one way to report, and a rule that work isn't done until the agent has looked at it. They're the articles his crew sails under, and he'd thank you to note the mustache.
+captain-phil is a set of agent skills for product designers who build with coding agents. It works in any product repo, reads your taste and plans from a brain you keep beside it, and lets you run a coding agent the way you'd run a design review. You stay on the product experience, while the agents turn each call into a solid prototype or production-ready code. The full manual is [the articles](skills/all-hands/articles/references/articles.md).
 
 ## How it works
 
-- **Gates.** Work longer than one session splits into gates, and the agent stops at each one for your review.
-- **One question shape.** Every decision comes to you as a link and numbered steps to reach the thing.
-- **One report shape.** Finished work comes back as a one-screen report with a verdict and the next action.
-- **Done means seen.** Before the agent says a screen is done, it opens that screen in a browser and checks it looks right.
+- **Gates you approve.** Work longer than one session splits into gates. The agent stops at each one for your review, and the next gate starts in a fresh chat from the record the last one left.
+- **Decisions you answer in a line.** Every question comes to you as a link and numbered steps to the exact screen it's about, so you decide from what you see, not from the code.
+- **Reports on one screen.** Finished work comes back as a one-screen report: a verdict, what changed, what to review, and the next action.
+- **Done means seen.** Before the agent calls a screen done, it opens that screen in a browser and checks it looks right, so nothing reaches you that it hasn't looked at.
+
+### Your brain
+
+Your brain is your own folder of taste, plans and notes, kept apart from the product repos the skills work in.
+
+Each product repo gets a host file in your brain. It tells the skills how that repo runs: how to start it, which URL to open, and how to run its checks. [The host file spec](host/README.md) lists every question it answers.
+
+`captain.json` sits at your brain's root and points the skills at your taste, plans and host files. [The brain index spec](captain/README.md) lists every setting.
 
 ### The map
+
+Solid arrows are a session's path through the moments. Dotted arrows are questions coming back to you, and the brain every skill reads.
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 260}}}%%
 flowchart TD
   you([You]) --> mode[<b>Switching on</b><br/>captain-phil-mode]
-  brain[(<b>Your brain repo</b><br/>captain.json<br/>taste<br/>host files<br/>plans)] -. read by every skill .-> mode
+  brain[(<b>Your brain</b><br/>captain.json<br/>taste<br/>host files<br/>plans)] -. read by every skill .-> mode
   mode --> open[<b>Opening</b><br/>confirm-scope<br/>gate]
   open --> plan[<b>Planning</b><br/>plan-it<br/>run-spike]
   plan --> build[<b>Building</b><br/>new-screen<br/>add-primitive]
@@ -31,45 +41,38 @@ flowchart TD
   review --> commit[<b>Committing</b><br/>tidy-comments<br/>open-pr]
   commit --> report[<b>work-report</b>]
   report --> you
+  design <-. "see it, steer it" .-> look([You])
   open -. questions .-> ask[<b>Asking</b><br/>decision-request<br/>show-me]
   ask -.-> you
 ```
 
-Solid arrows are a session's path through the moments. Dotted arrows are questions coming back to you, and the brain every skill reads.
-
 ### The crew
 
-Every skill belongs to one hand, the crew member who'd run it. One agent can run the whole crew. If you split the work across several agents, give each one a hand: its skills plus the whole-sloop ones. Each skill's hand is in its `metadata.hand`.
+Every skill belongs to one hand on deck who'd run it. One agent can run the whole crew. If you split the work across several agents, give each one a hand: its skills plus the all-hands ones. Each skill's hand is in its `metadata.hand`.
 
 | Hand | Runs |
 |:---|:---|
-| captain | Starting a product, opening and closing gates |
+| first mate | Starting a product, opening and closing gates |
 | navigator | Plans, spikes, scope drift and workflow reviews |
 | designer | Taste, Paper boards, themes, creative directions |
 | builder | Screens, components, comments and pull requests |
 | reviewer | Test plans, reviews, QA runs and design checks |
 | scribe | Docs, design records and retiring old notes |
-| whole-sloop | What every hand needs: the mode, questions, reports and plain writing |
-
-Your brain repo is your own repo of taste, plans and notes, kept apart from the product repos the skills work in.
-
-The host file answers each product repo's questions, such as its start command, and lives in your brain repo. [The host file spec](host/README.md) lists every slot.
-
-`captain.json` sits at your brain repo's root and points the skills at your taste, plans and host files. [The brain index spec](captain/README.md) lists every slot.
+| all-hands | What every hand needs: the mode, questions, reports and plain writing |
 
 ## Install
 
 Tell your agent: install captain-phil from https://github.com/phildesignsthings/captain-phil/blob/main/INSTALL.md.
 
-To type it yourself, run this from a project's root. It installs the skills only, and [INSTALL.md](INSTALL.md) has the host file and `captain.json` steps.
+To type it yourself, run this from anywhere. It installs the skills only, globally by default, and [INSTALL.md](INSTALL.md) has the host file and `captain.json` steps.
 
 ```bash
-npx skills add phildesignsthings/captain-phil --skill '*' --agent universal --agent claude-code -y
+npx skills add phildesignsthings/captain-phil -g --skill '*' --agent universal --agent claude-code -y
 ```
 
 ## What's in it
 
-Each moment is when a skill runs. [The articles](skills/whole-sloop/articles/references/articles.md) are the full manual, and `/articles` answers the same questions in any repo with the suite.
+Each row is a moment in a session and the skill that runs then. For more detail, read [the articles](skills/all-hands/articles/references/articles.md). Too lazy? Prompt `/articles` in any repo with the suite and ask what you like.
 
 | Moment | Skill | What it does |
 |:---|:---|:---|
@@ -80,7 +83,7 @@ Each moment is when a skill runs. [The articles](skills/whole-sloop/articles/ref
 | Opening | `confirm-scope` | Reads a request back in a fixed template and waits for your go |
 | | `gate` | Opens the next gate in a fresh chat from the record the last gate left |
 | Asking | `show-me` | Builds options you can see and move before you choose, such as Paper boards or motion sliders |
-| | `decision-request` | Asks for a decision as a link and numbered steps to reach the thing |
+| | `decision-request` | Asks for a decision as a link and numbered steps to the exact screen it's about |
 | | `unslop` | Cuts the patterns that make writing read as machine-written |
 | Correcting | `grill-me` | Interviews you about a plan until every branch is settled |
 | Finishing | `wrap-gate` | Closes a gate: runs the checks, opens each changed screen to check it, and stops for review |
