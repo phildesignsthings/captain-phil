@@ -8,7 +8,7 @@ Each release says what it adds, and whether an install needs `npx skills update`
 
 ## v1
 
-**What v1 adds.** v1 lets any designer drive the suite from their own brain repo, with Phil's taste as the default.
+**What v1 adds.** v1 lets any designer drive the suite from their own brain, with Phil's taste as the default.
 
 - **The brain's `captain.json`.** One index file at the root of your brain lists each product repo and the place its host file is kept, plus your taste overrides, plans folder and tools. Every skill that reads the host file finds it through `captain.json`, and an offer to record an answer writes to the brain, never into the product repo. [The brain index spec](captain/README.md) holds the slots.
 - **The default taste.** It loads only when the work needs it. A skill that makes or judges a design call loads `design-process`, which loads the pieces for that moment and lays your overrides on them. Anything that animates loads `motion`, which takes no overrides. A `[bar]` rule holds no matter what the overrides say, and a `[style]` rule is yours to change.
