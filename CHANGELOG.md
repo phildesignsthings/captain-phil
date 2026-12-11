@@ -6,7 +6,7 @@ house_style: true
 
 Each release says what it adds, and whether an install needs `npx skills update` or the install command again. [INSTALL.md](INSTALL.md#updating) has both.
 
-## v1
+## v1.0.0 (2026-12-10)
 
 **What v1 adds.** v1 lets any designer drive the suite from their own brain, with Phil's taste as the default.
 
@@ -19,7 +19,7 @@ Each release says what it adds, and whether an install needs `npx skills update`
 
 **Migrate before you update.** This release still reads a repo's own `.agents/host.json` when the brain has no host file for it, and prints a one-line warning naming `captain.json`. The fallback will be removed in a future release, and a repo still relying on it then reads as having no host file. Move each host file into the brain and list its repo in `captain.json` before you update to that release. [Migrating from the in-repo host file](captain/README.md#migrating-from-the-in-repo-host-file) holds the steps.
 
-## Since the release check
+### Fixed and changed since the release check
 
 A cold run of v1 in a fresh brain found two bugs that stopped setup and a handful of smaller ones. These changes fix them, and apply the calls made after the run.
 
@@ -31,6 +31,7 @@ A cold run of v1 in a fresh brain found two bugs that stopped setup and a handfu
 - **`new-screen` runs the design checks.** It loads `design-checks` with the intent, and runs its pre-flight list and the unslop design check on every state before it hands back. The default taste also covers a settings page's title and row weight, a reading column on wide screens, a switch that names its state, an error that says what to do next, and 3:1 contrast on controls.
 - **`ask-issue-status` is retired.** No skill calls it, and the slots it read have other readers. To take an installed copy out of a repo, run `npx -y skills@1.9.0 remove ask-issue-status -y` there.
 - **The brain is a folder, not a repo.** The docs and the lookup call it "your brain", not "brain repo", because the lookup takes any folder and never needs git. `captain.json`, `CAPTAIN_BRAIN` and the pointer file work as before.
+- **The whole-sloop hand is renamed all hands.** Its skills sit under `skills/all-hands/` and carry `metadata.hand: all-hands`.
 - **The captain hand is renamed the first mate.** Phil is the captain, so no bot holds that title. `start-project`, `gate` and `wrap-gate` sit under `skills/first-mate/` and carry `metadata.hand: first-mate`.
 
 **Run the install command again, not only `update`.** This adds nine skills: `design-process`, its seven pieces and `motion`. `update` skips them for the same reason it skips v1's six. With `ask-issue-status` removed, a full install holds 45 skills.
