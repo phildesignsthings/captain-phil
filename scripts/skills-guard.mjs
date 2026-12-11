@@ -41,8 +41,8 @@ const SCRATCH_COPY = join("references", "scratch-worktrees.md");
 const SCRATCH_READERS = ["qa-run", "review-build"];
 // The suite's manual, and the index of its skills. It lives inside a skill so it installs into
 // every consuming repo, where the README never reaches.
-const INDEX = join(SKILLS, "whole-sloop", "articles", "references", "articles.md");
-const INDEX_REL = "skills/whole-sloop/articles/references/articles.md";
+const INDEX = join(SKILLS, "all-hands", "articles", "references", "articles.md");
+const INDEX_REL = "skills/all-hands/articles/references/articles.md";
 // A house-style finding cites this file as the written rule. A path gives the reader a file to
 // open, where the name of a standard leaves them searching for it.
 const STANDARD = "skills/scribe/write-doc/references/house-style.md";
@@ -708,7 +708,7 @@ function checkCaptainTemplates() {
   if (!names.length)
     fail(
       `captain/templates/ holds no template, so a designer has no filled \`captain.json\` to ` +
-        `start from. Step 3 of INSTALL.md fetches it by name.`,
+        `start from. Step 2 of INSTALL.md fetches it by name.`,
     );
   for (const name of names) {
     const path = join(CAPTAIN_TEMPLATES, name);
@@ -870,7 +870,7 @@ function checkScratchCopies() {
 
 /*
   INSTALL.md is the install command's home. README.md carries one copy, step
-  1's project command, for people who type it themselves. A copy that keeps
+  1's default global command, for people who type it themselves. A copy that keeps
   old flags is how `--all` survived its own removal, so the two must match.
 */
 function checkInstallCopy() {

@@ -1,7 +1,7 @@
 ---
 house_style: true
 read_when:
-  - "A designer is setting up a brain repo for the suite"
+  - "A designer is setting up a brain for the suite"
   - "A skill reports that it found no `captain.json`, or offers to add a product entry"
   - "A `captain.json` slot has to be added, renamed or retired"
   - "A repo still keeps its host file at `.agents/host.json` and has to migrate"
@@ -9,7 +9,7 @@ read_when:
 
 # The brain index
 
-A designer keeps their own brain repo: their taste, their plans, and their notes on each product repo they work in. The suite never lays the brain out. It reads one file at the brain's root, `captain.json`, and follows its slots to everything else.
+A designer keeps their own brain, a folder of their taste, their plans, and their notes on each product repo they work in. The suite never lays the brain out. It reads one file at the brain's root, `captain.json`, and follows its slots to everything else.
 
 `captain.json` works like the host file one level up. The host file answers one product repo's questions. `captain.json` says where the designer's taste and plans are, which product repos they work in, and where each repo's host file is kept in the brain. Product repos stay untouched.
 
@@ -26,7 +26,7 @@ A skill finds the brain through the first of these that matches:
 
 ## Setting up a brain
 
-[Step 3 of INSTALL.md](../INSTALL.md#step-3-set-up-captainjson) fetches the filled template from `captain/templates/` into the brain's root. Edit the template's values to match the brain: the taste overrides file, the plans folder, and one `products` entry per product repo. Delete the example product, and set any slot the brain has none of to `null`.
+[Step 2 of INSTALL.md](../INSTALL.md#step-2-set-up-captainjson) fetches the filled template from `captain/templates/` into the brain's root. Edit the template's values to match the brain: the taste overrides file and the plans folder. Replace the example product with an empty `products` list, and set any slot the brain has none of to `null`. [Add a product repo](../INSTALL.md#add-a-product-repo) adds one `products` entry per product repo, at setup or any time later.
 
 The template's `$schema` is `../captain.schema.json`, a relative path that resolves only inside this repo. Copied into a brain, it points at nothing, so an editor offers no checking or completion for the file. The slots below, and `captain/captain.schema.json` in this repo, give each value's shape.
 
@@ -85,7 +85,7 @@ An installed skill reads nothing outside its own folder, so each skill that read
 ```yaml
 metadata:
   suite: captain-phil
-  hand: captain
+  hand: first-mate
   host: [checks.typecheck, dev.url]
   captain: [products]
 ```
