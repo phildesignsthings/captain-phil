@@ -213,7 +213,7 @@ class LockCheck(unittest.TestCase):
         self.assertIn(".cache", self.w.run()["local_skills_empty"].detail)
 
     def test_local_skills_empty_names_a_folder_it_cant_read(self):
-        # The Air's first try: the whole folder chowned to the admin, so the bot can't read .hub.
+        # A first real install: the whole folder chowned to the admin, so the bot can't read .hub.
         # lock_record names the same folder, from the lock's side.
         local = self.w.home / "skills"
         os.chmod(local / ".hub", 0)
@@ -259,7 +259,7 @@ class LockCheck(unittest.TestCase):
             self.w.close_local()
 
     def test_lock_record(self):
-        # The Air's first try: a recursive chown gave .usage.json to the admin, and the locks
+        # A first real install: a recursive chown gave .usage.json to the admin, and the locks
         # were unreadable to the bot, so every skill read as unlocked.
         self.w.owners[self.w.home / "skills" / ".usage.json"] = ADMIN_UID
         self.assertOnlyMiss("lock_record")
