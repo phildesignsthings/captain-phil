@@ -113,9 +113,11 @@ HERMES_OWNS_IN_SKILLS = frozenset({
 })
 
 # The lock record. `hermes curator lock` writes skills/.usage.json (docs: user-guide/features/curator,
-# "Locking a skill"), takes .usage.json.lock around each write, and keeps hub state in skills/.hub
-# (docs: user-guide/features/curator). All three stay with the bots' user, or the bot reads no locks.
+# "Locking a skill") and takes .usage.json.lock around each write; skills/.hub holds hub state when
+# there is any (docs: user-guide/features/curator). All three stay with the bots' user, or the bot
+# reads no locks. A lock makes the first two; .hub may be missing.
 LOCK_RECORD = (".usage.json", ".usage.json.lock", ".hub")
+LOCK_RECORD_OPTIONAL = frozenset({".hub"})
 
 
 def default_home(home: Path) -> Path:
@@ -403,9 +405,10 @@ def skills_folder_steps(hand: str, user: str, home: Path, expected: dict) -> lis
     else:
         lines.append(f"        nothing to move: {local} holds nothing Hermes doesn't write there itself")
     lines += [
-        "   b. Lock every suite skill, as the bots' user, while the folder is still theirs.",
-        f"      Hermes writes the locks to {local}/.usage.json by replacing the file, which",
-        "      needs write access to the folder (docs: user-guide/features/curator, \"Locking a skill\"):",
+        "   b. Lock every suite skill, as the bots' user, while the folder is still theirs. The",
+        f"      first lock creates {local}/.usage.json and its lock file, and the bots' user can't",
+        "      create files in the folder once the admin owns it (docs: user-guide/features/curator,",
+        "      \"Locking a skill\"):",
     ]
     lines += [f"        hermes -p {hand} curator lock {name}" for name in sorted(skills_under(get_leaf(expected, "skills.external_dirs", [])))]
     lines += [
@@ -414,7 +417,7 @@ def skills_folder_steps(hand: str, user: str, home: Path, expected: dict) -> lis
         f"        sudo chown root:wheel {local}",
         f"        sudo chmod 755 {local}",
         "   d. Keep the lock record with the bots' user, so Hermes can read the locks and open",
-        "      its lock file:",
+        "      its lock file (drop .hub from the line if the folder has none):",
         f"        sudo chown -R {user} " + " ".join(f"{local}/{name}" for name in LOCK_RECORD),
         "   e. Check the bot, as the bots' user:",
         f"        hermes -p {hand} captain-phil lock-check",

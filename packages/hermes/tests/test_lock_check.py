@@ -280,6 +280,13 @@ class LockCheck(unittest.TestCase):
         self.w.close_local()
         self.assertOnlyMiss("lock_record")
 
+    def test_lock_record_without_a_hub_folder(self):
+        # `hermes curator lock` makes .usage.json and .usage.json.lock, not .hub (Hermes 1.0.3).
+        local = self.w.open_local()
+        (local / ".hub").rmdir()
+        self.w.close_local()
+        self.assertEqual(self.w.misses(), [])
+
     def test_lock_record_unreadable(self):
         os.chmod(self.w.home / "skills" / ".usage.json", 0)
         self.assertOnlyMiss("lock_record")

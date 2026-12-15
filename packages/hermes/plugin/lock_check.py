@@ -26,8 +26,8 @@ from pathlib import Path
 
 from . import setup_bot
 from .setup_bot import (
-    HERMES_OWNS_IN_SKILLS, LOCK_RECORD, SHARED_KEYS, default_home, dispatch_list, flatten, get_leaf, load_yaml,
-    skills_under,
+    HERMES_OWNS_IN_SKILLS, LOCK_RECORD, LOCK_RECORD_OPTIONAL, SHARED_KEYS, default_home, dispatch_list, flatten,
+    get_leaf, load_yaml, skills_under,
 )
 
 # The checks, in the order they print. Tests plant one miss per check.
@@ -264,6 +264,7 @@ def run_checks(bot: Bot, status=None, owner=None) -> list[Result]:
     #    chmod it back and no new skill folder can appear in it. Only the folder: Hermes keeps the
     #    lock record inside it, and that stays with the bots' user (check 6).
     problems = []
+    mode = None
     if not local.is_dir():
         problems.append(f"{local} doesn't exist")
     else:
@@ -276,18 +277,22 @@ def run_checks(bot: Bot, status=None, owner=None) -> list[Result]:
             problems.append(f"{local} is mode {mode:o}, want 755")
         if not os.access(local, os.R_OK | os.X_OK):
             problems.append(f"{local} can't be listed by this user, so Hermes reads no locks through it")
-    add("local_skills_owner", not problems, f"{local} is the admin's, mode 755" if not problems else "; ".join(problems))
+    add("local_skills_owner", not problems,
+        f"{local} is the admin's, mode {mode:o}" if not problems else "; ".join(problems))
 
     # 6. The lock record stays with the bots' user. `hermes curator lock` writes skills/.usage.json
     #    (docs: user-guide/features/curator, "Locking a skill"), and Hermes opens .usage.json.lock to
     #    write around every change to it. An admin-owned copy is unreadable to the bot, and every
     #    skill then reads as unlocked.
     problems = []
+    present = []
     for name in LOCK_RECORD:
         p = local / name
         if not os.path.lexists(p):
-            problems.append(f"no {name}")
+            if name not in LOCK_RECORD_OPTIONAL:
+                problems.append(f"no {name}")
             continue
+        present.append(name)
         if bot_uid is not None and owner(p) != bot_uid:
             problems.append(f"{name} isn't owned by {user}")
         if not os.access(p, os.R_OK | (os.X_OK if p.is_dir() else 0)):
@@ -295,7 +300,7 @@ def run_checks(bot: Bot, status=None, owner=None) -> list[Result]:
         if name == ".usage.json.lock" and not writable(p):
             problems.append(f"{name} won't open for writing")
     add("lock_record", not problems,
-        f"{', '.join(LOCK_RECORD)} belong to {user}" if not problems else "; ".join(problems))
+        f"{', '.join(present)} belong to {user}" if not problems else "; ".join(problems))
 
     # 7. The release folder is read-only to the running user, all the way down.
     if not release.is_dir():
