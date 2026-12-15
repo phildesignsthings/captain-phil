@@ -34,3 +34,15 @@ A cold run of v1 in a fresh brain found two bugs that stopped setup and a handfu
 - **The captain hand is renamed the first mate.** Phil is the captain, so no bot holds that title. `start-project`, `gate` and `wrap-gate` sit under `skills/first-mate/` and carry `metadata.hand: first-mate`.
 
 **Run the install command again, not only `update`.** This adds nine skills: `design-process`, its seven pieces and `motion`. `update` skips them for the same reason it skips v1's six. With `ask-issue-status` removed, a full install holds 45 skills.
+
+## Hand drivers
+
+Each hand has a driver, and `captain-phil-mode` is the index that routes work to them. A solo session works as before.
+
+- **A driver per hand.** `first-mate-mode`, `navigator-mode`, `designer-mode`, `builder-mode`, `reviewer-mode` and `scribe-mode` are role cards in seven parts: what the hand owns, what it gets, what it hands on, what it borrows from other hands, the moments it passes on, its hard stops, and its model tier. A hand bot loads its own driver and skills, the all-hands skills and its borrows, and nothing else.
+- **`captain-phil-mode` is the index.** It keeps the shared rules and the checklists, adds a map from each moment to the hand and driver that take it, and in a solo session loads a hand's driver when the work reaches that hand. How Claude Code and Hermes run its roll call, greeting, hooks and model tiers moved to its `references/harness/` files.
+- **The mode's hooks look in the installer's folder.** They find their script under `.agents/skills/` in the project, then in your home folder. In the captain-phil repo itself, where `npm run link-skills` links only `.claude/skills/`, they run the global install's copy.
+- **`verify-ui` belongs to all hands.** It moved from the reviewer, so every hand can prove a screen rendered. Installs are flat, so nothing changes in your repo.
+- **[CONTRIBUTING.md](CONTRIBUTING.md)** says how to change a hand: add or move a skill, borrow another hand's skill, and keep a driver's shape.
+
+**Run the install command again, not only `update`.** This adds five skills, the drivers other than `reviewer-mode`, and a full install holds 51 skills.
