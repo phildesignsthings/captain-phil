@@ -1,0 +1,5 @@
+{
+  "provider": "anthropic",
+  "strong": "claude-opus-5-5",
+  "fast": "claude-sonnet-5-5"
+}

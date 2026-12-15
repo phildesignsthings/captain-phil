@@ -1,0 +1,70 @@
+"""The plugin's one pre_tool_call hook: no pirate words in commit or pull request text.
+
+The rule lives once, in packages/shared/tool-guard.mjs, so the Claude Code package can
+call the same script. This hook only decides whether a call could be a `git commit` or a
+`gh pr create`, and if so asks the script.
+
+A pre_tool_call callback can return {"action": "block", "message": ...}; one that raises or
+runs past plugins.hook_callback_timeout blocks the tool, so this hook catches its own
+errors and blocks when it can't decide (docs: user-guide/features/hooks, "pre_tool_call").
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+# The plugin sits at packages/hermes/plugin/; the script at packages/shared/. resolve()
+# follows the symlink a profile's plugins/ folder holds, back into the release.
+GUARD = Path(__file__).resolve().parents[2] / "shared" / "tool-guard.mjs"
+NODE_FALLBACKS = ["/opt/homebrew/bin/node", "/usr/local/bin/node"]
+GUARD_TIMEOUT_S = 10
+
+# Cheap prefilter, so most tool calls never start a Node process.
+MAYBE_PUBLISHING = re.compile(r"\bgit\b[\s\S]*?\bcommit\b|\bgh\b[\s\S]*?\bpr\b[\s\S]*?\bcreate\b")
+
+
+def node_binary() -> str | None:
+    found = os.environ.get("CAPTAIN_PHIL_NODE") or shutil.which("node")
+    if found:
+        return found
+    return next((p for p in NODE_FALLBACKS if os.access(p, os.X_OK)), None)
+
+
+def text_of(args) -> str:
+    if not isinstance(args, dict):
+        return str(args)
+    return "\n".join(v for v in args.values() if isinstance(v, str))
+
+
+def ask_guard(tool_name: str, args) -> dict:
+    node = node_binary()
+    if not node:
+        return {"decision": "block", "reason": "Blocked: the tool guard needs Node, and none was found."}
+    if not GUARD.is_file():
+        return {"decision": "block", "reason": f"Blocked: the tool guard script is missing at {GUARD}."}
+    payload = json.dumps({"tool_name": tool_name, "args": args}, default=str)
+    done = subprocess.run(
+        [node, str(GUARD)], input=payload, capture_output=True, text=True, timeout=GUARD_TIMEOUT_S
+    )
+    try:
+        return json.loads(done.stdout.strip().splitlines()[-1])
+    except (IndexError, json.JSONDecodeError):
+        return {"decision": "block", "reason": f"Blocked: the tool guard gave no verdict ({done.stderr.strip()[:200]})."}
+
+
+def pre_tool_call(tool_name: str = "", args=None, task_id: str = "", **kwargs):
+    args = args if args is not None else {}
+    if not MAYBE_PUBLISHING.search(text_of(args)):
+        return None
+    try:
+        verdict = ask_guard(tool_name, args)
+    except Exception as error:  # fail closed: a guard that can't decide blocks
+        return {"action": "block", "message": f"Blocked: the tool guard failed ({error})."}
+    if verdict.get("decision") == "block":
+        return {"action": "block", "message": verdict.get("reason") or "Blocked by the tool guard."}
+    return None
