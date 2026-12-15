@@ -35,7 +35,7 @@ Run the global form unless the team asked for a project install (item 4). Never 
   npx skills add phildesignsthings/captain-phil -g --skill '*' --agent universal --agent claude-code -y
   ```
 
-- Only if the team asked for it (item 4), the project form, from the product repo's root. It isn't the default because it puts 45 skills into someone else's repo, often committed, where teammates and clients see them.
+- Only if the team asked for it (item 4), the project form, from the folder the designer starts sessions in: the product repo's root, or the app's folder in a monorepo. It isn't the default because it puts every skill in the suite into someone else's repo, often committed, where teammates and clients see them.
 
   ```bash
   npx skills add phildesignsthings/captain-phil --skill '*' --agent universal --agent claude-code -y
