@@ -249,8 +249,14 @@ class LockCheck(unittest.TestCase):
 
     def test_local_skills_owner_wants_the_folder_readable(self):
         # Hermes reads the locks through it, so the bots' user must be able to list and enter it.
-        (self.w.home / "skills").chmod(0o511)
-        self.assertIn("local_skills_owner", self.w.misses())
+        # The test user owns the temp folder, so the owner bits stand in for the bot's here.
+        (self.w.home / "skills").chmod(0o155)
+        try:
+            misses = self.w.misses()  # and no traceback: an unlistable folder is a miss, not a crash
+            self.assertIn("local_skills_owner", misses)
+            self.assertIn("local_skills_empty", misses)
+        finally:
+            self.w.close_local()
 
     def test_lock_record(self):
         # The Air's first try: a recursive chown gave .usage.json to the admin, and the locks

@@ -1,8 +1,10 @@
 """`hermes captain-phil lock-check`: proves a hand bot is locked, and exits non-zero on any miss.
 
 Each check prints one line, ok or MISS, with what it found. The checks come from the
-plan's gate 1 list, plus two the bots' macOS user makes possible: the profile's own
-skills/ folder is empty and read-only, and the release folder is read-only.
+plan's gate 1 list, plus the ones the bots' macOS user and the one host gateway make
+possible: the profile's own skills/ folder is empty, read-only and the admin's while the
+lock record inside it stays the bot's, the release folder is read-only, and the host
+gateway serves the bot and dispatches its cards.
 
 Every Hermes key and command used here is in the Hermes 1.0 docs; the page is named
 beside each one.
@@ -14,14 +16,19 @@ import getpass
 import hashlib
 import os
 import plistlib
+import pwd
 import re
 import shutil
+import stat
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
 from . import setup_bot
-from .setup_bot import SHARED_KEYS, flatten, get_leaf, load_yaml
+from .setup_bot import (
+    HERMES_OWNS_IN_SKILLS, LOCK_RECORD, SHARED_KEYS, default_home, dispatch_list, flatten, get_leaf, load_yaml,
+    skills_under,
+)
 
 # The checks, in the order they print. Tests plant one miss per check.
 CHECKS = [
@@ -29,12 +36,16 @@ CHECKS = [
     "skills_hash",
     "local_skills_empty",
     "local_skills_readonly",
+    "local_skills_owner",
+    "lock_record",
     "release_readonly",
     "suite_locked",
     "external_dirs_exist",
     "auto_load_resolves",
     "managed_dir",
     "launcher",
+    "served_by_host",
+    "dispatcher",
 ]
 
 
@@ -52,21 +63,24 @@ class Bot:
     managed_dir: Path
     launcher: Path
     hand: str | None = None
-    owns_dispatcher: bool | None = None
     user: str | None = None
+    default_home: Path | None = None
 
 
 def writable(path: Path) -> bool:
     return os.access(path, os.W_OK)
 
 
-# What Hermes itself writes into a profile's skills/ folder. The docs name six
-# (user-guide/features/skills, user-guide/features/curator); .usage.json.lock,
-# .curator_state and .locks are on every profile Hermes 1.0.3 makes.
-HERMES_OWNS_IN_SKILLS = frozenset({
-    ".usage.json", ".usage.json.lock", ".bundled_manifest", ".curator_ledger.jsonl",
-    ".curator_state", ".hub", ".locks", ".archive", ".curator_backups",
-})
+def owner_uid(path: Path) -> int:
+    """Who owns path itself; a link is not followed."""
+    return os.lstat(path).st_uid
+
+
+def uid_of(user: str) -> int | None:
+    try:
+        return pwd.getpwnam(user).pw_uid
+    except KeyError:
+        return None
 
 
 def skill_files_below(root: Path) -> list[str]:
@@ -154,17 +168,6 @@ def locked_from_status(text: str) -> set[str]:
     return {s.strip() for s in m.group(1).split(",") if s.strip()}
 
 
-def skills_under(dirs) -> dict[str, Path]:
-    found: dict[str, Path] = {}
-    for d in dirs:
-        p = Path(os.path.expanduser(os.path.expandvars(str(d))))
-        if not p.is_dir():
-            continue
-        for skill_md in sorted(p.rglob("SKILL.md")):
-            found.setdefault(skill_md.parent.name, skill_md.parent)
-    return found
-
-
 def short(items, n: int = 5) -> str:
     items = list(items)
     more = f" and {len(items) - n} more" if len(items) > n else ""
@@ -174,10 +177,14 @@ def short(items, n: int = 5) -> str:
 # -- The checks -----------------------------------------------------------------------------
 
 
-def run_checks(bot: Bot, status=None) -> list[Result]:
+def run_checks(bot: Bot, status=None, owner=None) -> list[Result]:
     status = status or curator_status
+    owner = owner or owner_uid
     home, release = Path(bot.home), Path(bot.release)
     managed_dir, launcher = Path(bot.managed_dir), Path(bot.launcher)
+    root = Path(bot.default_home) if bot.default_home else default_home(home)
+    user = bot.user or getpass.getuser()
+    bot_uid = uid_of(user)
     results: list[Result] = []
     add = lambda check, ok, detail: results.append(Result(check, ok, detail))  # noqa: E731
 
@@ -198,7 +205,7 @@ def run_checks(bot: Bot, status=None) -> list[Result]:
         expected_error = "no hand: skills.auto_load names no <hand>-mode driver, and --hand wasn't given"
     else:
         try:
-            expected = setup_bot.expected_config(release, hand, owns_dispatcher=bot.owns_dispatcher)
+            expected = setup_bot.expected_config(release, hand)
         except setup_bot.SetupError as error:
             expected_error = str(error)
 
@@ -236,7 +243,10 @@ def run_checks(bot: Bot, status=None) -> list[Result]:
     if not local.is_dir():
         add("local_skills_empty", False, f"{local} doesn't exist; Hermes would make a writable one")
     else:
-        entries = sorted(p.name for p in local.iterdir() if p.name not in HERMES_OWNS_IN_SKILLS)
+        try:
+            entries = sorted(p.name for p in local.iterdir() if p.name not in HERMES_OWNS_IN_SKILLS)
+        except OSError as error:  # a folder this user can't list could hide a skill
+            entries = [f"{local.name} (unreadable: {error.strerror})"]
         skills = skill_files_below(local)
         problems = [f"holds {short(entries)}" if entries else "",
                     f"SKILL.md in {short(skills)}" if skills else ""]
@@ -250,7 +260,44 @@ def run_checks(bot: Bot, status=None) -> list[Result]:
         add("local_skills_readonly", not writable(local),
             "read-only to this user" if not writable(local) else f"{local} is writable by this user")
 
-    # 5. The release folder is read-only to the running user, all the way down.
+    # 5. The folder itself belongs to someone else, with no group or other write, so the bot can't
+    #    chmod it back and no new skill folder can appear in it. Only the folder: Hermes keeps the
+    #    lock record inside it, and that stays with the bots' user (check 6).
+    problems = []
+    if not local.is_dir():
+        problems.append(f"{local} doesn't exist")
+    else:
+        mode = stat.S_IMODE(os.lstat(local).st_mode)
+        if bot_uid is None:
+            problems.append(f"no user {user!r} on this host")
+        elif owner(local) == bot_uid:
+            problems.append(f"{local} is owned by {user}, want the admin")
+        if mode & (stat.S_IWGRP | stat.S_IWOTH):
+            problems.append(f"{local} is mode {mode:o}, want 755")
+        if not os.access(local, os.R_OK | os.X_OK):
+            problems.append(f"{local} can't be listed by this user, so Hermes reads no locks through it")
+    add("local_skills_owner", not problems, f"{local} is the admin's, mode 755" if not problems else "; ".join(problems))
+
+    # 6. The lock record stays with the bots' user. `hermes curator lock` writes skills/.usage.json
+    #    (docs: user-guide/features/curator, "Locking a skill"), and Hermes opens .usage.json.lock to
+    #    write around every change to it. An admin-owned copy is unreadable to the bot, and every
+    #    skill then reads as unlocked.
+    problems = []
+    for name in LOCK_RECORD:
+        p = local / name
+        if not os.path.lexists(p):
+            problems.append(f"no {name}")
+            continue
+        if bot_uid is not None and owner(p) != bot_uid:
+            problems.append(f"{name} isn't owned by {user}")
+        if not os.access(p, os.R_OK | (os.X_OK if p.is_dir() else 0)):
+            problems.append(f"{name} is unreadable to this user")
+        if name == ".usage.json.lock" and not writable(p):
+            problems.append(f"{name} won't open for writing")
+    add("lock_record", not problems,
+        f"{', '.join(LOCK_RECORD)} belong to {user}" if not problems else "; ".join(problems))
+
+    # 7. The release folder is read-only to the running user, all the way down.
     if not release.is_dir():
         add("release_readonly", False, f"{release} doesn't exist")
     else:
@@ -263,7 +310,7 @@ def run_checks(bot: Bot, status=None) -> list[Result]:
         add("release_readonly", not open_paths,
             "read-only to this user" if not open_paths else f"{len(open_paths)} writable: {short(open_paths, 3)}")
 
-    # 6. Every suite skill in the bot's lanes is locked.
+    # 8. Every suite skill in the bot's lanes is locked.
     if expected is None:
         add("suite_locked", False, expected_error)
     else:
@@ -277,8 +324,8 @@ def run_checks(bot: Bot, status=None) -> list[Result]:
             add("suite_locked", bool(suite) and not unlocked,
                 f"{len(suite)} skills locked" if suite and not unlocked else f"unlocked: {short(unlocked)}" if unlocked else "no suite skills found")
 
-    # 7. Every external_dirs path exists and holds skills. Hermes skips a missing path without a
-    #    word, so a typo empties a lane (docs: user-guide/features/skills, "External Skill Directories").
+    # 9. Every external_dirs path exists and holds skills. Hermes skips a missing path without a
+    #     word, so a typo empties a lane (docs: user-guide/features/skills, "External Skill Directories").
     dirs = get_leaf(effective, "skills.external_dirs", []) or []
     bad = []
     for d in dirs:
@@ -290,8 +337,8 @@ def run_checks(bot: Bot, status=None) -> list[Result]:
     add("external_dirs_exist", bool(dirs) and not bad,
         f"{len(dirs)} folders, each with skills" if dirs and not bad else short(bad, 3) if bad else "skills.external_dirs is empty")
 
-    # 8. Both auto_load skills resolve and aren't disabled. Hermes skips a missing or disabled one
-    #    with only a warning (docs: getting-started/nix-setup, "Auto-loading skills every session").
+    # 10. Both auto_load skills resolve and aren't disabled. Hermes skips a missing or disabled one
+    #     with only a warning (docs: getting-started/nix-setup, "Auto-loading skills every session").
     auto = get_leaf(effective, "skills.auto_load", []) or []
     disabled = set(get_leaf(effective, "skills.disabled", []) or [])
     visible = skills_under(dirs)
@@ -301,8 +348,8 @@ def run_checks(bot: Bot, status=None) -> list[Result]:
         f"{', '.join(auto)} resolve" if len(auto) == want_auto and not misses
         else short(misses, 3) if misses else f"skills.auto_load holds {len(auto)} skills, want {want_auto}")
 
-    # 9. The managed dir resolved: it exists, it's read-only to this user, it parses, and it pins
-    #    every shared lock key with setup-bot's value (docs: user-guide/managed-scope).
+    # 11. The managed dir resolved: it exists, it's read-only to this user, it parses, and it pins
+    #     every shared lock key with setup-bot's value (docs: user-guide/managed-scope).
     mfile = managed_dir / "config.yaml"
     problems = []
     if not managed_dir.is_dir():
@@ -323,11 +370,13 @@ def run_checks(bot: Bot, status=None) -> list[Result]:
                 problems.append(f"not pinned: {short(unpinned, 4)}")
     add("managed_dir", not problems, f"{managed_dir} pins the lock keys" if not problems else "; ".join(problems))
 
-    # 10. The launcher is admin-owned, runs this hand's gateway as this user, and sets the managed
-    #     dir. HERMES_MANAGED_DIR must come from the launcher (docs: user-guide/managed-scope,
-    #     "Relocating the directory").
+    # 12. The launcher is admin-owned, runs the one host gateway as this user, and sets the managed
+    #     dir. One gateway per host, run from the default profile, serves every agent, and Hermes
+    #     refuses `hermes -p <hand> gateway run` (docs: user-guide/multi-profile-gateways, "No new
+    #     per-agent gateways"), so the launcher passes no -p. HERMES_MANAGED_DIR must come from the
+    #     launcher (docs: user-guide/managed-scope, "Relocating the directory").
     problems = []
-    user = bot.user or getpass.getuser()
+    plist = {}
     if not launcher.is_file():
         problems.append(f"no {launcher}")
     else:
@@ -344,9 +393,46 @@ def run_checks(bot: Bot, status=None) -> list[Result]:
         if plist and plist.get("UserName") != user:
             problems.append(f"UserName is {plist.get('UserName')!r}, want {user!r}")
         args = plist.get("ProgramArguments") or []
-        if plist and hand and args[1:] != ["-p", hand, "gateway", "run"]:
-            problems.append(f"runs {' '.join(args)!r}, want hermes -p {hand} gateway run")
-    add("launcher", not problems, f"{launcher} sets the managed dir" if not problems else "; ".join(problems))
+        if plist and (not args or Path(str(args[0])).name != "hermes" or args[1:] != ["gateway", "run"]):
+            problems.append(f"runs {' '.join(map(str, args))!r}, want hermes gateway run")
+    add("launcher", not problems, f"{launcher} runs the host gateway and sets the managed dir" if not problems else "; ".join(problems))
+
+    # 13. The host gateway serves this bot: the bot hasn't opted out with gateway.standalone, which
+    #     takes it off the host gateway the launcher starts (docs: user-guide/multi-profile-gateways,
+    #     "Temporary: gateway.standalone: true").
+    standalone = get_leaf(effective, "gateway.standalone", False)
+    add("served_by_host", standalone is not True,
+        "the host gateway serves this bot" if standalone is not True else "gateway.standalone is true, so the host gateway doesn't serve this bot")
+
+    # 14. The host gateway's dispatcher runs and may claim this bot's cards. The gateway runs from
+    #     the default profile, so its dispatcher reads that profile's kanban keys, under the same
+    #     managed scope (docs: user-guide/features/kanban-multi-gateway, "Configuration";
+    #     user-guide/features/kanban, "Shared boards across homes"; reference/environment-variables,
+    #     HERMES_KANBAN_DISPATCH_IN_GATEWAY).
+    problems = []
+    dfile = root / "config.yaml"
+    try:
+        default_cfg = load_yaml(dfile) if dfile.is_file() else None
+    except Exception as error:
+        default_cfg = None
+        problems.append(f"{dfile} doesn't parse: {error}")
+    if default_cfg is None and not problems:
+        problems.append(f"no {dfile}")
+    if default_cfg is not None:
+        host = overlay(default_cfg, managed)
+        if get_leaf(host, "kanban.dispatch_in_gateway", "<unset>") is not True:
+            problems.append(f"kanban.dispatch_in_gateway is {get_leaf(host, 'kanban.dispatch_in_gateway', '<unset>')!r} in {dfile}, want True")
+        if get_leaf(host, "kanban.review_dispatch", "<unset>") is not False:
+            problems.append(f"kanban.review_dispatch is {get_leaf(host, 'kanban.review_dispatch', '<unset>')!r} for the host, want False")
+        names = dispatch_list(get_leaf(host, "kanban.dispatch_profiles"))
+        if not hand or hand not in names:
+            problems.append(f"kanban.dispatch_profiles is {names!r} in {dfile}, want it to name {hand!r}")
+    env = (plist.get("EnvironmentVariables") or {}) if plist else {}
+    flag = str(env.get("HERMES_KANBAN_DISPATCH_IN_GATEWAY", "")).strip().lower()
+    if flag in {"0", "false", "no", "off"}:
+        problems.append(f"the launcher sets HERMES_KANBAN_DISPATCH_IN_GATEWAY={flag}, which turns the dispatcher off")
+    add("dispatcher", not problems,
+        f"the host gateway dispatches, and may claim {hand}'s cards" if not problems else "; ".join(problems))
 
     return results
 
@@ -367,22 +453,24 @@ def add_arguments(parser) -> None:
     parser.add_argument("--managed-dir", default=None,
                         help=f"managed-scope folder (default: $HERMES_MANAGED_DIR, else {setup_bot.DEFAULT_MANAGED_DIR})")
     parser.add_argument("--launcher", default=None, help="LaunchDaemon plist (default: the one setup-bot prints)")
-    parser.add_argument("--owns-dispatcher", action="store_true", help="this bot's gateway owns the kanban dispatcher")
+    parser.add_argument("--default-home", default=None,
+                        help="the default profile's home, where the host gateway's dispatcher keys live "
+                             "(default: the folder that holds profiles/)")
 
 
 def run(args, home: Path) -> int:
     managed_dir = args.managed_dir or os.environ.get("HERMES_MANAGED_DIR") or setup_bot.DEFAULT_MANAGED_DIR
     profile = load_yaml(Path(home) / "config.yaml")
     hand = args.hand or hand_from(profile)
-    launcher = args.launcher or setup_bot.launcher_path(hand or "unknown")
+    launcher = args.launcher or setup_bot.launcher_path()
     bot = Bot(
         home=Path(home),
         release=Path(args.release),
         managed_dir=Path(managed_dir),
         launcher=Path(launcher),
         hand=hand,
-        owns_dispatcher=True if args.owns_dispatcher else None,
+        default_home=Path(args.default_home) if getattr(args, "default_home", None) else None,
     )
-    results = run_checks(bot)
+    results = run_checks(bot, status=curator_status, owner=owner_uid)
     print(report(results))
     return 0 if all(r.ok for r in results) else 1

@@ -5,9 +5,10 @@ names the other hands' skills the bot may load, and its `metadata.model` names a
 From those two fields this module works out every key in the plan's table ("The config
 setup-bot writes") and writes them into the profile's own config.yaml.
 
-It never writes the managed-scope file or the LaunchDaemon. Both belong to the admin
-user, so the bots' user couldn't write them, and a bot that could would unlock itself.
-It prints them for the admin to install.
+It never writes the managed-scope file, the LaunchDaemon or the default profile's config.
+The first two belong to the admin user, so the bots' user couldn't write them, and a bot
+that could would unlock itself. The third holds the host gateway's dispatcher keys, shared
+by every bot on the host. It prints all three, in order, for the admin to install.
 
 Every Hermes key and command used here is in the Hermes 1.0 docs; the page is named
 beside each one.
@@ -25,6 +26,8 @@ from hermes_yaml import safe_dump, safe_load  # Hermes' own YAML reader and writ
 
 DEFAULT_RELEASE = "/Users/Shared/captain-phil"
 DEFAULT_MANAGED_DIR = "/Users/Shared/captain-phil-policy"
+# Where the admin moves any skill Hermes seeded into a bot's own skills/ folder.
+SEEDED_DIR = "/Users/Shared/captain-phil-seeded"
 PLUGIN_NAME = "captain-phil"
 ALL_HANDS = "all-hands"
 INDEX_SKILL = "captain-phil-mode"
@@ -89,6 +92,47 @@ def skills_in(folder: Path) -> list[str]:
     return sorted(p.name for p in folder.iterdir() if p.is_dir() and (p / "SKILL.md").is_file())
 
 
+def skills_under(dirs) -> dict[str, Path]:
+    """Every skill below the given folders, by name, as Hermes lists external skills."""
+    found: dict[str, Path] = {}
+    for d in dirs:
+        p = Path(os.path.expanduser(os.path.expandvars(str(d))))
+        if not p.is_dir():
+            continue
+        for skill_md in sorted(p.rglob("SKILL.md")):
+            found.setdefault(skill_md.parent.name, skill_md.parent)
+    return found
+
+
+# What Hermes itself writes into a profile's skills/ folder. The docs name six
+# (user-guide/features/skills, user-guide/features/curator); .usage.json.lock,
+# .curator_state and .locks are on every profile Hermes 1.0.3 makes.
+HERMES_OWNS_IN_SKILLS = frozenset({
+    ".usage.json", ".usage.json.lock", ".bundled_manifest", ".curator_ledger.jsonl",
+    ".curator_state", ".hub", ".locks", ".archive", ".curator_backups",
+})
+
+# The lock record. `hermes curator lock` writes skills/.usage.json (docs: user-guide/features/curator,
+# "Locking a skill"), takes .usage.json.lock around each write, and keeps hub state in skills/.hub
+# (docs: user-guide/features/curator). All three stay with the bots' user, or the bot reads no locks.
+LOCK_RECORD = (".usage.json", ".usage.json.lock", ".hub")
+
+
+def default_home(home: Path) -> Path:
+    """The default profile's home: the folder that holds profiles/ (docs: user-guide/profiles)."""
+    home = Path(home)
+    return home.parent.parent if home.parent.name == "profiles" else home
+
+
+def dispatch_list(value) -> list[str]:
+    """kanban.dispatch_profiles as names; the docs allow a list or a comma-separated string."""
+    if isinstance(value, str):
+        value = value.split(",")
+    if not isinstance(value, list):
+        return []
+    return [str(v).strip() for v in value if str(v).strip()]
+
+
 def read_driver(release: Path, hand: str) -> dict:
     """The driver's borrows and model tier, checked against the release."""
     path = hand_dir(release, hand) / f"{hand}-mode" / "SKILL.md"
@@ -115,14 +159,12 @@ def load_tiers() -> dict:
 # -- The config -----------------------------------------------------------------------------
 
 
-def expected_config(release, hand: str, owns_dispatcher: bool | None = None, tiers: dict | None = None) -> dict:
+def expected_config(release, hand: str, tiers: dict | None = None) -> dict:
     """The plan's table for one bot, as a nested config mapping."""
     release = Path(release)
     driver = read_driver(release, hand)
     owner = skill_hands(release)
     tiers = tiers or load_tiers()
-    if owns_dispatcher is None:
-        owns_dispatcher = hand == "first-mate"
 
     borrowed_hands: list[str] = []
     for name in driver["borrows"]:
@@ -176,8 +218,11 @@ def expected_config(release, hand: str, owns_dispatcher: bool | None = None, tie
         # code_execution stays on (Phil, Dec 14): only cronjob and a2a are off.
         "agent": {"disabled_toolsets": ["cronjob", "a2a"]},
         "kanban": {
-            # docs: user-guide/features/kanban-multi-gateway, "Single-dispatcher posture"
-            "dispatch_in_gateway": bool(owns_dispatcher),
+            # One gateway per host serves every agent (docs: user-guide/multi-profile-gateways,
+            # "No new per-agent gateways"), and its dispatcher reads the default profile's kanban
+            # keys, which the admin sheet sets. True here says the same thing to `hermes kanban`
+            # run as this bot (docs: user-guide/features/kanban-multi-gateway, "Configuration").
+            "dispatch_in_gateway": True,
             # docs: user-guide/features/kanban-worker-lanes ("kanban.review_dispatch")
             "review_dispatch": False,
         },
@@ -284,29 +329,34 @@ def managed_scope_text(expected: dict, managed_dir: str) -> str:
     )
 
 
-def launcher_label(hand: str) -> str:
-    return f"com.captain-phil.{hand}-gateway"
+HOST_LAUNCHER_LABEL = "com.captain-phil.gateway"
 
 
-def launcher_path(hand: str) -> str:
-    return f"/Library/LaunchDaemons/{launcher_label(hand)}.plist"
+def launcher_label() -> str:
+    return HOST_LAUNCHER_LABEL
 
 
-def launch_daemon(hand: str, user: str, managed_dir: str, hermes_bin: str | None = None) -> bytes:
-    """A LaunchDaemon that runs the hand's gateway as the bots' user, with the managed dir set.
+def launcher_path() -> str:
+    return f"/Library/LaunchDaemons/{launcher_label()}.plist"
 
-    HERMES_MANAGED_DIR must come from the launcher, never from .env (docs:
-    user-guide/managed-scope, "Relocating the directory"). `hermes -p <hand> gateway run`
-    runs one agent's gateway in the foreground (docs: user-guide/multi-profile-gateways).
+
+def launch_daemon(user: str, managed_dir: str, hermes_bin: str | None = None) -> bytes:
+    """A LaunchDaemon that runs the one host gateway as the bots' user, with the managed dir set.
+
+    Exactly one gateway per host is the inbound process for every profile: it runs from the
+    default profile, and Hermes refuses `hermes -p <hand> gateway run` (docs:
+    user-guide/multi-profile-gateways, "No new per-agent gateways"). So there is one launcher
+    per host, not one per bot, and it passes no -p. HERMES_MANAGED_DIR must come from the
+    launcher, never from .env (docs: user-guide/managed-scope, "Relocating the directory").
     The hermes path is the installer's wrapper (docs: getting-started/installation,
     "Install layout").
     """
     home = f"/Users/{user}"
     hermes_bin = hermes_bin or f"{home}/.local/bin/hermes"
     plist = {
-        "Label": launcher_label(hand),
+        "Label": launcher_label(),
         "UserName": user,
-        "ProgramArguments": [hermes_bin, "-p", hand, "gateway", "run"],
+        "ProgramArguments": [hermes_bin, "gateway", "run"],
         "EnvironmentVariables": {
             "HERMES_MANAGED_DIR": managed_dir,
             "HOME": home,
@@ -315,19 +365,74 @@ def launch_daemon(hand: str, user: str, managed_dir: str, hermes_bin: str | None
         "WorkingDirectory": home,
         "RunAtLoad": True,
         "KeepAlive": True,
-        "StandardOutPath": f"{home}/Library/Logs/captain-phil-{hand}-gateway.log",
-        "StandardErrorPath": f"{home}/Library/Logs/captain-phil-{hand}-gateway.log",
+        "StandardOutPath": f"{home}/Library/Logs/captain-phil-gateway.log",
+        "StandardErrorPath": f"{home}/Library/Logs/captain-phil-gateway.log",
     }
     return plistlib.dumps(plist)
 
 
-def admin_sheet(hand: str, user: str, release: str, managed_dir: str, expected: dict) -> str:
-    """Everything the admin user installs by hand, as one printable sheet."""
-    plist_path = launcher_path(hand)
+def dispatch_profiles_with(home: Path, hand: str) -> list[str]:
+    """The default profile's kanban.dispatch_profiles with this hand added, order kept."""
+    try:
+        current = get_leaf(load_yaml(default_home(home) / "config.yaml"), "kanban.dispatch_profiles")
+    except SetupError:
+        current = None
+    names = dispatch_list(current)
+    return names if hand in names else [*names, hand]
+
+
+def seeded_entries(home: Path) -> list[str]:
+    """What sits in the profile's skills/ folder that Hermes doesn't write there itself."""
+    local = Path(home) / "skills"
+    if not local.is_dir():
+        return []
+    return sorted(p.name for p in local.iterdir() if p.name not in HERMES_OWNS_IN_SKILLS)
+
+
+def skills_folder_steps(hand: str, user: str, home: Path, expected: dict) -> list[str]:
+    local = Path(home) / "skills"
+    seeded = seeded_entries(home)
+    lines = [
+        f"4. The profile's skills folder, {local}, in this order.",
+        "   a. Move out what Hermes seeded. `hermes profile create --no-skills` still seeds",
+        "      autonomous-ai-agents/hermes-agent. As the admin user:",
+    ]
+    if seeded:
+        lines.append(f"        sudo mkdir -p {SEEDED_DIR}/{hand}")
+        lines += [f"        sudo mv {local}/{name} {SEEDED_DIR}/{hand}/" for name in seeded]
+    else:
+        lines.append(f"        nothing to move: {local} holds nothing Hermes doesn't write there itself")
+    lines += [
+        "   b. Lock every suite skill, as the bots' user, while the folder is still theirs.",
+        f"      Hermes writes the locks to {local}/.usage.json by replacing the file, which",
+        "      needs write access to the folder (docs: user-guide/features/curator, \"Locking a skill\"):",
+    ]
+    lines += [f"        hermes -p {hand} curator lock {name}" for name in sorted(skills_under(get_leaf(expected, "skills.external_dirs", [])))]
+    lines += [
+        "   c. Give the folder itself to the admin, so no new skill folder can appear in it.",
+        "      The folder only, never -R:",
+        f"        sudo chown root:wheel {local}",
+        f"        sudo chmod 755 {local}",
+        "   d. Keep the lock record with the bots' user, so Hermes can read the locks and open",
+        "      its lock file:",
+        f"        sudo chown -R {user} " + " ".join(f"{local}/{name}" for name in LOCK_RECORD),
+        "   e. Check the bot, as the bots' user:",
+        f"        hermes -p {hand} captain-phil lock-check",
+        "   When a release adds a skill: give the folder back to the bots' user",
+        f"   (sudo chown {user} {local}), lock the new skill, then repeat c and d.",
+    ]
+    return lines
+
+
+def admin_sheet(hand: str, user: str, release: str, managed_dir: str, expected: dict, home: Path) -> str:
+    """Everything the admin user installs by hand, as one printable sheet, in order."""
+    plist_path = launcher_path()
+    default_config = default_home(home) / "config.yaml"
     return "\n".join(
         [
             "=" * 72,
             "For the admin user to install. setup-bot never writes these itself.",
+            f"Each step says who runs it: the admin user, or the bots' user ({user}).",
             "=" * 72,
             "",
             f"1. The release manifest. In {release}, as the admin user:",
@@ -337,10 +442,23 @@ def admin_sheet(hand: str, user: str, release: str, managed_dir: str, expected: 
             f"   chmod -R go-w {managed_dir}",
             "",
             managed_scope_text(expected, managed_dir),
-            f"3. The launcher. Save this as {plist_path} (owner root:wheel, mode 644),",
-            f"   then: sudo launchctl bootstrap system {plist_path}",
+            "3. The host gateway, once per host, not once per bot. One gateway, run from the",
+            "   default profile, serves every hand bot, and Hermes refuses a gateway of a bot's own",
+            "   (docs: user-guide/multi-profile-gateways, \"No new per-agent gateways\").",
+            "   a. Its dispatcher reads the default profile's kanban keys, so set them there,",
+            f"      in {default_config}, as the bots' user. dispatch_profiles lists every hand bot",
+            "      on this host (docs: user-guide/features/kanban-multi-gateway, \"Configuration\";",
+            "      user-guide/features/kanban, \"Shared boards across homes\"):",
+            "        hermes -p default config set kanban.dispatch_in_gateway true",
+            f"        hermes -p default config set kanban.dispatch_profiles {','.join(dispatch_profiles_with(home, hand))}",
+            f"   b. The launcher. Save this as {plist_path} (owner root:wheel, mode 644),",
+            f"      then: sudo launchctl bootstrap system {plist_path}",
+            "      If another bot's setup already installed it, it is this same file: leave it, and",
+            "      restart it so the dispatcher reads the new list:",
+            f"        sudo launchctl kickstart -k system/{launcher_label()}",
             "",
-            launch_daemon(hand, user, managed_dir).decode("utf-8"),
+            launch_daemon(user, managed_dir).decode("utf-8"),
+            *skills_folder_steps(hand, user, home, expected),
         ]
     )
 
@@ -355,19 +473,13 @@ def add_arguments(parser) -> None:
         "--managed-dir", default=DEFAULT_MANAGED_DIR, help=f"managed-scope folder (default {DEFAULT_MANAGED_DIR})"
     )
     parser.add_argument("--bots-user", default=None, help="the bots' macOS user (default: the running user)")
-    parser.add_argument(
-        "--owns-dispatcher",
-        action="store_true",
-        help="this bot's gateway owns the kanban dispatcher (the first mate always does)",
-    )
     parser.add_argument("--dry-run", action="store_true", help="print the config without writing it")
 
 
 def run(args, home: Path) -> int:
     hand = args.hand
-    owns = True if args.owns_dispatcher else None
     try:
-        expected = expected_config(args.release, hand, owns_dispatcher=owns)
+        expected = expected_config(args.release, hand)
     except SetupError as error:
         print(f"setup-bot: {error}")
         return 1
@@ -381,5 +493,5 @@ def run(args, home: Path) -> int:
         path = write_profile_config(home, expected)
         print(f"setup-bot: wrote {path}")
     print()
-    print(admin_sheet(hand, user, args.release, args.managed_dir, expected))
+    print(admin_sheet(hand, user, args.release, args.managed_dir, expected, Path(home)))
     return 0
