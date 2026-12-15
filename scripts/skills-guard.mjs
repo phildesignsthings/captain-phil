@@ -15,12 +15,12 @@
 //                        rules from skills/scribe/write-doc/scripts/house-style.mjs
 //
 // The smoke reminder reads the branch's diff and never fails the run.
-// `npm run guard:selftest` runs each of the four newest checks on a fixture in
-// scripts/guard-fixtures/ that must trip it.
+// `npm run guard:selftest` runs the borrow, harness, driver-shape and smoke checks
+// on the fixtures in scripts/guard-fixtures/ that must trip them.
 //
 // Nothing here reads a consuming repo. A rule about how an installed skill
 // behaves belongs in that skill's own body, because this script never runs there.
-import { readFileSync, readdirSync, existsSync, statSync, mkdtempSync, mkdirSync, copyFileSync, rmSync } from "node:fs";
+import { readFileSync, writeFileSync, readdirSync, existsSync, statSync, mkdtempSync, mkdirSync, copyFileSync, rmSync } from "node:fs";
 import { join, relative, basename, dirname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
@@ -88,6 +88,7 @@ const HARNESS_PENDING = new Map([
   ["captain-phil-mode", "gate 3 moves its roll call, greeting and hooks into references/harness/"],
   ["crewman", "gate 4a moves its roll-call fallbacks and hooks into references/harness/"],
   ["start-project", "gate 4a moves its plugin lookup into references/harness/"],
+  ["wrap-gate", "gate 4a: scripts/check-baseline.mjs reads the captain.json pointer and the legacy baseline from .claude/"],
   ["audit-design", "gate 4a: \"launch a general-purpose agent\" becomes a fresh subagent"],
   ["tidy-comments", "gate 4a: \"launch a general-purpose agent\" becomes a fresh subagent"],
   ["verify-ui", "gate 4a writes a Hermes version of its prober agent"],
@@ -1069,7 +1070,9 @@ function checkBorrows() {
         const lines = readFileSync(file, "utf8").split("\n");
         const calls = new Map();
         lines.forEach((line, i) => {
-          for (const m of line.matchAll(/`\/?([a-z][a-z0-9-]+)`|(?<![\w/.-])\/([a-z][a-z0-9-]+)(?![\w/.-])/g)) {
+          // A slash command can end a sentence, so a `.` after it counts as a path only when a
+          // name follows it (`/open-pr.md`).
+          for (const m of line.matchAll(/`\/?([a-z][a-z0-9-]+)`|(?<![\w/.-])\/([a-z][a-z0-9-]+)(?![\w/-]|\.[\w/-])/g)) {
             const called = m[1] ?? m[2];
             const from = owner.get(called);
             if (!from || from === hand || from === ALL_HANDS || borrows.includes(called)) continue;
@@ -1098,26 +1101,46 @@ function checkBorrows() {
 
 /*
   A skill says what to do in plain words, and how one harness does it lives in
-  the skill's references/harness/<harness>.md. So every markdown file in a
-  skill, outside references/harness/, fails when it names one harness's
-  folders, variables or tools. Frontmatter and fences count: a fenced
-  `claude -p` is a command the skill runs. A skill that still does is listed in
-  HARNESS_PENDING with the gate that moves it.
+  the skill's references/harness/<harness>.md. So every file in a skill, its
+  scripts and assets as well as its markdown, fails when it names one
+  harness's folders, variables or tools, outside references/harness/.
+  Frontmatter and fences count: a fenced `claude -p` is a command the skill
+  runs. A script that builds the path, `join(home, ".claude")` or
+  `home + "/.claude"`, names the folder as surely as `~/.claude` does. A skill
+  that still does is listed in HARNESS_PENDING with the gate that moves it.
 */
 const HARNESS_PATTERNS = [
   [/(?:~|\$HOME|\$\{HOME\})\/\.claude\b/, "Claude Code's home folder"],
   [/(?<![\w~}])\.claude\//, "a Claude Code project folder"],
+  [/(?<=["']\/?)\.claude(?![\w-])/, "a Claude Code folder, named in a string"],
   [/\bCLAUDE_PROJECT_DIR\b/, "a Claude Code variable"],
   [/\bclaude -p\b/, "a headless Claude Code run"],
   [/\b(?:Agent|Task) tool\b|\bsubagent_type\b|\bgeneral-purpose agent\b/i, "Claude Code's agent tool"],
   [/^tools:\s*.*\b(?:Bash|Read|Write|Edit|Grep|Glob)\b/m, "a Claude Code agent file's tool list"],
   [/\b(?:delegate_task|execute_code|skill_manage|skill_view)\b/, "a Hermes tool"],
   [/(?:~|\$HOME|\$\{HOME\})\/\.hermes\b|\bHERMES_HOME\b/, "Hermes's home folder"],
+  [/(?<=["']\/?)\.hermes(?![\w-])/, "Hermes's home folder, named in a string"],
 ];
+
+// Every file under a skill folder. A markdown file is read whatever it holds. Any other file
+// holding a NUL byte is binary, and has no text to name a harness in.
+function textFilesUnder(dir) {
+  const out = [];
+  const walk = (d) => {
+    for (const name of readdirSync(d)) {
+      if (name === "node_modules" || name === ".git") continue;
+      const p = join(d, name);
+      if (statSync(p).isDirectory()) walk(p);
+      else if (name.endsWith(".md") || !readFileSync(p).includes(0)) out.push(p);
+    }
+  };
+  if (existsSync(dir)) walk(dir);
+  return out;
+}
 
 function harnessHits(dir) {
   const hits = [];
-  for (const file of markdownUnder(dir)) {
+  for (const file of textFilesUnder(dir)) {
     if (relative(dir, file).split(sep).slice(0, 2).join("/") === "references/harness") continue;
     readFileSync(file, "utf8")
       .split("\n")
@@ -1169,11 +1192,14 @@ function smokeDiff() {
   const file = flag("--diff");
   if (file) return { text: readFileSync(resolve(file), "utf8") };
   const base = process.env.GUARD_BASE || (process.env.GITHUB_BASE_REF ? `origin/${process.env.GITHUB_BASE_REF}` : "origin/staging");
-  const git = (...args) => spawnSync("git", args, { cwd: root, encoding: "utf8" });
+  // A diff over spawnSync's default 1 MB buffer would fail with no stderr, so the buffer is raised,
+  // and a failure reports the error spawnSync gives.
+  const git = (...args) => spawnSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+  const failed = (run) => run.error?.message || run.stderr?.trim() || `exit ${run.status ?? run.signal}`;
   const fork = git("merge-base", base, "HEAD");
-  if (fork.status !== 0) return { skipped: `no ${base} to compare with; set GUARD_BASE to a branch or commit` };
+  if (fork.status !== 0) return { skipped: `no ${base} to compare with (${failed(fork)}); set GUARD_BASE to a branch or commit` };
   const diff = git("diff", "--unified=0", "--no-color", "--no-ext-diff", fork.stdout.trim(), "--", "skills");
-  if (diff.status !== 0) return { skipped: `git diff failed: ${diff.stderr.trim()}` };
+  if (diff.status !== 0) return { skipped: `git diff failed: ${failed(diff)}` };
   return { text: diff.stdout, base };
 }
 
@@ -1229,10 +1255,50 @@ function smokeReminder() {
 */
 const SELFTEST = [
   { check: "borrow", fixture: "borrow", fails: true, expect: "doesn't borrow it" },
+  { check: "borrow", fixture: "borrow-sentence", fails: true, expect: "calls `new-screen` (line 13)" },
   { check: "harness", fixture: "harness", fails: true, expect: "names one harness's tools or folders" },
+  { check: "harness", fixture: "harness-script", fails: true, expect: "scripts/find-brain.mjs:7" },
+  { check: "harness", fixture: "harness-string-path", fails: true, expect: "scripts/find-brain.mjs:7" },
+  { check: "harness", fixture: "harness-hermes-string", fails: true, expect: "scripts/find-brain.py:6" },
+  { check: "harness", fixture: "harness-nul", fails: true, expect: "references/notes.md:1", build: nulReference, as: "with a NUL byte in a reference" },
   { check: "driver-shape", fixture: "driver-shape", fails: true, expect: "holds its parts as" },
   { check: "smoke", fixture: "smoke", fails: false, expect: "owes a smoke test" },
+  { check: "smoke", fixture: "smoke", fails: false, expect: "owes a smoke test", build: largeDiff, as: "as a git repo with a diff over 1 MB" },
 ];
+
+/*
+  Builds the smoke fixture into a git repo with a commit over 1 MB on top, so
+  the reminder reads the diff through git rather than from change.diff. git's
+  output for a diff that size overflows spawnSync's default buffer.
+*/
+function largeDiff(tmp) {
+  const git = (...args) => {
+    const config = ["user.name=guard", "user.email=guard@example.com", "commit.gpgsign=false", "core.hooksPath=/dev/null"];
+    const run = spawnSync("git", [...config.flatMap((c) => ["-c", c]), ...args], { cwd: tmp, encoding: "utf8" });
+    if (run.status !== 0) throw new Error(`git ${args[0]} failed in the smoke fixture: ${run.stderr || run.error?.message}`);
+  };
+  const skill = join(tmp, "skills", "navigator", "run-spike", "SKILL.md");
+  rmSync(join(tmp, "change.diff"));
+  git("init", "-q");
+  git("add", "-A");
+  git("commit", "-qm", "base");
+  const step = "1. Run the case and log every tool call to the spike's own log file.\n";
+  writeFileSync(skill, readFileSync(skill, "utf8") + step.repeat(20_000));
+  git("commit", "-qam", "a step list over 1 MB");
+  return { GUARD_BASE: "HEAD~1" };
+}
+
+/*
+  Adds a reference that names Claude Code's home folder and holds a NUL byte.
+  The byte is written here, so no file in the repo carries one. A markdown file
+  is read whatever it holds.
+*/
+function nulReference(tmp) {
+  const refs = join(tmp, "skills", "reviewer", "audit-design", "references");
+  mkdirSync(refs, { recursive: true });
+  writeFileSync(join(refs, "notes.md"), "Read ~/.claude/settings.json first.\n\0\n");
+  return {};
+}
 
 function copyFixture(from, to) {
   mkdirSync(to, { recursive: true });
@@ -1246,13 +1312,14 @@ function copyFixture(from, to) {
 function selftest() {
   const fixtures = join(dirname(SCRIPT), "guard-fixtures");
   let wrong = 0;
-  for (const { check, fixture, fails, expect } of SELFTEST) {
+  for (const { check, fixture, fails, expect, build, as } of SELFTEST) {
     const tmp = mkdtempSync(join(tmpdir(), `guard-${fixture}-`));
     try {
       copyFixture(join(fixtures, fixture), tmp);
+      const env = build ? { ...process.env, ...build(tmp) } : process.env;
       const args = [SCRIPT, "--root", tmp, "--only", check];
       if (existsSync(join(tmp, "change.diff"))) args.push("--diff", join(tmp, "change.diff"));
-      const run = spawnSync(process.execPath, args, { encoding: "utf8" });
+      const run = spawnSync(process.execPath, args, { encoding: "utf8", env });
       const out = `${run.stdout}${run.stderr}`;
       const ok = (fails ? run.status === 1 : run.status === 0) && out.includes(expect);
       if (!ok) wrong++;
@@ -1260,7 +1327,7 @@ function selftest() {
       const at = lines.findIndex((l) => l.includes(expect));
       const shown = (at === -1 ? lines.slice(0, 1) : lines.slice(at, at + 2)).map((l) => l.trim()).filter(Boolean);
       console.log(
-        `${ok ? "ok  " : "FAIL"} ${check}: exit ${run.status} on scripts/guard-fixtures/${fixture}/ ` +
+        `${ok ? "ok  " : "FAIL"} ${check}: exit ${run.status} on scripts/guard-fixtures/${fixture}/${as ? ` ${as}` : ""} ` +
           `(${fails ? "must fail" : "must remind and pass"})\n     ${shown.join("\n     ")}`,
       );
     } finally {

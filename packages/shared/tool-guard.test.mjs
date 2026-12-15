@@ -381,6 +381,46 @@ test("a message that reaches the commit through a group, a subshell, another fd 
   }
 });
 
+test("a message that reaches the commit through a duplicated descriptor or a compound command's redirection is read", () => {
+  const dir = mkdtempSync(join(tmpdir(), "tool-guard-"));
+  try {
+    writeFileSync(join(dir, "msg.txt"), "Plain subject\n\nAhoy in the body\n");
+    writeFileSync(join(dir, "plain.txt"), "Plain subject\n");
+    const blocks = [
+      "exec 4< msg.txt; git commit -F - <&4",
+      "exec 4< msg.txt; git commit -F - 0<&4",
+      "exec 4<msg.txt\ngit commit -F /dev/stdin <& 4",
+      "exec 4< msg.txt; exec 5<&4; git commit -F - <&5",
+      "exec 4< msg.txt; { git commit -F -; } <&4",
+      "git commit -F - <&3 3< msg.txt",
+      "exec 4< msg.txt; git commit -F /dev/fd/3 3<&4",
+      "if true; then git commit -F -; fi < msg.txt",
+      "if true\nthen\n  git commit -F -\nfi <msg.txt",
+      "if false; then :; else gh pr create --title Fix --body-file -; fi < msg.txt",
+      "if true; then { git commit -F -; }; fi < msg.txt",
+      "case x in x) git commit -F -;; esac < msg.txt",
+      "case x in\n  x) git commit -F - ;;\nesac 0< msg.txt",
+      "while true; do git commit -F -; break; done < msg.txt",
+      "for m in a; do git commit -F -; done < msg.txt",
+      "cat msg.txt | if true; then git commit -F -; fi",
+      "exec 4< msg.txt; if true; then git commit -F -; fi <&4",
+    ];
+    for (const command of blocks) assert.equal(verdict(term(command, { workdir: dir })).decision, "block", command);
+    const passes = [
+      "exec 4< plain.txt; git commit -F - <&4",
+      "exec 4< msg.txt; git commit -F - <&5",
+      "if true; then git commit -F -; fi < plain.txt",
+      "case x in x) git commit -F -;; esac < plain.txt",
+      "while true; do git commit -F -; break; done < plain.txt",
+      "if true; then echo Ahoy; fi > notes.txt",
+      "echo if done fi esac",
+    ];
+    for (const command of passes) assert.equal(verdict(term(command, { workdir: dir })).decision, "allow", command);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("a commit among more groups than the guard can take apart is blocked", () => {
   const groups = Array.from({ length: 20 }, () => "(echo a; echo b)").join(" | ");
   const v = verdict(term(`${groups} | git commit -F -`));
