@@ -12,7 +12,7 @@ when_to_use: >-
 metadata:
   suite: captain-phil
   hand: navigator
-  borrows: [gate, wrap-gate, tidy-comments, audit-design]
+  borrows: [gate, wrap-gate]
   model: strong
 ---
 
@@ -47,10 +47,9 @@ This card has seven parts, in a fixed order: Mine, Gets, Hands on, Borrows, Not 
 
 ## Borrows
 
-The navigator names four skills from other hands. It loads them only to point the work at the right one; it never runs them itself.
+The navigator names two skills from the first mate. It loads them only to point the work at the right one; it never runs them itself.
 
-- `gate` and `wrap-gate`, from the first mate: a plan ends by pointing at `gate` to start the first gate, and a workflow review reads where gates were closed.
-- `tidy-comments`, from the builder, and `audit-design`, from the reviewer: the jobs a drift check or a workflow review is not, named so the asker goes to the right skill.
+- `gate` and `wrap-gate`: a plan ends by pointing at `gate` to start the first gate, and a workflow review reads where gates were closed.
 
 The navigator drives no other harness.
 
@@ -60,7 +59,7 @@ The navigator drives no other harness.
 |:---|:---|
 | Filing the jobs a plan splits into, opening or closing a gate | first mate |
 | A design call, boards, the taste itself | designer |
-| Building anything, including a spike's findings | builder |
+| Building anything, including a spike's findings, and tidying code comments | builder |
 | Judging a finished screen, board or commit | reviewer |
 | Docs, design records and project notes | scribe |
 

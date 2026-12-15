@@ -16,7 +16,7 @@ metadata:
 
 # Get creative
 
-The short version: offer the method and wait for a yes; fix the subject; run `scripts/roll.mjs`; show the designer the draws and wait; build all N; write a save per direction and run `scripts/leak-check.mjs`; hand over the log's path; offer `audit-design`. Nothing about the method reaches the work.
+The short version: offer the method and wait for a yes; fix the subject; run `scripts/roll.mjs`; show the designer the draws and wait; build all N; write a save per direction and run `scripts/leak-check.mjs`; hand over the log's path; offer the reviewer's design audit. Nothing about the method reaches the work.
 
 A **draw** is one throw of the four dice, read as a sentence: *a sinking punch card, inline in a sentence, breaking the one-accent rule*. The **combat log** is the one file per subject where the script records every draw and you record every save. `references/` holds the tables, `assets/` the shapes of what gets written, `scripts/` the two commands.
 
@@ -30,7 +30,7 @@ Check these before the offer, and say the sentence when one is missing.
 | Paper Desktop MCP | only when the directions land on a Paper board | "Paper isn't connected. I can build the directions as HTML boards instead, or you connect Paper and say go." |
 | Playwright MCP | only when a coded direction on the web needs a screenshot | "I can't capture a screenshot, so I'll hand you the link and skip the capture." |
 | a booted simulator | only when a coded direction in a native app needs a screenshot | "No simulator is booted, so I'll hand you the deep link and the taps and skip the capture." |
-| the `audit-design` skill | step 8 | "audit-design isn't installed, so there is no scoring step. The directions stand as built." |
+| the reviewer's design audit | step 8 | "The design audit isn't installed, so there is no scoring step. The directions stand as built." |
 
 ## 1. Ask, and wait
 
@@ -83,4 +83,4 @@ Give the designer the log's path in one line, and read none of it aloud.
 
 ## 8. Offer the audit, and wait
 
-Offer `audit-design` in one line on the direction the designer names, and stop. A no is final for this piece of work. This skill scores nothing itself.
+Offer the reviewer's design audit in one line on the direction the designer names, and stop. A yes goes to the reviewer, and a no is final for this piece of work. This skill scores nothing itself.

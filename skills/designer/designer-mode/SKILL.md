@@ -13,7 +13,7 @@ when_to_use: >-
 metadata:
   suite: captain-phil
   hand: designer
-  borrows: [new-screen, add-primitive, design-checks, audit-design, record-design, start-project]
+  borrows: [new-screen, design-checks, record-design, start-project]
   model: strong
 ---
 
@@ -53,9 +53,7 @@ This card has seven parts, in a fixed order: Mine, Gets, Hands on, Borrows, Not 
 ## Borrows
 
 - `new-screen`, from the builder: a new surface's intent uses step 2's contract format and menus. The designer reads that step; the builder builds the screen.
-- `add-primitive`, from the builder: a board that invents a component names it, and the builder adds it.
 - `design-checks`, from the reviewer: the taste's checks, run on the designer's own work before anyone sees it.
-- `audit-design`, from the reviewer: offered after a creative run, so the directions get a score.
 - `record-design`, from the scribe: a theme's record is written once there are screens to read.
 - `start-project`, from the first mate: a theme named for a product owes a product record, and setting one up is the first mate's.
 
@@ -65,8 +63,8 @@ The designer drives no other harness.
 
 | Moment | Who takes it |
 |:---|:---|
-| Building a screen, a component or a prototype into an app | builder |
-| A test plan, a review of a build, a QA run, a design audit's verdict | reviewer |
+| Building a screen, a component or a prototype into an app, including a component a board invents | builder |
+| A test plan, a review of a build, a QA run, a design audit's verdict, the score a creative run's directions get | reviewer |
 | Planning, spikes, drift against scope | navigator |
 | Filing jobs, opening and closing gates, setting up a product | first mate |
 | Design records, docs and project notes | scribe |
