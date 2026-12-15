@@ -85,7 +85,6 @@ const PENDING_SKILLS = new Map();
   `guard-pending.json` instead, and are empty without one.
 */
 const HARNESS_PENDING = new Map([
-  ["captain-phil-mode", "gate 3 moves its roll call, greeting and hooks into references/harness/"],
   ["crewman", "gate 4a moves its roll-call fallbacks and hooks into references/harness/"],
   ["start-project", "gate 4a moves its plugin lookup into references/harness/"],
   ["wrap-gate", "gate 4a: scripts/check-baseline.mjs reads the captain.json pointer and the legacy baseline from .claude/"],
@@ -96,17 +95,9 @@ const HARNESS_PENDING = new Map([
   ["review-build", "gate 4b: the reviewer's lane and lock give the independence in Hermes"],
   ["workflow-reflection", "gate 4b writes a transcript reader per harness"],
 ]);
-const DRIVERS_PENDING = new Map([
-  ["first-mate", "gate 3 writes first-mate-mode"],
-  ["navigator", "gate 3 writes navigator-mode"],
-  ["designer", "gate 3 writes designer-mode"],
-  ["builder", "gate 3 writes builder-mode"],
-  ["scribe", "gate 3 writes scribe-mode"],
-]);
+const DRIVERS_PENDING = new Map();
 // Keyed `<skill> calls <skill>`.
-const BORROWS_PENDING = new Map([
-  ["verify-ui calls new-screen", "gate 3 moves verify-ui to all-hands"],
-]);
+const BORROWS_PENDING = new Map();
 
 const pendingFile = flag("--root") ? join(root, "guard-pending.json") : null;
 const pendingFromFile = pendingFile && existsSync(pendingFile) ? JSON.parse(readFileSync(pendingFile, "utf8")) : {};

@@ -1,12 +1,13 @@
 ---
 name: captain-phil-mode
 description: >-
-  Captain Phil's working defaults for a session: a checklist for each action that routes the work
-  to the suite's skills, the taste skills loaded only when a design call or a motion needs them,
-  and two hooks that hold the checklists in place for the rest of the session.
+  The index of Captain Phil's suite and its working defaults for a session: the roll call and the
+  crew's greeting, the shared rules every hand keeps, a map from each moment of the work to the
+  hand that takes it and that hand's driver, a checklist for each action, and two hooks that hold
+  the asking rules in place for the rest of the session.
 when_to_use: >-
-  Use when somebody asks to work the way Phil does. Trigger phrases "captain phil mode", "phil
-  mode", "work like Phil", "use Phil's defaults".
+  Use when somebody asks to work the way Phil does, and at the start of every hand's session.
+  Trigger phrases "captain phil mode", "phil mode", "work like Phil", "use Phil's defaults".
 compatibility: >-
   Reads the taste slot of captain.json (references/captain-lookup.md) only to offer recording a
   taste call. With taste null the offer is not made. With it absent, the offer asks once where the
@@ -15,11 +16,11 @@ hooks:
   UserPromptSubmit:
     - hooks:
         - type: command
-          command: 'f="$CLAUDE_PROJECT_DIR/.claude/skills/captain-phil-mode/scripts/phil-hooks.mjs"; [ -f "$f" ] || f="$HOME/.claude/skills/captain-phil-mode/scripts/phil-hooks.mjs"; node "$f" prompt'
+          command: 'd="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"; f="$d/.agents/skills/captain-phil-mode/scripts/phil-hooks.mjs"; [ -f "$f" ] || f="$HOME/.agents/skills/captain-phil-mode/scripts/phil-hooks.mjs"; node "$f" prompt'
   Stop:
     - hooks:
         - type: command
-          command: 'f="$CLAUDE_PROJECT_DIR/.claude/skills/captain-phil-mode/scripts/phil-hooks.mjs"; [ -f "$f" ] || f="$HOME/.claude/skills/captain-phil-mode/scripts/phil-hooks.mjs"; node "$f" stop'
+          command: 'd="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"; f="$d/.agents/skills/captain-phil-mode/scripts/phil-hooks.mjs"; [ -f "$f" ] || f="$HOME/.agents/skills/captain-phil-mode/scripts/phil-hooks.mjs"; node "$f" stop'
 metadata:
   suite: captain-phil
   hand: all-hands
@@ -28,7 +29,7 @@ metadata:
 
 # Captain Phil mode
 
-Phil's working defaults for a whole session: a checklist for each action that calls the right skill, and two hooks that keep the checklists running.
+The suite's index and Phil's working defaults for a whole session: the shared rules every hand keeps, a map from each moment to the hand that takes it, a checklist for each action, and two hooks that keep the asking rules running.
 
 A design call loads `design-process`; anything that animates loads `motion`.
 
@@ -39,16 +40,15 @@ A design call loads `design-process`; anything that animates loads `motion`.
 - **In a design review, the merged taste outranks the copy a spec wrote.**
 - **Hue alone never carries a signal.** The rules are in [Colour](#colour).
 - **Load `unslop` or `decision-request` the first time a step calls it,** and apply it from context after that without loading it again.
+- **Work reaches a hand through its driver.** In a solo session you hold every hand: when the work reaches a moment in [The map](#the-map), load that hand's driver and follow it until the work leaves that hand. A hand's own session loads its driver from the start, and a moment its driver lists under Not mine goes to the hand named there.
 
 ## Steps
 
-Run these in order when the session opens, before the checklist below invokes `confirm-scope` or `gate`. Then run each checklist as its action comes up.
+Run these in order when the session opens, before the checklist below invokes `confirm-scope` or `gate`. Then run each checklist as its action comes up. How each harness runs the roll call and shows the greeting is in `references/harness/claude-code.md` and `references/harness/hermes.md`.
 
 ### 1. Roll call
 
-The roll call says who holds the helm. Run `node <this skill's folder>/scripts/roll-call.mjs` and read its answer.
-
-If that path doesn't exist, try `$CLAUDE_PROJECT_DIR/.claude/skills/captain-phil-mode/scripts/roll-call.mjs`, then `~/.claude/skills/captain-phil-mode/scripts/roll-call.mjs`. If none of them runs, or it prints nothing, treat the answer as unknown.
+The roll call says who holds the helm. Run `scripts/roll-call.mjs` from this skill's folder with node, and read its answer. If it doesn't run, or prints nothing, treat the answer as unknown.
 
 ### 2. The crew's voice
 
@@ -65,13 +65,33 @@ Open the session with one or two sentences in the voice of Captain Phil's crew, 
 
 Use the period words of the `crewman` skill, and none of the stage-pirate ones: no arr, ahoy, matey, me hearties or shiver me timbers. Then drop the voice, get down to business in plain English, and never raise the greeting again. Where the designer takes up the offer, or asks for the pirate talk at any point, invoke `crewman`.
 
+The greeting is for chat. Anything people at work read, such as a job's report, a commit or a pull request, stays plain and carries no greeting.
+
+## The map
+
+Each moment belongs to one hand. Its driver says what the hand owns, what it gets and hands on, what it borrows from other hands, and where it stops.
+
+| Moment | Hand | Driver |
+|:---|:---|:---|
+| Reading a request back, asking, correcting, reporting, finishing | all hands | this skill |
+| Starting a product, opening and closing a gate, filing and chasing jobs | first mate | `first-mate-mode` |
+| Turning an idea into a plan, a spike, scope drift, a workflow review | navigator | `navigator-mode` |
+| A design call, boards, the taste and its overrides, a theme, a new surface | designer | `designer-mode` |
+| Building a screen or a component, moving a prototype, comments, pull requests | builder | `builder-mode` |
+| A test plan, a review, a QA run, a design audit | reviewer | `reviewer-mode` |
+| Docs, design records, retiring old notes | scribe | `scribe-mode` |
+
+`verify-ui`, the proof that a screen rendered, belongs to all hands, so any hand runs it.
+
 ## The checklists
+
+A step that names another hand's skill runs through that hand: in a solo session load its driver and run the skill, and in a hand's own session pass the moment on as your driver's Not mine says.
 
 ### When the session opens
 
-1. Invoke `confirm-scope` where the request is prose describing a want. Invoke `gate` where it picks up a wrapped gate or a handoff.
+1. Invoke `confirm-scope` where the request is prose describing a want. Invoke `gate` (first mate) where it picks up a wrapped gate or a handoff.
 2. Plan in gates where the work is bigger than one, and size each gate to fit a 250k context window.
-3. Leave the review budget to `new-screen` § 2, step 5, which asks it as its own question after the nod, with a default the designer takes by saying "go". Where the work has no new screen, ask it once in those same words before the first `review-build`. Where the designer has named a budget, ask nothing.
+3. Leave the review budget to `new-screen` § 2, step 5 (builder), which asks it as its own question after the nod, with a default the designer takes by saying "go". Where the work has no new screen, ask it once in those same words before the first `review-build`. Where the designer has named a budget, ask nothing.
 
 ### Before asking the designer anything
 
@@ -94,8 +114,8 @@ Invoke `grill-me` before any other tool call. Its first step lists what counts a
 
 ### Before spawning an agent
 
-1. Set the model on every agent call. An agent with none runs on the session's model.
-2. Give Sonnet the building, the searching, the reading and the screenshots. Keep Opus for the interview, the spec, the plan and the review.
+1. Set the model tier on every agent call. An agent with none runs on the session's model.
+2. Give the fast tier the building, the searching, the reading and the screenshots. Keep the strong tier for the interview, the spec, the plan and the review. Each harness's reference names the model behind each tier.
 
 ### Before writing a memory
 
@@ -104,28 +124,28 @@ Route the correction by what it is, and write a memory only for the last row.
 | The correction is | It goes |
 |---|---|
 | A request for this task only | Nowhere |
-| How this repo works | The repo's agent instructions or a doc, through `write-doc` |
+| How this repo works | The repo's agent instructions or a doc, through `write-doc` (scribe) |
 | A taste call: how the designer wants things to look or read | An offer to write it as an entry (`references/overrides-format.md`) in the `taste` file, taking the case `references/captain-lookup.md` § Record into a `captain.json` slot matches |
 | How the designer works, in every project | The captain-phil suite: this skill or another one |
 | A fact about the machine that no repo file can hold | A memory |
 
 ### Before saying anything is done
 
-1. Invoke `wrap-gate` at a gate boundary, then stop and wait for the designer. It runs the three steps below itself.
+1. Invoke `wrap-gate` (first mate) at a gate boundary, then stop and wait for the designer. It runs the three steps below itself.
 2. Invoke `verify-ui` where anything that renders changed.
 3. Invoke `clean-done`.
 4. Invoke `work-report`. Hand back the one page or board that needs a decision, and give everything else a line saying it is done and carries no decision.
 
 ### Before running `git commit` or `gh pr create`
 
-1. Invoke `tidy-comments` where the diff adds or changes a code comment.
+1. Invoke `tidy-comments` (builder) where the diff adds or changes a code comment.
 2. Invoke `clean-done`.
 3. Invoke `unslop` on the commit message.
-4. Invoke `open-pr` where the work is being raised, and `unslop` the body before `gh pr create`.
+4. Invoke `open-pr` (builder) where the work is being raised, and `unslop` the body before `gh pr create`.
 
 ## The hooks
 
-Invoking this skill registers two hooks for the rest of the session. Both run `scripts/phil-hooks.mjs`, and `node scripts/phil-hooks.mjs test` runs its sample messages.
+Two hooks hold the asking rules for the rest of the session. Both run `scripts/phil-hooks.mjs`, and `node scripts/phil-hooks.mjs test` runs its sample messages. Which harness runs them, and how, is in its file under `references/harness/`.
 
 - **Before each reply:** a reminder of "Before asking the designer anything", plus a pointer to `grill-me` where the designer's message reads as a correction.
 - **After each reply:** a reply that asks the designer something goes back for a rewrite where it carries an em dash, asks two or more questions with no numbered list, names an issue by code, or ends on a caveat. A reply goes back at most once.
@@ -142,5 +162,7 @@ Invoking this skill registers two hooks for the rest of the session. Both run `s
 
 | You need | Read |
 |---|---|
+| How Claude Code runs the roll call, the greeting, the hooks, a driver and a tier | `references/harness/claude-code.md` |
+| How Hermes runs the same, in a hand bot and in a solo session | `references/harness/hermes.md` |
 | How an overrides entry names its rule, to record a taste call | `references/overrides-format.md` |
 | Where the brain is, and the `taste` slot's three states | `references/captain-lookup.md` |

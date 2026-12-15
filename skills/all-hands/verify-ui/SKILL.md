@@ -22,7 +22,7 @@ compatibility: >-
   rather than measured. Without verify.doc, the rules in references/measuring.md apply.
 metadata:
   suite: captain-phil
-  hand: reviewer
+  hand: all-hands
   host: [dev.start, dev.cwd, dev.url, dev.platform, verify.mcp, verify.probes, verify.doc, verify.agent, checks.typecheck]
   captain: [products]
 ---
