@@ -18,13 +18,13 @@ The bot is a Hermes profile made with `hermes profile create reviewer --no-skill
 
 ## Where jobs arrive
 
-A review job is a kanban card assigned to `reviewer`. The worker is a `hermes -p reviewer chat -q` run, so the auto-loaded card applies. The report goes back with `kanban_complete`: the summary opens with pass or fail, and the findings carry file and line.
+A review job is a kanban card assigned to `reviewer`. One gateway per host, run from the default profile, serves every hand bot and dispatches their cards; the bot has no gateway of its own. The worker is a `hermes -p reviewer chat -q` run, so the auto-loaded card applies. The report goes back with `kanban_complete`: the summary opens with pass or fail, and the findings carry file and line.
 
 ## The lock
 
 - The release folder belongs to an admin user and is read-only to the bots' macOS user, so no tool can write to a suite skill, `execute_code` included.
 - Every suite skill is locked with `hermes curator lock <skill>`, so `skill_manage`, `write_file`, `patch` and `terminal` refuse with a message the bot understands.
-- The profile's own `skills/` folder is empty and admin-owned, so the bot can't create a local skill that shadows a suite skill.
+- The profile's own `skills/` folder is empty and admin-owned, so the bot can't create a local skill that shadows a suite skill. Only the folder is the admin's: the lock record Hermes keeps inside it (`.usage.json`, its lock file and `.hub/`) stays with the bots' user, or the bot can't read its own locks.
 - `hermes -p reviewer captain-phil lock-check` checks all of this and exits non-zero on any miss.
 
 ## The hook
