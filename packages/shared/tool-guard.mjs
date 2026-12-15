@@ -75,7 +75,9 @@ export const PIRATE_WORDS = [
   "brethren of the coast",
 ];
 
-const PIRATE = new RegExp(`(?<![\\w'])(?:${PIRATE_WORDS.join("|")})(?![\\w'])`, "gi");
+// An apostrophe next to a word only stops a match inside a contraction ("o'ye",
+// "ye'll"). A quote mark is not part of the word, so 'Ahoy' in single quotes is read.
+const PIRATE = new RegExp(`(?<!\\w|\\w')(?:${PIRATE_WORDS.join("|")})(?!\\w|'\\w)`, "gi");
 
 // Every pirate word in a piece of text, in the order found. "ARR" in capitals is
 // the revenue acronym, not the voice, so it passes.

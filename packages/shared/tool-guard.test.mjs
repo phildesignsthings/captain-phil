@@ -145,6 +145,15 @@ test("a shell command that runs another interpreter is read whole", () => {
   assert.equal(verdict(term(`bash -c 'git commit -m "Plain"'`)).decision, "allow");
 });
 
+test("a word in single quotes is still read", () => {
+  assert.equal(verdict(term("git commit -m 'Ahoy, fixed'")).decision, "block");
+  assert.equal(verdict(term("gh pr create --title 'Avast' --body plain")).decision, "block");
+  const code = "import subprocess\nsubprocess.run(['git', 'commit', '-m', 'Ahoy'])";
+  assert.equal(verdict({ tool_name: "execute_code", args: { code } }).decision, "block");
+  assert.deepEqual(pirateWords("'Ahoy' and 'matey'"), ["Ahoy", "matey"]);
+  assert.deepEqual(pirateWords("o'ye ye'll"), []);
+});
+
 test("names and plain words that look close are allowed", () => {
   assert.deepEqual(pirateWords("Rodger the crewman can't stop; yarn, arrow, eyes, layer, ARR report"), []);
   assert.deepEqual(pirateWords("arrr"), ["arrr"]);

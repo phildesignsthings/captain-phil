@@ -61,6 +61,8 @@ class Hook(unittest.TestCase):
             ("process_manage", {"action": "submit", "session_id": "p1", "data": 'git commit -m "Ahoy, fixed it"'}),
             ("process_manage", {"action": "write", "session_id": "p1", "data": 'gh pr create --title Fix --body "Avast ye"\n'}),
             ("terminal", {"command": "bash -c 'git commit -m \"Ahoy\"'"}),
+            ("terminal", {"command": "git commit -m 'Ahoy, fixed'"}),
+            ("execute_code", {"code": "import subprocess\nsubprocess.run(['git', 'commit', '-m', 'Ahoy'])"}),
         ]
         for tool, args in calls:
             with self.subTest(tool=tool, args=args):
