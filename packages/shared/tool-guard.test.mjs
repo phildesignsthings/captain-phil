@@ -326,6 +326,69 @@ test("a commit inside a substitution, subshell, group or loop is read", () => {
   assert.deepEqual(pirateWords("Fix\\n\\nAhoy\\tmatey"), ["Ahoy", "matey"]);
 });
 
+test("a message that reaches the commit through a group, a subshell, another fd or a function's arguments is read", () => {
+  const dir = mkdtempSync(join(tmpdir(), "tool-guard-"));
+  try {
+    writeFileSync(join(dir, "msg.txt"), "Plain subject\n\nAhoy in the body\n");
+    writeFileSync(join(dir, "plain.txt"), "Plain subject\n");
+    const blocks = [
+      "{ git commit -F -; } < msg.txt",
+      "{ git commit -F - ; } 0< msg.txt",
+      "(git commit -F -) < msg.txt",
+      "( git commit -F - ) <msg.txt",
+      "cat msg.txt | (git commit -F -)",
+      "cat msg.txt | { git commit -F -; }",
+      "{ cat msg.txt; } | git commit -F -",
+      "(cat msg.txt) | git commit -F -",
+      "{ echo Fix; cat msg.txt; } | gh pr create --title Fix --body-file -",
+      "f() { git commit -F -; } < msg.txt; f",
+      'read -r -u 3 MSG 3< msg.txt; git commit -m "$MSG"',
+      'exec 3< msg.txt; read -u 3 MSG; git commit -m "$MSG"',
+      "git commit -F /dev/fd/3 3< msg.txt",
+      'function f() { git commit -m "$1"; }; f Ahoy',
+      'f() { git commit -m "$*"; }; f Fixed it Ahoy',
+      'f() { git commit -m "$@"; }\nf Ahoy',
+      'set -- Ahoy; git commit -m "$1"',
+      "cat msg.txt > new.txt; git commit -F new.txt",
+      "cp msg.txt new.txt && git commit -F new.txt",
+      "cat() { eval \"$1\"; }; cat 'git commit -m Ahoy'",
+      'echo() { eval "$*"; }; echo git commit -m Ahoy',
+      `LESSOPEN="|sh -c 'git commit -m Ahoy' %s" less msg.txt`,
+      'mapfile -t L < <(cat msg.txt); git commit -m "${L[2]}"',
+      "git commit -F <(cat msg.txt)",
+      'F=new.txt; echo Ahoy > "$F"; git commit -F new.txt',
+      'F=msg.txt; git commit -F "$F"',
+      'D=.; git commit -F "${D}/msg.txt"',
+    ];
+    for (const command of blocks) assert.equal(verdict(term(command, { workdir: dir })).decision, "block", command);
+    const passes = [
+      "{ git commit -F -; } < plain.txt",
+      "(git commit -F -) < plain.txt",
+      "cat plain.txt | (git commit -F -)",
+      "{ cat plain.txt; } | git commit -F -",
+      'read -r -u 3 MSG 3< plain.txt; git commit -m "$MSG"',
+      'function f() { git commit -m "$1"; }; f Fix',
+      "cat plain.txt > new.txt; git commit -F new.txt",
+      "cp plain.txt new.txt && git commit -F new.txt",
+      "{ echo Ahoy; } > notes.txt",
+      "cat msg.txt",
+      'F=plain.txt; git commit -F "$F"',
+      "git commit -F <(cat plain.txt)",
+    ];
+    for (const command of passes) assert.equal(verdict(term(command, { workdir: dir })).decision, "allow", command);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a commit among more groups than the guard can take apart is blocked", () => {
+  const groups = Array.from({ length: 20 }, () => "(echo a; echo b)").join(" | ");
+  const v = verdict(term(`${groups} | git commit -F -`));
+  assert.equal(v.decision, "block");
+  assert.match(v.reason, /more groups/);
+  assert.equal(verdict(term(`${groups} | wc -l`)).decision, "allow");
+});
+
 test("names and plain words that look close are allowed", () => {
   assert.deepEqual(pirateWords("Rodger the crewman can't stop; yarn, arrow, eyes, layer, ARR report"), []);
   assert.deepEqual(pirateWords("arrr"), ["arrr"]);
