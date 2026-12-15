@@ -100,6 +100,7 @@ function splitParts(command) {
   let cur = "";
   let quote = null;
   const heredocs = [];
+  let gtAt = -1; // where the last unquoted, unescaped `>` sits
   const src = String(command);
   const finish = (sep) => {
     out.push({ text: cur.trim(), sep });
@@ -158,6 +159,11 @@ function splitParts(command) {
       cur += c;
       continue;
     }
+    // `>|` writes a file even when noclobber is set; its `|` is not a pipe.
+    if (c === "|" && gtAt === i - 1) {
+      cur += c;
+      continue;
+    }
     if (c === "|" && src[i + 1] !== "|") {
       if (src[i + 1] === "&") i++;
       finish("|");
@@ -168,6 +174,7 @@ function splitParts(command) {
       finish(c);
       continue;
     }
+    if (c === ">") gtAt = i;
     cur += c;
   }
   finish(null);

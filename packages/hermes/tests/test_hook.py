@@ -112,6 +112,15 @@ class Hook(unittest.TestCase):
 
     def test_a_search_for_the_word_alone_passes(self):
         self.assertIsNone(hook.pre_tool_call("terminal", {"command": "git log --grep ahoy"}, "t1"))
+        # The command above never reaches Node: the prefilter wants git and commit.
+        # This one names both, far apart, so the guard itself has to let it through.
+        command = (
+            "git log --grep ahoy --format='%h %an %s' --since=2026-01-01 --until=2026-12-31"
+            " --no-merges -n 20; echo 'pick a commit from the list'"
+        )
+        with mock.patch.object(hook, "ask_guard", wraps=hook.ask_guard) as guard:
+            self.assertIsNone(hook.pre_tool_call("terminal", {"command": command}, "t1"))
+        guard.assert_called_once()
 
     def test_no_node_fails_closed(self):
         with mock.patch.object(hook, "node_binary", return_value=None):

@@ -271,6 +271,9 @@ test("a message that reaches the commit from a file or a loop is read", () => {
       "echo Ahoy > new.txt && git commit -F new.txt",
       "printf 'Fix\\n\\nAhoy' >> new.txt; git commit -F new.txt",
       "echo Ahoy | tee new.txt; git commit -F new.txt",
+      "echo Ahoy >| new.txt; git commit -F new.txt",
+      "echo Ahoy >|new.txt && git commit -F new.txt",
+      "echo Ahoy 1>| new.txt; git commit -F new.txt",
     ];
     for (const command of blocks) assert.equal(verdict(term(command, { workdir: dir })).decision, "block", command);
     const passes = [
@@ -279,6 +282,7 @@ test("a message that reaches the commit from a file or a loop is read", () => {
       'read -r MSG < plain.txt; git commit -m "$MSG"',
       'while read -r l; do git commit -m "$l"; done < plain.txt',
       "echo Fix > new.txt && git commit -F new.txt",
+      "echo Fix >| new.txt; git commit -F new.txt",
       "cat msg.txt | git commit -m Fix",
     ];
     for (const command of passes) assert.equal(verdict(term(command, { workdir: dir })).decision, "allow", command);
@@ -332,9 +336,10 @@ test("a Claude Code hook's input shape is read too", () => {
   assert.equal(v.decision, "block");
 });
 
-test("splitCommands keeps quoted separators and heredoc bodies with their command", () => {
+test("splitCommands keeps quoted separators, heredoc bodies and `>|` with their command", () => {
   assert.deepEqual(splitCommands('git commit -m "a; b && c" && echo x'), ['git commit -m "a; b && c"', "echo x"]);
   assert.deepEqual(splitCommands("cat <<EOF\nx; y\nEOF\nls"), ["cat <<EOF\nx; y\nEOF", "ls"]);
+  assert.deepEqual(splitCommands("echo a >| f.txt; echo b \\>| wc"), ["echo a >| f.txt", "echo b \\>", "wc"]);
 });
 
 test("the script blocks with exit 2 and the reason on stderr", () => {
