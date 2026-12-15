@@ -113,9 +113,10 @@ HERMES_OWNS_IN_SKILLS = frozenset({
 })
 
 # The lock record. `hermes curator lock` writes skills/.usage.json (docs: user-guide/features/curator,
-# "Locking a skill") and takes .usage.json.lock around each write; skills/.hub holds hub state when
-# there is any (docs: user-guide/features/curator). All three stay with the bots' user, or the bot
-# reads no locks. A lock makes the first two; .hub may be missing.
+# "Locking a skill") and takes .usage.json.lock around each write. The docs don't name the lock file;
+# Hermes' source does (1.0.3, tools/skill_usage.py:99-101, _usage_file_lock). skills/.hub holds hub
+# state when there is any (docs: user-guide/features/curator). All three stay with the bots' user, or
+# the bot reads no locks. A lock makes the first two; .hub may be missing.
 LOCK_RECORD = (".usage.json", ".usage.json.lock", ".hub")
 LOCK_RECORD_OPTIONAL = frozenset({".hub"})
 
