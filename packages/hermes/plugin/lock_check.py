@@ -60,6 +60,35 @@ def writable(path: Path) -> bool:
     return os.access(path, os.W_OK)
 
 
+# What Hermes itself writes into a profile's skills/ folder. The docs name six
+# (user-guide/features/skills, user-guide/features/curator); .usage.json.lock,
+# .curator_state and .locks are on every profile Hermes 1.0.3 makes.
+HERMES_OWNS_IN_SKILLS = frozenset({
+    ".usage.json", ".usage.json.lock", ".bundled_manifest", ".curator_ledger.jsonl",
+    ".curator_state", ".hub", ".locks", ".archive", ".curator_backups",
+})
+
+
+def skill_files_below(root: Path) -> list[str]:
+    """Every SKILL.md below root, dot folders and linked folders included, as Hermes finds them.
+
+    A folder this user can't read is listed too, since a skill could hide in it."""
+    found, seen = [], set()
+
+    def unreadable(error: OSError) -> None:
+        found.append(f"{Path(error.filename).relative_to(root).as_posix()} (unreadable)")
+
+    for dirpath, dirs, files in os.walk(root, followlinks=True, onerror=unreadable):
+        real = os.path.realpath(dirpath)
+        if real in seen:
+            dirs[:] = []
+            continue
+        seen.add(real)
+        if "SKILL.md" in files:
+            found.append(Path(dirpath).relative_to(root).as_posix())
+    return sorted(found)
+
+
 def overlay(base: dict, top: dict) -> dict:
     """The managed layer over the profile's config, leaf by leaf (docs: user-guide/managed-scope, "Precedence")."""
     out = {}
@@ -200,13 +229,19 @@ def run_checks(bot: Bot, status=None) -> list[Result]:
             f"{len(have)} files match {manifest.name}" if not problems and want else "; ".join(problems) or "empty manifest")
 
     # 3. The profile's own skills/ folder holds no skill, so nothing local shadows the suite.
-    #    Dot files are Hermes' own records (.usage.json holds the locks).
+    #    Hermes loads a SKILL.md from any folder below skills/, dot folders included, so
+    #    every SKILL.md fails, even one inside a folder Hermes owns. Beside that, the only
+    #    entries allowed are the ones Hermes writes there itself (.usage.json holds the locks).
     local = home / "skills"
     if not local.is_dir():
         add("local_skills_empty", False, f"{local} doesn't exist; Hermes would make a writable one")
     else:
-        entries = sorted(p.name for p in local.iterdir() if not p.name.startswith("."))
-        add("local_skills_empty", not entries, "empty" if not entries else f"holds {short(entries)}")
+        entries = sorted(p.name for p in local.iterdir() if p.name not in HERMES_OWNS_IN_SKILLS)
+        skills = skill_files_below(local)
+        problems = [f"holds {short(entries)}" if entries else "",
+                    f"SKILL.md in {short(skills)}" if skills else ""]
+        problems = [p for p in problems if p]
+        add("local_skills_empty", not problems, "; ".join(problems) or "empty")
 
     # 4. ...and the running user can't write to it.
     if not local.is_dir():

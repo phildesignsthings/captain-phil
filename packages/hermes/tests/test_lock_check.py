@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import getpass
 import io
+import os
 import plistlib
 import shutil
 import subprocess
@@ -142,6 +143,59 @@ class LockCheck(unittest.TestCase):
         (local / "review-build" / "SKILL.md").write_text("---\nname: review-build\n---\n", encoding="utf-8")
         make_readonly(local)
         self.assertOnlyMiss("local_skills_empty")
+
+    def plant(self, *parts):
+        local = self.w.home / "skills"
+        make_writable(local)
+        folder = local.joinpath(*parts)
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "SKILL.md").write_text(f"---\nname: {parts[-1]}\n---\n", encoding="utf-8")
+        make_readonly(local)
+
+    def test_local_skills_empty_sees_a_skill_in_a_dot_folder(self):
+        # Hermes loads skills/.cache/review-build as a local skill that shadows the suite's.
+        self.plant(".cache", "review-build")
+        self.assertOnlyMiss("local_skills_empty")
+
+    def test_local_skills_empty_sees_a_skill_inside_a_folder_hermes_owns(self):
+        for owned in (".hub", ".archive"):
+            with self.subTest(owned=owned):
+                self.w.close()
+                self.w = World()
+                self.plant(owned, "review-build")
+                self.assertOnlyMiss("local_skills_empty")
+
+    def test_local_skills_empty_names_an_unknown_dot_entry(self):
+        local = self.w.home / "skills"
+        make_writable(local)
+        (local / ".cache").mkdir()
+        make_readonly(local)
+        self.assertOnlyMiss("local_skills_empty")
+        self.assertIn(".cache", self.w.run()["local_skills_empty"].detail)
+
+    def test_local_skills_empty_names_a_folder_it_cant_read(self):
+        local = self.w.home / "skills"
+        make_writable(local)
+        (local / ".hub").mkdir()
+        os.chmod(local / ".hub", 0)
+        make_readonly(local)
+        try:
+            self.assertOnlyMiss("local_skills_empty")
+            self.assertIn(".hub (unreadable)", self.w.run()["local_skills_empty"].detail)
+        finally:
+            os.chmod(local / ".hub", 0o700)
+
+    def test_local_skills_empty_skips_what_hermes_writes_there(self):
+        local = self.w.home / "skills"
+        make_writable(local)
+        for name in (".usage.json.lock", ".bundled_manifest", ".curator_ledger.jsonl", ".curator_state"):
+            (local / name).write_text("", encoding="utf-8")
+        for name in (".hub/quarantine", ".hub/index-cache", ".locks", ".archive", ".curator_backups"):
+            (local / name).mkdir(parents=True)
+        (local / ".hub" / "lock.json").write_text("{}", encoding="utf-8")
+        (local / ".locks" / "ledger.lock").write_text("", encoding="utf-8")
+        make_readonly(local)
+        self.assertEqual(self.w.misses(), [])
 
     def test_local_skills_readonly(self):
         make_writable(self.w.home / "skills")
