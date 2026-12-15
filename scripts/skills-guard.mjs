@@ -88,12 +88,24 @@ const HARNESS_PENDING = new Map([
   ["crewman", "gate 4a moves its roll-call fallbacks and hooks into references/harness/"],
   ["start-project", "gate 4a moves its plugin lookup into references/harness/"],
   ["wrap-gate", "gate 4a: scripts/check-baseline.mjs reads the captain.json pointer and the legacy baseline from .claude/"],
-  ["audit-design", "gate 4a: \"launch a general-purpose agent\" becomes a fresh subagent"],
+  [
+    "audit-design",
+    "gate 4a: \"launch a general-purpose agent\" becomes a fresh subagent, and scripts/score.mjs:343 " +
+      "stops naming the .claude/skills link in its main-module comment",
+  ],
   ["tidy-comments", "gate 4a: \"launch a general-purpose agent\" becomes a fresh subagent"],
   ["verify-ui", "gate 4a writes a Hermes version of its prober agent"],
-  ["run-spike", "gate 4a writes a hook-logger recipe per harness"],
+  [
+    "run-spike",
+    "gate 4a writes a hook-logger recipe per harness, and scripts/run-case.mjs:78 stops naming the " +
+      ".claude/skills link in its main-module comment",
+  ],
   ["review-build", "gate 4b: the reviewer's lane and lock give the independence in Hermes"],
-  ["workflow-reflection", "gate 4b writes a transcript reader per harness"],
+  [
+    "workflow-reflection",
+    "gate 4b writes a transcript reader per harness, scripts/digest.mjs:130's read of the agent tool's " +
+      "subagent_type among them",
+  ],
 ]);
 const DRIVERS_PENDING = new Map();
 // Keyed `<skill> calls <skill>`.
@@ -1092,16 +1104,18 @@ function checkBorrows() {
 
 /*
   A skill says what to do in plain words, and how one harness does it lives in
-  the skill's references/harness/<harness>.md. So every file in a skill, its
-  scripts and assets as well as its markdown, fails when it names one
-  harness's folders, variables or tools, outside references/harness/.
-  Frontmatter and fences count: a fenced `claude -p` is a command the skill
-  runs. A script that builds the path, `join(home, ".claude")` or
-  `home + "/.claude"`, names the folder as surely as `~/.claude` does. A skill
+  the skill's references/harness/<harness>.md. So every markdown file in a
+  skill, and every other file there that holds no NUL byte, its scripts and
+  assets included, fails when it names one harness's folders, variables or
+  tools, outside references/harness/. A file holding a NUL byte that isn't
+  markdown is binary, and is skipped. Frontmatter and fences count: a fenced
+  `claude -p` is a command the skill runs. A script that builds the path,
+  `join(home, ".claude")`, `home + "/.claude"` or `${home}/.claude` in a
+  template literal, names the folder as surely as `~/.claude` does. A skill
   that still does is listed in HARNESS_PENDING with the gate that moves it.
 */
 const HARNESS_PATTERNS = [
-  [/(?:~|\$HOME|\$\{HOME\})\/\.claude\b/, "Claude Code's home folder"],
+  [/(?:~|\$HOME|\$\{[^}]*\})\/\.claude\b/, "Claude Code's home folder"],
   [/(?<![\w~}])\.claude\//, "a Claude Code project folder"],
   [/(?<=["']\/?)\.claude(?![\w-])/, "a Claude Code folder, named in a string"],
   [/\bCLAUDE_PROJECT_DIR\b/, "a Claude Code variable"],
@@ -1109,7 +1123,7 @@ const HARNESS_PATTERNS = [
   [/\b(?:Agent|Task) tool\b|\bsubagent_type\b|\bgeneral-purpose agent\b/i, "Claude Code's agent tool"],
   [/^tools:\s*.*\b(?:Bash|Read|Write|Edit|Grep|Glob)\b/m, "a Claude Code agent file's tool list"],
   [/\b(?:delegate_task|execute_code|skill_manage|skill_view)\b/, "a Hermes tool"],
-  [/(?:~|\$HOME|\$\{HOME\})\/\.hermes\b|\bHERMES_HOME\b/, "Hermes's home folder"],
+  [/(?:~|\$HOME|\$\{[^}]*\})\/\.hermes\b|\bHERMES_HOME\b/, "Hermes's home folder"],
   [/(?<=["']\/?)\.hermes(?![\w-])/, "Hermes's home folder, named in a string"],
 ];
 
@@ -1251,6 +1265,9 @@ const SELFTEST = [
   { check: "harness", fixture: "harness-script", fails: true, expect: "scripts/find-brain.mjs:7" },
   { check: "harness", fixture: "harness-string-path", fails: true, expect: "scripts/find-brain.mjs:7" },
   { check: "harness", fixture: "harness-hermes-string", fails: true, expect: "scripts/find-brain.py:6" },
+  { check: "harness", fixture: "harness-hermes-slash", fails: true, expect: "scripts/find-brain.mjs:7" },
+  { check: "harness", fixture: "harness-template-path", fails: true, expect: "scripts/find-brain.mjs:7" },
+  { check: "harness", fixture: "harness-hermes-template", fails: true, expect: "scripts/find-brain.mjs:7" },
   { check: "harness", fixture: "harness-nul", fails: true, expect: "references/notes.md:1", build: nulReference, as: "with a NUL byte in a reference" },
   { check: "driver-shape", fixture: "driver-shape", fails: true, expect: "holds its parts as" },
   { check: "smoke", fixture: "smoke", fails: false, expect: "owes a smoke test" },
