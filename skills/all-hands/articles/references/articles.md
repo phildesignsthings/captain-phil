@@ -24,6 +24,7 @@ Each heading is the moment a skill runs. Opening, Asking, Correcting, Finishing 
 | Skill | What it does |
 |:---|:---|
 | `captain-phil-mode` | Turns on the checklists that call the right skill at each moment of a session |
+| `reviewer-mode` | The reviewer's role card: what it owns, what it gets and hands on, what it borrows, and where it stops |
 | `taste-grill` | Asks where your taste differs from the default, one question at a time, and writes your overrides |
 | `articles` | Answers what the suite is, what a skill does, and where to start |
 | `crewman` | Talks to you as Rodger, a pirate of the crew in 1716. Code and commands stay plain |
@@ -156,7 +157,7 @@ Each skill belongs to one hand, the member of the crew who runs it, tagged as `m
 - **navigator**: run-spike, drift-check, workflow-reflection, plan-it
 - **designer**: paper, get-creative, ingest-theme, new-surface, taste-grill, design-process, design-start, design-data, design-delight, design-systems, design-copy, design-practice, motion
 - **builder**: new-screen, add-primitive, receive-prototype, tidy-comments, open-pr, house-style
-- **reviewer**: verify-ui, audit-design, test-plan, review-build, qa-run, design-checks
+- **reviewer**: reviewer-mode, verify-ui, audit-design, test-plan, review-build, qa-run, design-checks
 - **scribe**: write-doc, record-design, freeze-memory
 
 ## Keeping the suite current

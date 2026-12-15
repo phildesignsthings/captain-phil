@@ -1,0 +1,32 @@
+---
+house_style: true
+---
+
+# The reviewer in Hermes
+
+How the reviewer bot gets its lane in Hermes. The card itself stays harness-free; this file holds the Hermes specifics.
+
+## How the bot is built
+
+The bot is a Hermes profile made with `hermes profile create reviewer --no-skills`, so it starts with no bundled skills. The Captain Phil plugin's `hermes -p reviewer captain-phil setup-bot reviewer` reads this skill's `metadata.borrows` and `metadata.model` and writes the profile's `config.yaml`:
+
+- `skills.external_dirs` lists the release's `skills/all-hands`, `skills/reviewer` and `skills/designer` folders. The designer's folder is there only for the borrows.
+- `skills.disabled` lists every skill in the designer's folder that isn't borrowed, so `skill_view` refuses them by name.
+- `skills.auto_load` is `captain-phil-mode` and `reviewer-mode`, so this card loads in every session, kanban workers included.
+- The write gates (`skills.write_approval`, `memory.write_approval`) stage any skill or memory change for a person to approve, and the nudges and the background review are off.
+- `model.default` comes from the tier map in the plugin's `tiers.json`. Strong maps to the bigger model.
+
+## Where jobs arrive
+
+A review job is a kanban card assigned to `reviewer`. The worker is a `hermes -p reviewer chat -q` run, so the auto-loaded card applies. The report goes back with `kanban_complete`: the summary opens with pass or fail, and the findings carry file and line.
+
+## The lock
+
+- The release folder belongs to an admin user and is read-only to the bots' macOS user, so no tool can write to a suite skill, `execute_code` included.
+- Every suite skill is locked with `hermes curator lock <skill>`, so `skill_manage`, `write_file`, `patch` and `terminal` refuse with a message the bot understands.
+- The profile's own `skills/` folder is empty and admin-owned, so the bot can't create a local skill that shadows a suite skill.
+- `hermes -p reviewer captain-phil lock-check` checks all of this and exits non-zero on any miss.
+
+## The hook
+
+The plugin's one `pre_tool_call` hook blocks pirate words in `git commit` and `gh pr create` text. It is the only rule the hook holds; file permissions and the managed scope do the locking.

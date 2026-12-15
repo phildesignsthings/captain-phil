@@ -77,6 +77,7 @@ Each row is a moment in a session and the skill that runs then. For more detail,
 | Moment | Skill | What it does |
 |:---|:---|:---|
 | Switching on | `captain-phil-mode` | Turns on the checklists that call the right skill at each moment of a session |
+| | `reviewer-mode` | The reviewer's role card: what it owns, what it gets and hands on, what it borrows, and where it stops |
 | | `taste-grill` | Asks where your taste differs from the default, one question at a time, and writes your overrides |
 | | `articles` | Answers what the suite is, what a skill does, and where to start |
 | | `crewman` | Talks to you as Rodger, a pirate of the crew in 1716. Code and commands stay plain |
