@@ -24,4 +24,4 @@ Add the repo's browser-driving server under an `mcpServers:` key in that frontma
 
 ## Starting it
 
-Call the Agent tool with `subagent_type: ui-prober` and the route to measure as the `prompt`. Leave `run_in_background` unset, so its return is the tool result.
+Call the Agent tool with `subagent_type: ui-prober` and the route to measure as the `prompt`. Set `run_in_background: false`, so its return is the tool result. Left unset, Claude Code 2.1.341 ran a sub-agent in the background.

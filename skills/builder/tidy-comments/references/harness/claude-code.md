@@ -8,7 +8,7 @@ How Claude Code runs step 3's sub-agent. The skill itself stays harness-free; th
 
 ## Starting the sub-agent
 
-Call the Agent tool once, with `subagent_type: general-purpose` and `agent.md`'s prompt as the whole `prompt`, its two inputs filled in. Leave `run_in_background` unset, so the call returns only when the sub-agent has finished, and its return is the tool result.
+Call the Agent tool once, with `subagent_type: general-purpose` and `agent.md`'s prompt as the whole `prompt`, its two inputs filled in. Set `run_in_background: false`, so the call returns only when the sub-agent has finished, and its return is the tool result. Left unset, Claude Code 2.1.341 ran a sub-agent in the background.
 
 The sub-agent starts with none of this session's context, so the prompt is all it knows. It loads `unslop` and `write-doc` itself with the Skill tool, as the prompt says.
 

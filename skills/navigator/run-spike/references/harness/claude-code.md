@@ -39,6 +39,10 @@ Add a `PostToolUse` hook to the scratch repo's `.claude/settings.json` that runs
 }
 ```
 
+Where the session building the rig can't write into the scratch repo's `.claude/` folder, as a headless session can't without a prompt, put the same JSON in the spike folder and pass it to the worker with `--settings <file>`. Both ways logged the worker's tool calls, each with its session id, on Claude Code 2.1.341.
+
+`PostToolUse` fires only for a call that succeeded. On 2.1.341 a Bash call that failed left no line in the log, so the log undercounts a case's tool calls by its failures. Count calls from the stream, and use the log for which session made them.
+
 ## Where the operator's setup leaks in
 
 - **User-level skills load before the scratch repo's.** A stub skill in the scratch repo's `.claude/skills/` loses to a skill of the same name under `~/.claude/skills/`. Read the `Skill` tool results in the stream to see which copy ran.
