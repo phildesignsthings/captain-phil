@@ -154,6 +154,103 @@ test("a word in single quotes is still read", () => {
   assert.deepEqual(pirateWords("o'ye ye'll"), []);
 });
 
+test("a possessive is still the word", () => {
+  assert.equal(verdict(term(`git commit -m "Matey's fix"`)).decision, "block");
+  assert.equal(verdict(term(`gh pr create --title "The landlubber's guide" --body x`)).decision, "block");
+  assert.deepEqual(pirateWords("Matey's fix, the buccaneers' cut"), ["Matey", "buccaneers"]);
+  assert.deepEqual(pirateWords("o'ye ye'll ye've"), []);
+});
+
+test("a message piped into the commit is read", () => {
+  assert.equal(verdict(term("echo Ahoy | git commit -F -")).decision, "block");
+  assert.equal(verdict(term(`printf 'Fix\\n\\nAhoy\\n' | git commit -F -`)).decision, "block");
+  assert.equal(verdict(term("echo Avast | gh pr create --title Fix --body-file -")).decision, "block");
+  assert.equal(verdict(term("echo Ahoy | git commit --file=/dev/stdin")).decision, "block");
+  assert.equal(verdict(term("echo Ahoy | xargs git commit -m")).decision, "block");
+  assert.equal(verdict(term(`printf 'git commit -m Ahoy' | bash`)).decision, "block");
+  assert.equal(verdict(term("echo Fix | git commit -F -")).decision, "allow");
+  assert.equal(verdict(term('echo Ahoy | git commit -m "Fix totals"')).decision, "allow");
+  assert.equal(verdict(term('echo Ahoy | grep -c A && git commit -F - <<<"Fix"')).decision, "allow");
+});
+
+test("a message file redirected into the commit is read", () => {
+  const dir = mkdtempSync(join(tmpdir(), "tool-guard-"));
+  try {
+    writeFileSync(join(dir, "msg.txt"), "Plain subject\n\nAhoy in the body\n");
+    writeFileSync(join(dir, "plain.txt"), "Plain subject\n");
+    writeFileSync(join(dir, "template.txt"), "Avast, a template\n");
+    assert.equal(verdict(term("git commit -F - < msg.txt", { workdir: dir })).decision, "block");
+    assert.equal(verdict(term("git commit -F - <msg.txt", { workdir: dir })).decision, "block");
+    assert.equal(verdict(term("git commit -t template.txt", { workdir: dir })).decision, "block");
+    assert.equal(verdict(term("git commit -F - < plain.txt", { workdir: dir })).decision, "allow");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a message held in a shell variable is read", () => {
+  assert.equal(verdict(term('MSG=Ahoy; git commit -m "$MSG"')).decision, "block");
+  assert.equal(verdict(term('MSG="Fix totals, matey"\ngit commit -m "${MSG}"')).decision, "block");
+  assert.equal(verdict(term('export TITLE=Avast && gh pr create --title "$TITLE" --body x')).decision, "block");
+  assert.equal(verdict(term('A=Ahoy; B="$A, fixed"; git commit -m "$B"')).decision, "block");
+  assert.equal(verdict(term('read -r MSG <<< "Ahoy"; git commit -m "$MSG"')).decision, "block");
+  assert.equal(verdict(term('MSG=Ahoy; echo "$MSG" | git commit -F -')).decision, "block");
+  assert.equal(verdict(term('MSG="Fix totals"; git commit -m "$MSG"')).decision, "allow");
+  assert.equal(verdict(term('MSG=Ahoy; git commit -m "Fix totals"')).decision, "allow");
+  assert.equal(verdict(term('MSG=Ahoy; echo "$MSG"')).decision, "allow");
+});
+
+test("a read-only command that only names a commit passes", () => {
+  const passes = [
+    "git log --grep commit --grep ahoy",
+    "git log --oneline -S 'git commit -m ahoy'",
+    "git show HEAD -- 'notes/git-commit-ahoy.md'",
+    "git diff HEAD~1 -- notes/git-commit-ahoy.md",
+    "git grep -n 'git commit.*ahoy'",
+    "git blame notes/git-commit-ahoy.md",
+    "sed -i '' 's/Ahoy/Hello/' notes/git-commit.md",
+    'python3 lint.py --cmd "git commit" --word ahoy',
+    'node scripts/check.mjs --cmd "git commit" --word avast',
+    'gh pr view 5 --json body --jq ".body" # gh pr create said ahoy',
+  ];
+  for (const command of passes) assert.equal(verdict(term(command)).decision, "allow", command);
+});
+
+test("a command that runs a commit is still read, however it is wrapped", () => {
+  const blocks = [
+    `timeout 5 bash -c 'git commit -m "Ahoy"'`,
+    "find . -name x -exec git commit -m Ahoy {} +",
+    "env GIT_EDITOR=true git commit -m Ahoy",
+    "nice -n 5 git commit -m Ahoy",
+    "/usr/lib/git-core/git-commit -m Ahoy",
+    `git -c core.pager='git commit -m Ahoy' log`,
+    `git rebase -x 'git commit --amend -m Ahoy' HEAD~1`,
+    `git -c alias.ci=commit ci -m Ahoy`,
+    `ssh build 'git commit -m Ahoy'`,
+    `eval 'git commit -m Ahoy'`,
+    `node -e "require('child_process').execSync('git commit -m Ahoy')"`,
+    "python3 <<'PY'\nimport os\nos.system('git commit -m Ahoy')\nPY",
+  ];
+  for (const command of blocks) assert.equal(verdict(term(command)).decision, "block", command);
+});
+
+test("a commit inside a substitution, subshell, group or loop is read", () => {
+  const blocks = [
+    "echo $(git commit -m Ahoy)",
+    'echo "`git commit -m Ahoy`"',
+    'x=$(git commit -m "Ahoy")',
+    "(cd repo && git commit -m Ahoy)",
+    "{ git commit -m Ahoy; }",
+    "if git commit -m Ahoy; then echo ok; fi",
+    'for m in Ahoy; do git commit -m "$m"; done',
+    `gh pr create --title Fix --body "$(printf 'Fix\\nAvast')"`,
+  ];
+  for (const command of blocks) assert.equal(verdict(term(command)).decision, "block", command);
+  assert.equal(verdict(term("echo '$(git commit -m Ahoy)'")).decision, "allow");
+  assert.equal(verdict(term("node --test packages/shared/ # git commit ahoy cases")).decision, "allow");
+  assert.deepEqual(pirateWords("Fix\\n\\nAhoy\\tmatey"), ["Ahoy", "matey"]);
+});
+
 test("names and plain words that look close are allowed", () => {
   assert.deepEqual(pirateWords("Rodger the crewman can't stop; yarn, arrow, eyes, layer, ARR report"), []);
   assert.deepEqual(pirateWords("arrr"), ["arrr"]);

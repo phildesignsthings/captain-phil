@@ -84,6 +84,25 @@ class Hook(unittest.TestCase):
             with self.subTest(tool=tool):
                 self.assertIsNone(hook.pre_tool_call(tool, {"content": text, "nested": {"body": text}}, "t1"))
 
+    def test_a_message_that_reaches_the_commit_another_way_is_read(self):
+        for command in (
+            "git commit -m \"Matey's fix\"",
+            "echo Ahoy | git commit -F -",
+            "printf 'Fix\\n\\nAhoy\\n' | git commit -F -",
+            'MSG=Ahoy; git commit -m "$MSG"',
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(hook.pre_tool_call("terminal", {"command": command}, "t1")["action"], "block")
+
+    def test_a_read_only_command_that_names_a_commit_passes(self):
+        for command in (
+            "git log --grep commit --grep ahoy",
+            "sed -i '' 's/Ahoy/Hello/' notes/git-commit.md",
+            'python3 lint.py --cmd "git commit" --word ahoy',
+        ):
+            with self.subTest(command=command):
+                self.assertIsNone(hook.pre_tool_call("terminal", {"command": command}, "t1"))
+
     def test_no_node_fails_closed(self):
         with mock.patch.object(hook, "node_binary", return_value=None):
             out = hook.pre_tool_call("terminal", {"command": 'git commit -m "plain"'}, "t1")
