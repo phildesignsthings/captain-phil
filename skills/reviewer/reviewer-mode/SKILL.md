@@ -3,8 +3,7 @@ name: reviewer-mode
 description: >-
   The reviewer's role card: the skills the reviewer owns and when each runs, what work reaches it
   and in what shape, what it hands on, the skills it borrows from the designer, the moments it
-  passes to other hands, its hard stops, and the model tier it runs on. A draft driver for the
-  reviewer hand.
+  passes to other hands, its hard stops, and the model tier it runs on.
 when_to_use: >-
   Use when a session or a bot takes the reviewer's seat: at the start of every reviewer session,
   when a review, a test plan or a QA pass arrives, or when the work reaches a moment that might
@@ -29,9 +28,10 @@ This card has seven parts, in a fixed order: Mine, Gets, Hands on, Borrows, Not 
 | `test-plan` | Before a build starts, to write one measurable pass line per behaviour the plan promises |
 | `review-build` | When a commit or a pull request is ready, to read the diff cold against its test plan |
 | `qa-run` | When a running build needs its flows walked against the test plan |
-| `verify-ui` | When a change has to be proven on screen, inside `qa-run` or on its own |
 | `audit-design` | When a designed surface needs a score against the product record |
 | `design-checks` | On every design read, and before showing anyone anything |
+
+`verify-ui` belongs to all hands. The reviewer runs it inside `qa-run`, or on its own when a change has to be proven on screen.
 
 ## Gets
 

@@ -79,9 +79,14 @@ class RealDriver(unittest.TestCase):
         self.assertIs(self.cfg["kanban"]["dispatch_in_gateway"], True)
         self.assertNotIn("owns_dispatcher", setup_bot.expected_config.__code__.co_varnames)
 
-    def test_no_driver_is_an_error(self):
-        with self.assertRaises(setup_bot.SetupError):
-            setup_bot.expected_config(REPO, "first-mate")
+    def test_every_hand_drives_a_config(self):
+        tiers = setup_bot.load_tiers()
+        want = {"first-mate": "strong", "navigator": "strong", "designer": "strong", "builder": "fast", "reviewer": "strong", "scribe": "fast"}
+        for hand, tier in want.items():
+            with self.subTest(hand=hand):
+                cfg = setup_bot.expected_config(REPO, hand)
+                self.assertEqual(cfg["model"]["default"], tiers[tier])
+                self.assertEqual(cfg["skills"]["auto_load"], ["captain-phil-mode", f"{hand}-mode"])
 
 
 class DriverErrors(unittest.TestCase):
@@ -93,6 +98,11 @@ class DriverErrors(unittest.TestCase):
 
     def tearDown(self):
         self.tmp.cleanup()
+
+    def test_no_driver_is_an_error(self):
+        write_skill(self.root, "first-mate", "gate")
+        with self.assertRaises(setup_bot.SetupError):
+            setup_bot.expected_config(self.root, "first-mate")
 
     def test_a_borrow_the_release_lacks(self):
         write_skill(self.root, "reviewer", "reviewer-mode", {"borrows": "[design-nope]", "model": "strong"})
