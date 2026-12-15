@@ -15,8 +15,8 @@
 //                        rules from skills/scribe/write-doc/scripts/house-style.mjs
 //
 // The smoke reminder reads the branch's diff and never fails the run.
-// `npm run guard:selftest` runs each of the four newest checks on a fixture in
-// scripts/guard-fixtures/ that must trip it.
+// `npm run guard:selftest` runs the borrow, harness, driver-shape and smoke checks
+// on the fixtures in scripts/guard-fixtures/ that must trip them.
 //
 // Nothing here reads a consuming repo. A rule about how an installed skill
 // behaves belongs in that skill's own body, because this script never runs there.
@@ -1105,24 +1105,25 @@ function checkBorrows() {
   scripts and assets as well as its markdown, fails when it names one
   harness's folders, variables or tools, outside references/harness/.
   Frontmatter and fences count: a fenced `claude -p` is a command the skill
-  runs. A script that builds the path, `join(home, ".claude")`, names the
-  folder as surely as `~/.claude` does. A skill that still does is listed in
-  HARNESS_PENDING with the gate that moves it.
+  runs. A script that builds the path, `join(home, ".claude")` or
+  `home + "/.claude"`, names the folder as surely as `~/.claude` does. A skill
+  that still does is listed in HARNESS_PENDING with the gate that moves it.
 */
 const HARNESS_PATTERNS = [
   [/(?:~|\$HOME|\$\{HOME\})\/\.claude\b/, "Claude Code's home folder"],
   [/(?<![\w~}])\.claude\//, "a Claude Code project folder"],
-  [/(?<=["'])\.claude(?=["'])/, "a Claude Code folder, named in a string"],
+  [/(?<=["']\/?)\.claude(?![\w-])/, "a Claude Code folder, named in a string"],
   [/\bCLAUDE_PROJECT_DIR\b/, "a Claude Code variable"],
   [/\bclaude -p\b/, "a headless Claude Code run"],
   [/\b(?:Agent|Task) tool\b|\bsubagent_type\b|\bgeneral-purpose agent\b/i, "Claude Code's agent tool"],
   [/^tools:\s*.*\b(?:Bash|Read|Write|Edit|Grep|Glob)\b/m, "a Claude Code agent file's tool list"],
   [/\b(?:delegate_task|execute_code|skill_manage|skill_view)\b/, "a Hermes tool"],
   [/(?:~|\$HOME|\$\{HOME\})\/\.hermes\b|\bHERMES_HOME\b/, "Hermes's home folder"],
-  [/(?<=["'])\.hermes(?=["'])/, "Hermes's home folder, named in a string"],
+  [/(?<=["']\/?)\.hermes(?![\w-])/, "Hermes's home folder, named in a string"],
 ];
 
-// Every file under a skill folder. A file holding a NUL byte is binary, and has no text to name a harness in.
+// Every file under a skill folder. A markdown file is read whatever it holds. Any other file
+// holding a NUL byte is binary, and has no text to name a harness in.
 function textFilesUnder(dir) {
   const out = [];
   const walk = (d) => {
@@ -1130,7 +1131,7 @@ function textFilesUnder(dir) {
       if (name === "node_modules" || name === ".git") continue;
       const p = join(d, name);
       if (statSync(p).isDirectory()) walk(p);
-      else if (!readFileSync(p).includes(0)) out.push(p);
+      else if (name.endsWith(".md") || !readFileSync(p).includes(0)) out.push(p);
     }
   };
   if (existsSync(dir)) walk(dir);
@@ -1257,6 +1258,9 @@ const SELFTEST = [
   { check: "borrow", fixture: "borrow-sentence", fails: true, expect: "calls `new-screen` (line 13)" },
   { check: "harness", fixture: "harness", fails: true, expect: "names one harness's tools or folders" },
   { check: "harness", fixture: "harness-script", fails: true, expect: "scripts/find-brain.mjs:7" },
+  { check: "harness", fixture: "harness-string-path", fails: true, expect: "scripts/find-brain.mjs:7" },
+  { check: "harness", fixture: "harness-hermes-string", fails: true, expect: "scripts/find-brain.py:6" },
+  { check: "harness", fixture: "harness-nul", fails: true, expect: "references/notes.md:1", build: nulReference, as: "with a NUL byte in a reference" },
   { check: "driver-shape", fixture: "driver-shape", fails: true, expect: "holds its parts as" },
   { check: "smoke", fixture: "smoke", fails: false, expect: "owes a smoke test" },
   { check: "smoke", fixture: "smoke", fails: false, expect: "owes a smoke test", build: largeDiff, as: "as a git repo with a diff over 1 MB" },
@@ -1282,6 +1286,18 @@ function largeDiff(tmp) {
   writeFileSync(skill, readFileSync(skill, "utf8") + step.repeat(20_000));
   git("commit", "-qam", "a step list over 1 MB");
   return { GUARD_BASE: "HEAD~1" };
+}
+
+/*
+  Adds a reference that names Claude Code's home folder and holds a NUL byte.
+  The byte is written here, so no file in the repo carries one. A markdown file
+  is read whatever it holds.
+*/
+function nulReference(tmp) {
+  const refs = join(tmp, "skills", "reviewer", "audit-design", "references");
+  mkdirSync(refs, { recursive: true });
+  writeFileSync(join(refs, "notes.md"), "Read ~/.claude/settings.json first.\n\0\n");
+  return {};
 }
 
 function copyFixture(from, to) {
