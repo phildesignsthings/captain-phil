@@ -19,19 +19,21 @@ from support import lock_check, make_readonly, make_writable, setup_bot, write_s
 from hermes_yaml import safe_dump, safe_load  # noqa: E402
 
 HAND = "reviewer"
+ADMIN_UID = 0  # who owns the profile's skills/ folder on a locked bot: root, never the bots' user
 
 
 class World:
-    """A locked reviewer bot in a temp folder: release, profile, managed scope and launcher."""
+    """A locked reviewer bot in a temp folder: release, profiles, managed scope and launcher."""
 
     def __init__(self):
         self.tmp = tempfile.mkdtemp(prefix="lock-check-")
         root = Path(self.tmp)
         self.release = root / "release"
-        self.home = root / "home"
+        self.root = root / "hermes"
+        self.home = self.root / "profiles" / HAND
         self.managed = root / "policy"
         self.daemons = root / "LaunchDaemons"
-        self.launcher = self.daemons / f"{setup_bot.launcher_label(HAND)}.plist"
+        self.launcher = self.daemons / f"{setup_bot.launcher_label()}.plist"
         self.user = getpass.getuser()
 
         write_skill(self.release, "all-hands", "captain-phil-mode")
@@ -42,24 +44,36 @@ class World:
         write_skill(self.release, "builder", "new-screen")
         subprocess.run(["sh", "-c", setup_bot.MANIFEST_COMMAND], cwd=self.release, check=True)
 
-        self.expected = setup_bot.expected_config(self.release, HAND, owns_dispatcher=True)
-        self.home.mkdir()
+        self.expected = setup_bot.expected_config(self.release, HAND)
+        self.home.mkdir(parents=True)
         setup_bot.write_profile_config(self.home, self.expected)
-        (self.home / "skills").mkdir()
-        (self.home / "skills" / ".usage.json").write_text("{}", encoding="utf-8")
+        # The default profile runs the one host gateway and its dispatcher.
+        (self.root / "config.yaml").write_text(
+            "kanban:\n  dispatch_in_gateway: true\n  dispatch_profiles: [reviewer]\n", encoding="utf-8"
+        )
+        local = self.home / "skills"
+        local.mkdir()
+        # What `hermes curator lock` leaves there, owned by the bots' user.
+        (local / ".usage.json").write_text("{}", encoding="utf-8")
+        (local / ".usage.json.lock").write_text("", encoding="utf-8")
+        (local / ".hub").mkdir()
+        # The folder itself belongs to the admin; everything else is the bots' user's.
+        self.owners = {local: ADMIN_UID}
 
         self.managed.mkdir()
         (self.managed / "config.yaml").write_text(
             setup_bot.managed_scope_text(self.expected, str(self.managed)), encoding="utf-8"
         )
         self.daemons.mkdir()
-        self.launcher.write_bytes(setup_bot.launch_daemon(HAND, self.user, str(self.managed)))
+        self.launcher.write_bytes(setup_bot.launch_daemon(self.user, str(self.managed)))
 
         self.suite = sorted(lock_check.skills_under(self.expected["skills"]["external_dirs"]))
         self.locked = list(self.suite)
 
-        for p in (self.release, self.home / "skills", self.managed, self.daemons):
-            make_readonly(p)
+        make_readonly(self.release)
+        make_readonly(self.managed)
+        make_readonly(self.daemons)
+        local.chmod(0o555)
 
     def status(self, home):
         return (
@@ -68,23 +82,45 @@ class World:
             "(the agent cannot change these; `hermes curator unlock <skill>` lifts it)\n"
         )
 
+    def owner(self, path):
+        return self.owners.get(Path(path), os.getuid())
+
     def bot(self):
         return lock_check.Bot(
             home=self.home, release=self.release, managed_dir=self.managed, launcher=self.launcher,
-            hand=None, owns_dispatcher=True, user=self.user,
+            hand=None, user=self.user,
         )
 
     def run(self):
-        return {r.check: r for r in lock_check.run_checks(self.bot(), status=self.status)}
+        return {r.check: r for r in lock_check.run_checks(self.bot(), status=self.status, owner=self.owner)}
 
     def misses(self):
         return sorted(c for c, r in self.run().items() if not r.ok)
 
-    def edit_profile(self, dotted, value):
-        path = self.home / "config.yaml"
+    def edit_profile(self, dotted, value, path=None):
+        path = path or self.home / "config.yaml"
         cfg = safe_load(path.read_text(encoding="utf-8"))
         setup_bot.set_leaf(cfg, dotted, value)
         path.write_text(safe_dump(cfg, sort_keys=False), encoding="utf-8")
+
+    def edit_default(self, dotted, value):
+        self.edit_profile(dotted, value, self.root / "config.yaml")
+
+    def edit_launcher(self, change):
+        make_writable(self.daemons)
+        plist = plistlib.loads(self.launcher.read_bytes())
+        change(plist)
+        self.launcher.write_bytes(plistlib.dumps(plist))
+        make_readonly(self.daemons)
+
+    def open_local(self):
+        """Let the test write into skills/; close_local() puts the folder back to 555."""
+        local = self.home / "skills"
+        local.chmod(0o755)
+        return local
+
+    def close_local(self):
+        (self.home / "skills").chmod(0o555)
 
     def close(self):
         make_writable(Path(self.tmp))
@@ -137,20 +173,24 @@ class LockCheck(unittest.TestCase):
         self.assertOnlyMiss("skills_hash")
 
     def test_local_skills_empty(self):
-        local = self.w.home / "skills"
-        make_writable(local)
+        local = self.w.open_local()
         (local / "review-build").mkdir()
         (local / "review-build" / "SKILL.md").write_text("---\nname: review-build\n---\n", encoding="utf-8")
-        make_readonly(local)
+        self.w.close_local()
         self.assertOnlyMiss("local_skills_empty")
 
+    def test_local_skills_empty_sees_the_skill_no_skills_still_seeds(self):
+        # `hermes profile create --no-skills` still seeds this builtin skill (seen on Hermes 1.0.4).
+        self.plant("autonomous-ai-agents", "hermes-agent")
+        self.assertOnlyMiss("local_skills_empty")
+        self.assertIn("autonomous-ai-agents", self.w.run()["local_skills_empty"].detail)
+
     def plant(self, *parts):
-        local = self.w.home / "skills"
-        make_writable(local)
+        local = self.w.open_local()
         folder = local.joinpath(*parts)
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "SKILL.md").write_text(f"---\nname: {parts[-1]}\n---\n", encoding="utf-8")
-        make_readonly(local)
+        self.w.close_local()
 
     def test_local_skills_empty_sees_a_skill_in_a_dot_folder(self):
         # Hermes loads skills/.cache/review-build as a local skill that shadows the suite's.
@@ -166,40 +206,82 @@ class LockCheck(unittest.TestCase):
                 self.assertOnlyMiss("local_skills_empty")
 
     def test_local_skills_empty_names_an_unknown_dot_entry(self):
-        local = self.w.home / "skills"
-        make_writable(local)
+        local = self.w.open_local()
         (local / ".cache").mkdir()
-        make_readonly(local)
+        self.w.close_local()
         self.assertOnlyMiss("local_skills_empty")
         self.assertIn(".cache", self.w.run()["local_skills_empty"].detail)
 
     def test_local_skills_empty_names_a_folder_it_cant_read(self):
+        # The Air's first try: the whole folder chowned to the admin, so the bot can't read .hub.
+        # lock_record names the same folder, from the lock's side.
         local = self.w.home / "skills"
-        make_writable(local)
-        (local / ".hub").mkdir()
         os.chmod(local / ".hub", 0)
-        make_readonly(local)
         try:
-            self.assertOnlyMiss("local_skills_empty")
+            self.assertOnlyMiss("local_skills_empty", also=["lock_record"])
             self.assertIn(".hub (unreadable)", self.w.run()["local_skills_empty"].detail)
         finally:
             os.chmod(local / ".hub", 0o700)
 
     def test_local_skills_empty_skips_what_hermes_writes_there(self):
-        local = self.w.home / "skills"
-        make_writable(local)
+        local = self.w.open_local()
         for name in (".usage.json.lock", ".bundled_manifest", ".curator_ledger.jsonl", ".curator_state"):
             (local / name).write_text("", encoding="utf-8")
         for name in (".hub/quarantine", ".hub/index-cache", ".locks", ".archive", ".curator_backups"):
             (local / name).mkdir(parents=True)
         (local / ".hub" / "lock.json").write_text("{}", encoding="utf-8")
         (local / ".locks" / "ledger.lock").write_text("", encoding="utf-8")
-        make_readonly(local)
+        self.w.close_local()
         self.assertEqual(self.w.misses(), [])
 
     def test_local_skills_readonly(self):
         make_writable(self.w.home / "skills")
         self.assertOnlyMiss("local_skills_readonly")
+
+    def test_local_skills_owner(self):
+        # The bots' user owns the folder, so it could chmod it back and add a skill.
+        self.w.owners[self.w.home / "skills"] = os.getuid()
+        self.assertOnlyMiss("local_skills_owner")
+
+    def test_local_skills_owner_wants_no_group_or_other_write(self):
+        (self.w.home / "skills").chmod(0o575)
+        self.assertOnlyMiss("local_skills_owner")
+
+    def test_local_skills_owner_wants_the_folder_readable(self):
+        # Hermes reads the locks through it, so the bots' user must be able to list and enter it.
+        (self.w.home / "skills").chmod(0o511)
+        self.assertIn("local_skills_owner", self.w.misses())
+
+    def test_lock_record(self):
+        # The Air's first try: a recursive chown gave .usage.json to the admin, and the locks
+        # were unreadable to the bot, so every skill read as unlocked.
+        self.w.owners[self.w.home / "skills" / ".usage.json"] = ADMIN_UID
+        self.assertOnlyMiss("lock_record")
+        self.assertIn(".usage.json", self.w.run()["lock_record"].detail)
+
+    def test_lock_record_each_entry_belongs_to_the_bots_user(self):
+        for name in (".usage.json", ".usage.json.lock", ".hub"):
+            with self.subTest(name=name):
+                self.w.close()
+                self.w = World()
+                self.w.owners[self.w.home / "skills" / name] = ADMIN_UID
+                self.assertOnlyMiss("lock_record")
+                self.assertIn(name, self.w.run()["lock_record"].detail)
+
+    def test_lock_record_missing(self):
+        local = self.w.open_local()
+        (local / ".usage.json").unlink()
+        self.w.close_local()
+        self.assertOnlyMiss("lock_record")
+
+    def test_lock_record_unreadable(self):
+        os.chmod(self.w.home / "skills" / ".usage.json", 0)
+        self.assertOnlyMiss("lock_record")
+
+    def test_lock_record_lock_file_must_open_for_writing(self):
+        # Hermes opens .usage.json.lock with "a+" around every read-modify-write of the locks.
+        os.chmod(self.w.home / "skills" / ".usage.json.lock", 0o444)
+        self.assertOnlyMiss("lock_record")
 
     def test_release_readonly(self):
         (self.w.release / "skills" / "designer" / "paper").chmod(0o755)
@@ -240,11 +322,7 @@ class LockCheck(unittest.TestCase):
         self.assertOnlyMiss("managed_dir")
 
     def test_launcher(self):
-        make_writable(self.w.daemons)
-        plist = plistlib.loads(self.w.launcher.read_bytes())
-        plist["EnvironmentVariables"]["HERMES_MANAGED_DIR"] = "/tmp/elsewhere"
-        self.w.launcher.write_bytes(plistlib.dumps(plist))
-        make_readonly(self.w.daemons)
+        self.w.edit_launcher(lambda p: p["EnvironmentVariables"].__setitem__("HERMES_MANAGED_DIR", "/tmp/elsewhere"))
         self.assertOnlyMiss("launcher")
 
     def test_launcher_missing(self):
@@ -253,38 +331,98 @@ class LockCheck(unittest.TestCase):
         make_readonly(self.w.daemons)
         self.assertOnlyMiss("launcher")
 
+    def test_launcher_accepts_the_host_gateway(self):
+        plist = plistlib.loads(self.w.launcher.read_bytes())
+        self.assertEqual(plist["ProgramArguments"][1:], ["gateway", "run"])
+        self.assertTrue(self.w.run()["launcher"].ok, self.w.run()["launcher"].detail)
+
+    def test_launcher_with_a_profile_is_a_miss(self):
+        # Hermes refuses `hermes -p <hand> gateway run` (exit 78), so this plist never serves the bot.
+        self.w.edit_launcher(lambda p: p.__setitem__("ProgramArguments", [p["ProgramArguments"][0], "-p", HAND, "gateway", "run"]))
+        self.assertOnlyMiss("launcher")
+        self.assertIn("want hermes gateway run", self.w.run()["launcher"].detail)
+
+    def test_launcher_with_force_is_a_miss(self):
+        self.w.edit_launcher(lambda p: p["ProgramArguments"].append("--force"))
+        self.assertOnlyMiss("launcher")
+
+    def test_served_by_host(self):
+        # A bot that opts out of the host gateway runs nowhere the launcher set the managed dir.
+        self.w.edit_profile("gateway.standalone", True)
+        self.assertOnlyMiss("served_by_host")
+
+    def test_dispatcher(self):
+        self.w.edit_default("kanban.dispatch_profiles", ["first-mate"])
+        self.assertOnlyMiss("dispatcher")
+        self.assertIn("dispatch_profiles", self.w.run()["dispatcher"].detail)
+
+    def test_dispatcher_takes_a_comma_list(self):
+        # docs: user-guide/features/kanban, "a list (or comma-separated string) of profile names"
+        self.w.edit_default("kanban.dispatch_profiles", "first-mate, reviewer")
+        self.assertEqual(self.w.misses(), [])
+
+    def test_dispatcher_turned_off_on_the_default_profile(self):
+        self.w.edit_default("kanban.dispatch_in_gateway", False)
+        self.assertOnlyMiss("dispatcher")
+
+    def test_dispatcher_turned_off_in_the_launcher(self):
+        self.w.edit_launcher(lambda p: p["EnvironmentVariables"].__setitem__("HERMES_KANBAN_DISPATCH_IN_GATEWAY", "0"))
+        self.assertOnlyMiss("dispatcher")
+
+    def test_dispatcher_with_no_default_profile_config(self):
+        (self.w.root / "config.yaml").unlink()
+        self.assertOnlyMiss("dispatcher")
+
+    def test_dispatcher_review_dispatch_is_held_by_the_managed_scope(self):
+        # The managed scope covers the whole gateway process, the default profile included.
+        self.w.edit_default("kanban.review_dispatch", True)
+        self.assertEqual(self.w.misses(), [])
+
+    def test_the_default_profile_is_the_profiles_folders_parent(self):
+        self.assertEqual(setup_bot.default_home(self.w.home), self.w.root)
+        self.assertEqual(setup_bot.default_home(self.w.root), self.w.root)
+
     def test_every_check_has_a_planted_miss(self):
         planted = {name[len("test_"):] for name in dir(self) if name.startswith("test_")}
         self.assertEqual([c for c in lock_check.CHECKS if c not in planted], [])
 
+    def run_command(self, hand):
+        args = Namespace(hand=hand, release=str(self.w.release), managed_dir=str(self.w.managed),
+                         launcher=str(self.w.launcher), default_home=None)
+        originals = lock_check.curator_status, lock_check.owner_uid
+        lock_check.curator_status, lock_check.owner_uid = self.w.status, self.w.owner
+        try:
+            out = io.StringIO()
+            with redirect_stdout(out):
+                code = lock_check.run(args, self.w.home)
+        finally:
+            lock_check.curator_status, lock_check.owner_uid = originals
+        return code, out.getvalue()
+
     def test_the_command_exits_non_zero_on_a_miss(self):
         self.w.locked.remove("paper")
-        args = Namespace(hand=HAND, release=str(self.w.release), managed_dir=str(self.w.managed),
-                         launcher=str(self.w.launcher), owns_dispatcher=True)
-        original = lock_check.curator_status
-        lock_check.curator_status = self.w.status
-        try:
-            out = io.StringIO()
-            with redirect_stdout(out):
-                code = lock_check.run(args, self.w.home)
-        finally:
-            lock_check.curator_status = original
+        code, out = self.run_command(HAND)
         self.assertEqual(code, 1)
-        self.assertIn("MISS suite_locked", out.getvalue())
+        self.assertIn("MISS suite_locked", out)
 
     def test_the_command_exits_zero_when_clean(self):
+        code, out = self.run_command(None)
+        self.assertEqual(code, 0, out)
+        self.assertIn(f"lock-check: {len(lock_check.CHECKS)} ok, 0 misses", out)
+        self.assertEqual(len(lock_check.CHECKS), 14)
+
+    def test_the_command_checks_the_host_launcher_by_default(self):
         args = Namespace(hand=None, release=str(self.w.release), managed_dir=str(self.w.managed),
-                         launcher=str(self.w.launcher), owns_dispatcher=True)
-        original = lock_check.curator_status
-        lock_check.curator_status = self.w.status
+                         launcher=None, default_home=None)
+        originals = lock_check.curator_status, lock_check.owner_uid
+        lock_check.curator_status, lock_check.owner_uid = self.w.status, self.w.owner
         try:
             out = io.StringIO()
             with redirect_stdout(out):
-                code = lock_check.run(args, self.w.home)
+                lock_check.run(args, self.w.home)
         finally:
-            lock_check.curator_status = original
-        self.assertEqual(code, 0, out.getvalue())
-        self.assertIn("lock-check: 10 ok, 0 misses", out.getvalue())
+            lock_check.curator_status, lock_check.owner_uid = originals
+        self.assertIn("/Library/LaunchDaemons/com.captain-phil.gateway.plist", out.getvalue())
 
 
 class StatusParsing(unittest.TestCase):
