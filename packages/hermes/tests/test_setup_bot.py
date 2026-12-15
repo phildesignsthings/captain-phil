@@ -57,7 +57,7 @@ class RealDriver(unittest.TestCase):
             "auxiliary.background_review.enabled": False,
             "curator.enabled": False,
             "agent.disabled_toolsets": ["cronjob", "a2a"],
-            "kanban.dispatch_in_gateway": False,
+            "kanban.dispatch_in_gateway": True,
             "kanban.review_dispatch": False,
             "plugins.enabled": ["captain-phil"],
             "compression.threshold_tokens": 400000,
@@ -74,9 +74,10 @@ class RealDriver(unittest.TestCase):
         self.assertEqual(self.flat["model.default"], tiers["strong"])
         self.assertEqual(self.flat["model.provider"], tiers["provider"])
 
-    def test_only_the_dispatch_owner_dispatches(self):
-        owner = setup_bot.expected_config(REPO, "reviewer", owns_dispatcher=True)
-        self.assertTrue(owner["kanban"]["dispatch_in_gateway"])
+    def test_every_bot_expects_the_one_host_dispatcher(self):
+        # One gateway per host runs the dispatcher, so no bot owns one and none turns it off.
+        self.assertIs(self.cfg["kanban"]["dispatch_in_gateway"], True)
+        self.assertNotIn("owns_dispatcher", setup_bot.expected_config.__code__.co_varnames)
 
     def test_no_driver_is_an_error(self):
         with self.assertRaises(setup_bot.SetupError):
@@ -114,8 +115,9 @@ class DriverErrors(unittest.TestCase):
 class Writing(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.home = Path(self.tmp.name) / "home"
-        self.home.mkdir()
+        self.root = Path(self.tmp.name) / "hermes"
+        self.home = self.root / "profiles" / "reviewer"
+        self.home.mkdir(parents=True)
         self.managed = Path(self.tmp.name) / "policy"
 
     def tearDown(self):
@@ -143,38 +145,106 @@ class Writing(unittest.TestCase):
         self.assertEqual(pinned["agent.disabled_toolsets"], ["cronjob", "a2a"])
         self.assertNotIn("skills.external_dirs", pinned)
 
-    def test_launch_daemon(self):
-        plist = plistlib.loads(setup_bot.launch_daemon("reviewer", "cpbots", "/Users/Shared/captain-phil-policy"))
+    def test_launch_daemon_is_the_one_host_gateway(self):
+        # Hermes refuses `hermes -p <hand> gateway run`: one gateway per host, run from the
+        # default profile, serves every agent (docs: user-guide/multi-profile-gateways).
+        plist = plistlib.loads(setup_bot.launch_daemon("cpbots", "/Users/Shared/captain-phil-policy"))
         self.assertEqual(plist["UserName"], "cpbots")
         self.assertEqual(plist["EnvironmentVariables"]["HERMES_MANAGED_DIR"], "/Users/Shared/captain-phil-policy")
-        self.assertEqual(plist["ProgramArguments"], ["/Users/cpbots/.local/bin/hermes", "-p", "reviewer", "gateway", "run"])
-        self.assertEqual(plist["Label"], "com.captain-phil.reviewer-gateway")
+        self.assertEqual(plist["ProgramArguments"], ["/Users/cpbots/.local/bin/hermes", "gateway", "run"])
+        self.assertEqual(plist["Label"], "com.captain-phil.gateway")
+        self.assertEqual(setup_bot.launcher_path(), "/Library/LaunchDaemons/com.captain-phil.gateway.plist")
 
-    def test_run_writes_the_profile_and_only_prints_the_admin_files(self):
-        args = Namespace(
-            hand="reviewer", release=str(REPO), managed_dir=str(self.managed), bots_user="cpbots",
-            owns_dispatcher=True, dry_run=False,
-        )
+    def run_setup(self, dry_run=False):
+        args = Namespace(hand="reviewer", release=str(REPO), managed_dir=str(self.managed), bots_user="cpbots",
+                         dry_run=dry_run)
         out = io.StringIO()
         with redirect_stdout(out):
             code = setup_bot.run(args, self.home)
         self.assertEqual(code, 0)
+        return out.getvalue()
+
+    def test_run_writes_the_profile_and_only_prints_the_admin_files(self):
+        printed = self.run_setup()
         self.assertTrue((self.home / "config.yaml").is_file())
         self.assertFalse(self.managed.exists(), "setup-bot wrote the managed scope")
-        printed = out.getvalue()
         self.assertIn(f"{self.managed}/config.yaml", printed)
         self.assertIn("<key>HERMES_MANAGED_DIR</key>", printed)
         self.assertIn(setup_bot.MANIFEST_COMMAND, printed)
         self.assertEqual(sorted(p.name for p in self.home.iterdir()), ["config.yaml"])
+        self.assertFalse((self.root / "config.yaml").exists(), "setup-bot wrote the default profile's config")
 
     def test_dry_run_writes_nothing(self):
-        args = Namespace(
-            hand="reviewer", release=str(REPO), managed_dir=str(self.managed), bots_user="cpbots",
-            owns_dispatcher=False, dry_run=True,
-        )
-        with redirect_stdout(io.StringIO()):
-            setup_bot.run(args, self.home)
+        self.run_setup(dry_run=True)
         self.assertEqual(list(self.home.iterdir()), [])
+
+    def test_the_sheet_prints_one_host_launcher_and_no_per_bot_one(self):
+        printed = self.run_setup()
+        self.assertIn("/Library/LaunchDaemons/com.captain-phil.gateway.plist", printed)
+        self.assertNotIn("reviewer-gateway", printed)
+        self.assertIn("once per host", printed)
+        args = printed[printed.index("<key>ProgramArguments</key>"):]
+        args = args[: args.index("</array>")]
+        self.assertNotIn("<string>-p</string>", args)
+
+    def test_the_sheet_sets_the_dispatcher_on_the_default_profile(self):
+        # The host gateway runs from the default profile, so its dispatcher reads that profile's
+        # kanban keys (docs: user-guide/features/kanban-multi-gateway, "Configuration").
+        printed = self.run_setup()
+        self.assertIn("hermes -p default config set kanban.dispatch_in_gateway true", printed)
+        self.assertIn("hermes -p default config set kanban.dispatch_profiles reviewer", printed)
+        self.assertIn(str(self.root / "config.yaml"), printed)
+
+    def test_the_dispatch_list_keeps_the_hands_already_on_it(self):
+        (self.root / "config.yaml").write_text("kanban:\n  dispatch_profiles: [first-mate]\n", encoding="utf-8")
+        printed = self.run_setup()
+        self.assertIn("hermes -p default config set kanban.dispatch_profiles first-mate,reviewer", printed)
+
+    def seed_builtin(self):
+        # `hermes profile create --no-skills` still seeds this one.
+        seeded = self.home / "skills" / "autonomous-ai-agents" / "hermes-agent"
+        seeded.mkdir(parents=True)
+        (seeded / "SKILL.md").write_text("---\nname: hermes-agent\n---\n", encoding="utf-8")
+        (self.home / "skills" / ".usage.json").write_text("{}", encoding="utf-8")
+
+    def test_the_skills_folder_steps_run_in_order(self):
+        self.seed_builtin()
+        printed = self.run_setup()
+        skills = self.home / "skills"
+        steps = [
+            f"sudo mv {skills}/autonomous-ai-agents ",
+            "hermes -p reviewer curator lock captain-phil-mode",
+            f"sudo chown root:wheel {skills}\n",
+            f"sudo chmod 755 {skills}\n",
+            f"sudo chown -R cpbots {skills}/.usage.json {skills}/.usage.json.lock {skills}/.hub",
+            "hermes -p reviewer captain-phil lock-check",
+        ]
+        at = []
+        for step in steps:
+            with self.subTest(step=step):
+                self.assertIn(step, printed)
+            at.append(printed.find(step))
+        self.assertEqual(at, sorted(at), "the skills folder steps are out of order")
+
+    def test_the_folder_chown_is_never_recursive(self):
+        # A recursive chown takes .usage.json from the bot, and lock-check then reads no locks.
+        self.seed_builtin()
+        printed = self.run_setup()
+        self.assertNotIn(f"chown -R root:wheel {self.home / 'skills'}", printed)
+        self.assertNotIn(f"chmod -R 755 {self.home / 'skills'}", printed)
+
+    def test_the_sheet_locks_every_suite_skill_in_the_lanes(self):
+        printed = self.run_setup()
+        expected = setup_bot.expected_config(REPO, "reviewer")
+        for name in sorted(lock_check.skills_under(expected["skills"]["external_dirs"])):
+            with self.subTest(skill=name):
+                self.assertIn(f"hermes -p reviewer curator lock {name}\n", printed)
+
+    def test_an_empty_skills_folder_has_nothing_to_move(self):
+        (self.home / "skills").mkdir()
+        printed = self.run_setup()
+        self.assertNotIn("sudo mv", printed)
+        self.assertIn("nothing to move", printed)
 
     def test_the_manifest_command_runs_and_lock_check_reads_it(self):
         root = Path(self.tmp.name) / "release"
