@@ -1,0 +1,14 @@
+diff --git a/skills/navigator/run-spike/SKILL.md b/skills/navigator/run-spike/SKILL.md
+index 1111111..2222222 100644
+--- a/skills/navigator/run-spike/SKILL.md
++++ b/skills/navigator/run-spike/SKILL.md
+@@ -13 +13 @@
+-2. Run the case and log every tool call.
++2. Run the case, log every tool call, and keep the log beside the report.
+diff --git a/skills/navigator/run-spike/references/harness/hermes.md b/skills/navigator/run-spike/references/harness/hermes.md
+new file mode 100644
+index 0000000..3333333
+--- /dev/null
++++ b/skills/navigator/run-spike/references/harness/hermes.md
+@@ -0,0 +1 @@
++Log each tool call with a shell hook.

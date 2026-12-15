@@ -319,13 +319,54 @@ export function messageFiles(kind, words) {
 
 // Files sent to a command's stdin with `<`.
 function stdinFiles(words) {
-  const files = [];
+  return fdInputs(words).filter(([fd]) => fd === "0").map(([, file]) => file);
+}
+
+// Files opened for reading on any descriptor, `< file`, `0<file`, `3< file`
+// or `<> file`, as [descriptor, file] pairs.
+function fdInputs(words) {
+  const out = [];
   for (let j = 0; j < words.length; j++) {
-    const m = /^0?<(?![<(&])(.*)$/s.exec(words[j]);
-    if (m && m[1]) files.push(m[1]);
-    else if (m && j + 1 < words.length) files.push(words[j + 1]);
+    const m = /^(\d*)<>?(?![<(&])(.*)$/s.exec(words[j]);
+    if (!m) continue;
+    const file = m[2] || words[j + 1];
+    if (file) out.push([m[1] || "0", file]);
   }
-  return files;
+  return out;
+}
+
+// Descriptors `exec` opens for the rest of the call, `exec 3< msg.txt`, as a
+// map of descriptor to files. `exec < file` makes the file every later
+// command's stdin.
+function execInputs(command) {
+  const fds = new Map();
+  for (const simple of splitCommands(command)) {
+    const words = commandWords(simple);
+    if (words[0] !== "exec") continue;
+    for (const [fd, file] of fdInputs(words)) fds.set(fd, [...(fds.get(fd) ?? []), file]);
+  }
+  return fds;
+}
+
+// The names a call defines for itself: functions (`f()`, `f ()`, `function f`)
+// and aliases. A text program redefined this way runs whatever its body says.
+function definedNames(command) {
+  const names = new Set();
+  for (const simple of splitCommands(command)) {
+    const words = shellWords(simple);
+    let i = 0;
+    while (OPENERS.includes(words[i])) i++;
+    const header = /^([A-Za-z_][\w.:-]*)\(\)$/.exec(words[i] ?? "");
+    if (words[i] === "function" && words[i + 1]) names.add(words[i + 1].replace(/\(\)$/, ""));
+    else if (header) names.add(header[1]);
+    else if (words[i + 1] === "()") names.add(words[i]);
+    else if (words[i] === "alias")
+      for (const w of words.slice(i + 1)) {
+        const m = /^([^=\s]+)=/.exec(w);
+        if (m) names.add(m[1]);
+      }
+  }
+  return names;
 }
 
 /*
@@ -340,9 +381,13 @@ function stdinFiles(words) {
     is read with its heredoc body, any message file or template it names, the
     variables it uses, and, when it reads its message from stdin, whatever is
     piped or redirected in, files behind `cat` or `<` opened. A message file the
-    same call writes is read as the text that writes it. Any other simple
-    command that names a commit is read whole, with what's piped into it, unless
-    its program only prints or searches text (`echo`, `grep`). It fails closed:
+    same call writes or copies is read as the text that makes it. A group or
+    subshell passes its redirections and pipes to the commands inside, a file
+    opened on another descriptor is read where `read -u` or `/dev/fd/N` reads
+    it, and a function's arguments are read where its body uses `$1` or `$@`.
+    Any other simple command that names a commit is read whole, with what's
+    piped into it, unless its program only prints or searches text (`echo`,
+    `grep`) and the call hasn't redefined it. It fails closed:
     it is not asked whether the command runs the commit or only mentions it, so
     `git log --grep commit --grep <word>` blocks too. A code snippet is read
     whole, because there is no shell to split. process_manage runs a command only
@@ -402,9 +447,9 @@ const STDIN_ARG_PROGRAMS = ["xargs", "parallel"];
 // a launcher such as `xargs`, `timeout`, `nice`, `find -exec` or `uv run`. Every
 // `git` and `gh` word is tried, so `find -name git -exec git commit` is found.
 // `at` is where it starts in `words`.
-function findPublishing(words) {
+function findPublishing(words, defined = new Set()) {
   const start = programIndex(words);
-  if (TEXT_PROGRAMS.includes(baseName(words[start]))) return null;
+  if (onlyText(words, defined)) return null;
   for (let k = start; k < words.length; k++) {
     const here = words.slice(k);
     if (!["git", "gh", "git-commit"].includes(baseName(here[0]))) continue;
@@ -412,6 +457,15 @@ function findPublishing(words) {
     if (kind) return { kind, words: here, at: k };
   }
   return null;
+}
+
+// A simple command that only prints or searches text: a text program, not
+// redefined by the call, with no variables set for it (`LESSOPEN` makes `less`
+// run a command).
+function onlyText(words, defined) {
+  const start = programIndex(words);
+  const program = baseName(words[start]);
+  return TEXT_PROGRAMS.includes(program) && !defined.has(program) && !words.slice(0, start).some((w) => ASSIGNMENT.test(w));
 }
 
 // The files a simple command reads from: its arguments that aren't flags, and
@@ -423,24 +477,35 @@ function namedFiles(words) {
 
 /*
   The files a command writes as it runs, each with the text of the simple
-  commands that write it: a `>` or `>>` redirection, and `tee`. A message file
-  made earlier in the same call doesn't exist yet when the guard reads it, so
-  the text that makes it is read instead.
+  commands that write it: a `>` or `>>` redirection, `tee`, and a copy (`cp`,
+  `mv`, `ln`, `install`, `dd`). A message file made earlier in the same call
+  doesn't exist yet when the guard reads it, so the text that makes it is read
+  instead, with every file that text reads (`cat msg.txt > new.txt`).
 */
+const COPY_PROGRAMS = ["cp", "mv", "ln", "install", "ditto", "rsync"];
 function writtenFiles(command, base) {
   const written = new Map();
+  const values = assignedValues(command);
   for (const pipeline of splitPipelines(command)) {
     pipeline.forEach((simple, i) => {
       const words = commandWords(simple);
-      const text = pipeline.slice(0, i + 1).join("\n");
+      const program = programOf(words);
+      const args = words.slice(programIndex(words) + 1).filter((w) => !w.startsWith("-") && !/^\d*[<>]/.test(w));
+      const read = pipeline.slice(0, i + 1).flatMap((s) => namedFiles(commandWords(s)));
       const targets = [];
       for (let j = 0; j < words.length; j++) {
         const m = /^(?:\d*|&)>>?\|?(?![&(])(.*)$/s.exec(words[j]);
         if (m && m[1]) targets.push(m[1]);
         else if (m && j + 1 < words.length) targets.push(words[j + 1]);
       }
-      if (programOf(words) === "tee") targets.push(...words.slice(programIndex(words) + 1).filter((w) => !w.startsWith("-")));
-      for (const file of targets) {
+      if (program === "tee") targets.push(...args);
+      if (COPY_PROGRAMS.includes(program) && args.length > 1) targets.push(args[args.length - 1]);
+      if (program === "dd") {
+        targets.push(...words.filter((w) => w.startsWith("of=")).map((w) => w.slice(3)));
+        read.push(...words.filter((w) => w.startsWith("if=")).map((w) => w.slice(3)));
+      }
+      const text = [pipeline.slice(0, i + 1).join("\n"), ...read.flatMap((f) => fileTexts(f, base, written, values))].join("\n");
+      for (const file of targets.flatMap((t) => expandNames(t, values))) {
         const path = isAbsolute(file) ? file : resolve(base, file);
         written.set(path, (written.has(path) ? `${written.get(path)}\n` : "") + text);
       }
@@ -450,37 +515,82 @@ function writtenFiles(command, base) {
 }
 
 // What a file the command reads could hold: what's on disk now, and the text of
-// any command in the same call that writes it.
-function fileTexts(file, base, written) {
-  const path = isAbsolute(file) ? file : resolve(base, file);
+// any command in the same call that writes it. A name built from a variable the
+// call sets to a plain value (`F=msg.txt`, then "$F") is tried with that value.
+function fileTexts(file, base, written, values = new Map()) {
   const texts = [];
-  if (written?.has(path)) texts.push(written.get(path));
-  try {
-    // Only a regular file: /dev/zero, a pipe or a tty would never end.
-    if (statSync(path).isFile()) texts.push(readFileSync(path, "utf8"));
-  } catch {
-    // a missing or unreadable file holds no message
+  for (const name of expandNames(file, values)) {
+    const path = isAbsolute(name) ? name : resolve(base, name);
+    if (written?.has(path)) texts.push(written.get(path));
+    try {
+      // Only a regular file: /dev/zero, a pipe or a tty would never end.
+      if (statSync(path).isFile()) texts.push(readFileSync(path, "utf8"));
+    } catch {
+      // a missing or unreadable file holds no message
+    }
   }
   return texts;
+}
+
+// The plain values a call gives its variables, `F=msg.txt` or `export F=msg.txt`.
+function assignedValues(command) {
+  const values = new Map();
+  for (const simple of splitCommands(command))
+    for (const word of shellWords(simple)) {
+      const m = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/s.exec(word);
+      if (m) values.set(m[1], [...(values.get(m[1]) ?? []), m[2]]);
+    }
+  return values;
+}
+
+// A file name as written, and as each value its variables are given makes it.
+function expandNames(name, values) {
+  const out = new Set([name]);
+  let frontier = [name];
+  for (let round = 0; round < 4 && frontier.length && out.size < 32; round++)
+    frontier = frontier.flatMap((n) => {
+      const m = [...n.matchAll(/\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?/g)].find((x) => values.has(x[1]));
+      if (!m) return [];
+      const made = values.get(m[1]).map((v) => n.slice(0, m.index) + v + n.slice(m.index + m[0].length));
+      for (const x of made) out.add(x);
+      return made;
+    });
+  return [...out];
+}
+
+// The files a process substitution, `<(cat msg.txt)`, reads to feed the command it sits in.
+function substitutionFiles(simple) {
+  return substitutions(simple).flatMap((inner) => splitCommands(inner).flatMap((s) => namedFiles(commandWords(s))));
 }
 
 /*
   What each shell variable set in a command could hold, so a message passed as
   "$MSG" is read. A variable holds the whole simple command that sets it: an
   assignment or `export`, and `read`, `printf -v`, `mapfile` and `readarray`
-  with whatever is piped or redirected into them, a file sent in included. A
-  `while read` loop's variable also holds what the loop's `done` is fed.
+  with whatever is piped or redirected into them, on any descriptor, a file
+  sent in included, and any file `exec` opened. A `while read` loop's variable
+  also holds what the loop's `done` is fed. The positional parameters (`$1`,
+  `$@`, `$*`) hold every call of a function the command defines, and `set --`.
 */
 export function shellVariables(command, base = process.cwd(), written = new Map()) {
   const vars = new Map();
   const add = (name, value) => vars.set(name, (vars.has(name) ? `${vars.get(name)}\n` : "") + value);
+  const opened = [...execInputs(command).values()].flat();
+  const values = assignedValues(command);
   const fed = (pipeline, i, words) =>
     [
       pipeline.slice(0, i + 1).join("\n"),
-      ...[...pipeline.slice(0, i).flatMap((s) => namedFiles(commandWords(s))), ...stdinFiles(words)].flatMap((f) =>
-        fileTexts(f, base, written),
-      ),
+      ...[
+        ...pipeline.slice(0, i).flatMap((s) => namedFiles(commandWords(s))),
+        ...fdInputs(words).map(([, file]) => file),
+        ...substitutionFiles(pipeline[i]),
+        ...opened,
+      ].flatMap((f) => fileTexts(f, base, written, values)),
     ].join("\n");
+  const functions = definedNames(command);
+  const positional = (text) => {
+    for (const name of ["1", "2", "3", "4", "5", "6", "7", "8", "9", "@", "*"]) add(name, text);
+  };
   let loopReads = [];
   for (const pipeline of splitPipelines(command)) {
     pipeline.forEach((simple, i) => {
@@ -490,6 +600,8 @@ export function shellVariables(command, base = process.cwd(), written = new Map(
       for (; j < words.length && ASSIGNMENT.test(words[j]); j++) add(ASSIGNMENT.exec(words[j])[1], text);
       const program = words[j];
       const args = words.slice(j + 1);
+      if (functions.has(program)) positional(text);
+      if (program === "set" && args.some((w) => w === "--" || !/^[-+]/.test(w))) positional(text);
       if (["export", "declare", "local", "readonly", "typeset"].includes(program)) {
         for (const w of args) if (ASSIGNMENT.test(w)) add(ASSIGNMENT.exec(w)[1], text);
       } else if (["read", "mapfile", "readarray"].includes(program)) {
@@ -511,7 +623,7 @@ export function shellVariables(command, base = process.cwd(), written = new Map(
 // Shell text followed by the value of every variable it uses, and of the variables those use.
 function withVariables(text, vars, seen = new Set()) {
   let out = text;
-  for (const [, name] of text.matchAll(/\$\{?([A-Za-z_][A-Za-z0-9_]*)/g)) {
+  for (const [, name] of text.matchAll(/\$\{?([A-Za-z_][A-Za-z0-9_]*|[0-9@*])/g)) {
     if (seen.has(name) || !vars.has(name)) continue;
     seen.add(name);
     out += `\n${withVariables(vars.get(name), vars, seen)}`;
@@ -519,14 +631,22 @@ function withVariables(text, vars, seen = new Set()) {
   return out;
 }
 
-function readCommand(command, base, found, vars, written = writtenFiles(command, base)) {
+function readCommand(command, base, found, vars, written = writtenFiles(command, base), defined = definedNames(command)) {
   vars ??= shellVariables(command, base, written);
+  const opened = execInputs(command);
+  const values = assignedValues(command);
   for (const pipeline of splitPipelines(command)) {
     pipeline.forEach((simple, i) => {
-      readSimple(simple, pipeline.slice(0, i), base, vars, written, found);
-      for (const inner of substitutions(simple)) readCommand(inner, base, found, vars, written);
+      readSimple(simple, pipeline.slice(0, i), base, { vars, written, defined, opened, values }, found);
+      for (const inner of substitutions(simple)) readCommand(inner, base, found, vars, written, defined);
     });
   }
+  // A group or subshell is read again with its redirections and pipes on every command inside.
+  const flat = flattenGroups(command);
+  if (flat === null) {
+    const kind = namedKind(command);
+    if (kind) found.push({ kind, where: "the command", tooMany: true });
+  } else if (flat !== command) readCommand(flat, base, found);
 }
 
 // The commands inside `$(…)`, `<(…)`, `>(…)` and backticks, which run before the
@@ -586,13 +706,13 @@ function commandWords(simple) {
 // that names a commit is read whole, with what's piped into it, unless it only
 // prints or searches text. Whether it runs the commit or only mentions it isn't
 // asked: every runner left off a list would be a way through.
-function readSimple(simple, upstream, base, vars, written, found) {
+function readSimple(simple, upstream, base, { vars, written, defined, opened, values }, found) {
   const words = commandWords(simple);
   const text = withVariables(simple, vars);
   const piped = upstream.map((s) => withVariables(s, vars));
-  const publishing = findPublishing(words);
+  const publishing = findPublishing(words, defined);
   if (!publishing) {
-    if (!TEXT_PROGRAMS.includes(programOf(words))) readWhole([...piped, text].join("\n"), "the command", found);
+    if (!onlyText(words, defined)) readWhole([...piped, text].join("\n"), "the command", found);
     return;
   }
   const { kind } = publishing;
@@ -605,9 +725,213 @@ function readSimple(simple, upstream, base, vars, written, found) {
   const launchedByStdin = words.slice(0, publishing.at).some((w) => STDIN_ARG_PROGRAMS.includes(baseName(w)));
   if (sources.some((f) => STDIN_NAMES.includes(f)) || launchedByStdin) {
     for (const p of piped) read(p, "the text piped in");
-    files.push(...upstream.flatMap((s) => namedFiles(commandWords(s))), ...stdinFiles(words));
+    files.push(...upstream.flatMap((s) => namedFiles(commandWords(s))), ...stdinFiles(words), ...(opened.get("0") ?? []));
   }
-  for (const file of files) for (const content of fileTexts(file, base, written)) read(withVariables(content, vars), file);
+  // A message read from another descriptor, `-F /dev/fd/3`, is the file opened on it.
+  for (const source of sources) {
+    const fd = /^\/(?:dev\/fd|proc\/self\/fd)\/(\d+)$/.exec(source)?.[1];
+    if (!fd) continue;
+    files.push(...fdInputs(words).filter(([n]) => n === fd).map(([, file]) => file), ...(opened.get(fd) ?? []));
+  }
+  // A substitution, `-F <(cat msg.txt)` or `-m "$(cat msg.txt)"`, feeds it the files it reads.
+  files.push(...substitutionFiles(simple));
+  for (const file of files) for (const content of fileTexts(file, base, written, values)) read(withVariables(content, vars), file);
+}
+
+/*
+  A group, `{ …; }`, or a subshell, `( … )`, passes its redirections and pipes
+  to the commands inside it: `{ git commit -F -; } < msg.txt` reads msg.txt.
+  The reader goes one simple command at a time, so the call is read again with
+  each group taken apart: its pipeline is written out once per command inside,
+  each copy in the group's place with the group's redirections, input on the
+  first command of the copy and output on the last. The innermost group goes
+  first, so an outer group carries an inner one's commands. A call too big to
+  take apart returns null, and is read whole.
+*/
+export function flattenGroups(command) {
+  let src = String(command);
+  for (let round = 0; round < 1000; round++) {
+    const group = firstGroup(src);
+    if (!group) return src;
+    src = src.slice(0, group.start) + group.text + src.slice(group.end);
+    if (src.length > 200_000) return null;
+  }
+  return null;
+}
+
+const REDIRECTIONS =
+  /^(?:[ \t]*(?:\d*|&)(?:<<<|<<-?|<>|<&|<|>>?\|?|>&)[ \t]*(?:"(?:[^"\\]|\\.)*"|'[^']*'|[^\s;&|()<>]+))*/;
+
+// The first group to close in `src`, which holds no other group, as the span of
+// its pipeline and the text that replaces it.
+function firstGroup(src) {
+  const tokens = shellTokens(src);
+  const stack = [];
+  let pair = null;
+  for (const t of tokens) {
+    if (t.type === "open") {
+      t.depth = stack.length;
+      stack.push(t);
+    } else if (t.type === "close") {
+      const top = stack[stack.length - 1];
+      // A `)` with no `(` open is text, as a `case` pattern's is.
+      if (!top || (top.char === "{") !== (t.char === "}")) {
+        t.type = "text";
+        continue;
+      }
+      stack.pop();
+      t.depth = stack.length;
+      if (!pair) pair = { open: top, close: t };
+    } else t.depth = stack.length;
+  }
+  if (!pair) return null;
+  const { open, close } = pair;
+  const depth = open.depth;
+  const ends = (t) => t.type === "sep" && t.kind === "other" && t.depth === depth;
+  let start = 0;
+  let end = src.length;
+  for (const t of tokens) {
+    if (t.at >= open.at) break;
+    if (ends(t)) start = t.at + t.len;
+    else if (t.type === "open" && t.depth === depth - 1) start = t.at + 1;
+  }
+  const redirs = REDIRECTIONS.exec(src.slice(close.at + 1))[0];
+  const after = close.at + 1 + redirs.length;
+  for (const t of tokens) {
+    if (t.at < after) continue;
+    if (ends(t) || (t.type === "close" && t.depth === depth - 1)) {
+      end = t.at;
+      break;
+    }
+  }
+  const input = [...redirs.matchAll(/[ \t]*(?:\d*|&)(?:<<<|<<-?|<>|<&|<)[ \t]*(?:"(?:[^"\\]|\\.)*"|'[^']*'|[^\s;&|()<>]+)/g)]
+    .map((m) => m[0])
+    .join("");
+  const output = [...redirs.matchAll(/[ \t]*(?:\d*|&)(?:>>?\|?|>&)[ \t]*(?:"(?:[^"\\]|\\.)*"|'[^']*'|[^\s;&|()<>]+)/g)]
+    .map((m) => m[0])
+    .join("");
+  // A heredoc on the group: its body follows the line, so each copy gets one.
+  let body = "";
+  const words = [...input.matchAll(/<<-?\s*(['"]?)([\w.-]+)\1/g)].map((m) => m[2]);
+  if (words.length && src[end] === "\n") {
+    let rest = src.slice(end + 1);
+    for (const word of words) {
+      const close = new RegExp(`^\\s*${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`, "m").exec(rest);
+      const upTo = close ? close.index + close[0].length : rest.length;
+      body += rest.slice(0, upTo);
+      rest = rest.slice(upTo);
+    }
+    end += 1 + body.length;
+    body = `\n${body}`;
+  }
+  const before = src.slice(start, open.at);
+  const following = src.slice(after, end - body.length);
+  const copies = splitPipelines(src.slice(open.at + 1, close.at)).map((simples) => {
+    const parts = [...simples];
+    parts[0] += input;
+    parts[parts.length - 1] += output;
+    return `${before}${parts.join(" | ")}${following}${body}`;
+  });
+  const text = copies.length ? copies.join("\n") : `${before}${following}${body}`;
+  return { start, end, text: src[end] && src[end] !== "\n" && body ? `${text}\n` : text };
+}
+
+/*
+  The tokens that shape a shell command: separators, with pipes told apart, and
+  the brackets that open and close a group or subshell. Quotes, `$(…)`, `${…}`,
+  `<(…)`, `((…))`, backticks, comments and heredoc bodies are skipped, because
+  their brackets and separators are text to the command they sit in.
+*/
+function shellTokens(src) {
+  const tokens = [];
+  const heredocs = [];
+  const wordStart = (i) => i === 0 || /[\s;&|(!]/.test(src[i - 1]);
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (c === "\\") i++;
+    else if (c === "'") {
+      const j = src.indexOf("'", i + 1);
+      if (j < 0) break;
+      i = j;
+    } else if (c === '"') i = closingQuote(src, i);
+    else if (c === "`") {
+      const j = src.indexOf("`", i + 1);
+      if (j < 0) break;
+      i = j;
+    } else if ("$<>".includes(c) && src[i + 1] === "(") i = closingBracket(src, i + 1);
+    else if (c === "$" && src[i + 1] === "{") i = closingBracket(src, i + 1);
+    else if (c === "(" && src[i + 1] === "(") i = closingBracket(src, i);
+    else if (c === "#" && wordStart(i)) {
+      const j = src.indexOf("\n", i);
+      if (j < 0) break;
+      i = j - 1;
+    } else if (c === "<" && src.startsWith("<<<", i)) i += 2;
+    else if (c === "<" && src[i + 1] === "<") {
+      const m = /^<<-?\s*(['"]?)([\w.-]+)\1/.exec(src.slice(i));
+      if (m) {
+        heredocs.push(m[2]);
+        i += m[0].length - 1;
+      }
+    } else if (c === "\n") {
+      tokens.push({ type: "sep", kind: "other", at: i, len: 1 });
+      let rest = src.slice(i + 1);
+      while (heredocs.length) {
+        const word = heredocs.shift();
+        const close = new RegExp(`^\\s*${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`, "m").exec(rest);
+        rest = close ? rest.slice(close.index + close[0].length) : "";
+      }
+      i = src.length - rest.length - 1;
+    } else if (c === "|") {
+      if (src[i - 1] === ">") continue; // `>|` is a redirection
+      const len = src[i + 1] === "|" || src[i + 1] === "&" ? 2 : 1;
+      tokens.push({ type: "sep", kind: src[i + 1] === "|" ? "other" : "pipe", at: i, len });
+      i += len - 1;
+    } else if (c === "&") {
+      if (src[i - 1] === ">" || src[i - 1] === "<" || src[i + 1] === ">") continue;
+      const len = src[i + 1] === "&" ? 2 : 1;
+      tokens.push({ type: "sep", kind: "other", at: i, len });
+      i += len - 1;
+    } else if (c === ";") {
+      const len = src[i + 1] === ";" ? 2 : 1;
+      tokens.push({ type: "sep", kind: "other", at: i, len });
+      i += len - 1;
+    } else if (c === "{" && wordStart(i) && /\s/.test(src[i + 1] ?? "")) tokens.push({ type: "open", char: "{", at: i });
+    else if (c === "}" && /[\s;&]/.test(src[i - 1] ?? "") && /^(?:$|[\s;&|<>)])/.test(src.slice(i + 1, i + 2)))
+      tokens.push({ type: "close", char: "}", at: i });
+    else if (c === "(") {
+      if (src[i + 1] === ")") i++; // a function header's `()`
+      else if (wordStart(i)) tokens.push({ type: "open", char: "(", at: i });
+    } else if (c === ")") tokens.push({ type: "close", char: ")", at: i });
+  }
+  return tokens;
+}
+
+// Where the double quote opened at `i` closes, or the end of the text.
+function closingQuote(src, i) {
+  for (let j = i + 1; j < src.length; j++) {
+    if (src[j] === "\\") j++;
+    else if (src[j] === '"') return j;
+  }
+  return src.length;
+}
+
+// Where the bracket opened at `i` closes, past quotes and nested brackets of its kind.
+function closingBracket(src, i) {
+  const open = src[i];
+  const shut = open === "(" ? ")" : "}";
+  let depth = 0;
+  for (let j = i; j < src.length; j++) {
+    const c = src[j];
+    if (c === "\\") j++;
+    else if (c === "'") {
+      const k = src.indexOf("'", j + 1);
+      if (k < 0) return src.length;
+      j = k;
+    } else if (c === '"') j = closingQuote(src, j);
+    else if (c === open) depth++;
+    else if (c === shut && --depth === 0) return j;
+  }
+  return src.length;
 }
 
 export function verdict(input, cwd = process.cwd()) {
@@ -630,8 +954,15 @@ export function verdict(input, cwd = process.cwd()) {
     readWhole(stringsIn(args).join("\n"), `the ${tool || "tool"} call`, found);
   }
   if (!found.length) return { decision: "allow" };
-  const words = [...new Set(found.map((f) => f.word.toLowerCase()))];
+  const words = [...new Set(found.filter((f) => f.word).map((f) => f.word.toLowerCase()))];
   const kinds = [...new Set(found.map((f) => f.kind))];
+  if (!words.length)
+    return {
+      decision: "block",
+      reason:
+        `Blocked: this call runs ${kinds.join(" and ")} among more groups and subshells than the tool ` +
+        `guard can take apart, so it can't clear the message. Run the commit or pull request as its own call.`,
+    };
   return {
     decision: "block",
     reason:
