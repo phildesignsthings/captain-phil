@@ -2,3 +2,4 @@ node_modules/
 .context/
 .DS_Store
 .claude/skills/
+__pycache__/
