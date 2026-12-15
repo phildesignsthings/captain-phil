@@ -8,7 +8,8 @@
 //                        checkHandIndex, checkSkillReferences, checkHostSlots,
 //                        checkNoHostPaths, checkCaptainSlots, checkLookupCopies,
 //                        checkOverridesCopies, checkScratchCopies,
-//                        checkDriverShape, checkBorrows, checkHarness
+//                        checkDriverShape, checkBorrows, checkHarness,
+//                        checkHookPaths
 //   the host schema:     checkHostSlots, checkTemplates
 //   the captain schema:  checkCaptainSlots, checkCaptainTemplates
 //   every markdown file: checkHouseStyle, which imports the only copy of the
@@ -20,7 +21,7 @@
 //
 // Nothing here reads a consuming repo. A rule about how an installed skill
 // behaves belongs in that skill's own body, because this script never runs there.
-import { readFileSync, writeFileSync, readdirSync, existsSync, statSync, mkdtempSync, mkdirSync, copyFileSync, rmSync } from "node:fs";
+import { readFileSync, writeFileSync, readdirSync, existsSync, statSync, mkdtempSync, mkdirSync, copyFileSync, cpSync, symlinkSync, rmSync } from "node:fs";
 import { join, relative, basename, dirname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
@@ -1171,6 +1172,73 @@ function checkHarness() {
       fail(`HARNESS_PENDING in scripts/skills-guard.mjs names "${name}", and no skill folder has that name. Delete the entry.`);
 }
 
+// ── 10. Hook commands find their script ─────────────────────────────────────
+
+/*
+  A hook command in a skill's frontmatter runs from the session's folder and
+  has to find the skill's script wherever the installer put it. Each layout
+  below is one the installer makes: the skill copied into `.agents/skills/`
+  and linked from `.claude/skills/`, in the project or in the home folder.
+  The session starts in the project's folder, which in a monorepo is an app's
+  subfolder rather than the top of the git repo, and a hook can run from a
+  folder below where it started. A hook that can't find its script fails the
+  session's every prompt, so each command runs in each layout and has to
+  exit 0.
+*/
+const HOOK_LAYOUTS = [
+  { name: "a project install at the top of a git repo", git: true, install: "", start: "", cwd: "" },
+  { name: "a project install at the top of a git repo, hook run from a subfolder", git: true, install: "", start: "", cwd: "src" },
+  { name: "a project install in a subfolder of a git repo (a monorepo app)", git: true, install: "apps/web", start: "apps/web", cwd: "apps/web" },
+  { name: "a project install outside any git repo", git: false, install: "", start: "", cwd: "" },
+  { name: "a global install, session in a git repo", git: true, install: null, start: "", cwd: "" },
+];
+
+function hookCommands(text) {
+  const fm = /^---\n([\s\S]*?)\n---\n/.exec(text);
+  if (!fm || !/^hooks:/m.test(fm[1])) return [];
+  return [...fm[1].matchAll(/^\s+command:\s*'(.*)'\s*$/gm)].map((m) => m[1].replace(/''/g, "'"));
+}
+
+function installSkill(base, name, from) {
+  cpSync(from, join(base, ".agents", "skills", name), { recursive: true });
+  mkdirSync(join(base, ".claude", "skills"), { recursive: true });
+  symlinkSync(join("..", "..", ".agents", "skills", name), join(base, ".claude", "skills", name));
+}
+
+function checkHookPaths() {
+  for (const { name, dir, rel: folderRel } of skillFolders()) {
+    const skill = join(dir, "SKILL.md");
+    if (!existsSync(skill)) continue;
+    const commands = hookCommands(readFileSync(skill, "utf8"));
+    for (const layout of commands.length ? HOOK_LAYOUTS : []) {
+      const tmp = mkdtempSync(join(tmpdir(), "guard-hooks-"));
+      try {
+        const home = join(tmp, "home");
+        const project = join(tmp, "project");
+        const cwd = join(project, layout.cwd);
+        mkdirSync(home, { recursive: true });
+        mkdirSync(cwd, { recursive: true });
+        if (layout.git) spawnSync("git", ["init", "-q"], { cwd: project });
+        installSkill(layout.install === null ? home : join(project, layout.install), name, dir);
+        // A skill still in HARNESS_PENDING may find its script through Claude Code's project variable.
+        const env = { ...process.env, HOME: home, CLAUDE_PROJECT_DIR: join(project, layout.start), PATH: `${dirname(process.execPath)}:${process.env.PATH}` };
+        for (const command of commands) {
+          const run = spawnSync("sh", ["-c", command], { cwd, env, input: "{}", encoding: "utf8" });
+          const said = (run.stderr || run.error?.message || "").trim().split("\n");
+          if (run.status !== 0)
+            fail(
+              `${folderRel}/SKILL.md has a hook command that can't find its script in ${layout.name}:\n` +
+                `  ${command}\n  exit ${run.status ?? run.signal}: ${said.find((l) => /Error|Cannot/.test(l)) ?? said[0]}\n` +
+                `Look for the script in the session's folder first, then the top of its git repo, then the home folder.`,
+            );
+        }
+      } finally {
+        rmSync(tmp, { recursive: true, force: true });
+      }
+    }
+  }
+}
+
 /*
   A new skill, or a change to a skill's steps, its tools or its harness
   reference, owes a smoke test on each supported harness, Claude Code and
@@ -1329,7 +1397,7 @@ function selftest() {
   process.exit(wrong ? 1 : 0);
 }
 
-// ── 10. House style ─────────────────────────────────────────────────────────
+// ── 11. House style ─────────────────────────────────────────────────────────
 
 function styleReport() {
   const files = [
@@ -1366,6 +1434,7 @@ const CHECKS = {
   "driver-shape": checkDriverShape,
   borrow: checkBorrows,
   harness: checkHarness,
+  "hook-paths": checkHookPaths,
 };
 
 if (argv.includes("--selftest")) selftest();
