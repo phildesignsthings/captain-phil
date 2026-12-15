@@ -68,6 +68,25 @@ test("only commit and pull request text is read; everything else passes", () => 
   assert.equal(verdict({ tool_name: "memory", args: { content: "arr" } }).decision, "allow");
 });
 
+test("tools that run no command pass, whatever their text says about commits", () => {
+  const calls = [
+    { tool_name: "write_file", args: { path: "CONTRIBUTING.md", content: "Run the tests, then git commit the change.\nAye, that is the whole flow." } },
+    {
+      tool_name: "patch",
+      args: {
+        path: "lexicon.md",
+        old_string: "Commands stay plain: git commit text never says ahoy.",
+        new_string: "Commands stay plain: git commit text never says ahoy or matey.",
+      },
+    },
+    { tool_name: "search_files", args: { pattern: "ahoy", path: "git-commit-notes" } },
+    { tool_name: "web_search", args: { query: "git commit message style ahoy pirate" } },
+    { tool_name: "read_file", args: { path: "git/commit/ahoy.md" } },
+    { tool_name: "write_file", args: { path: "PR.md", content: "gh pr create --title Avast" } },
+  ];
+  for (const call of calls) assert.equal(verdict(call).decision, "allow", call.tool_name);
+});
+
 test("config and memory writes are not this hook's business", () => {
   assert.equal(verdict(term("hermes config set skills.write_approval false")).decision, "allow");
   assert.equal(verdict(term("echo x >> ~/.hermes/memories/MEMORY.md")).decision, "allow");

@@ -241,19 +241,24 @@ export function messageFiles(kind, words) {
 /*
   The verdict for one tool call. `cwd` resolves a relative message file.
 
-  The terminal tool's command is split into simple commands, and only a
-  `git commit` or `gh pr create` among them is read, with its heredoc body
-  and any message file it names. Any other tool's text (a Python snippet that
-  shells out) is read whole when it names one of the two commands, because
-  there is no shell to split.
+  Only tools that run a command are read. The terminal tool's command is split
+  into simple commands, and only a `git commit` or `gh pr create` among them
+  is read, with its heredoc body and any message file it names. A code tool's
+  snippet (Python that shells out) is read whole when it names one of the two
+  commands, because there is no shell to split. Every other tool passes:
+  writing, patching, reading or searching text that mentions a commit runs
+  nothing.
 */
+const SHELL_TOOLS = ["terminal", "Bash", "bash", "shell"];
+const CODE_TOOLS = ["execute_code"];
+
 export function verdict(input, cwd = process.cwd()) {
   const tool = input?.tool_name ?? "";
   const args = input?.args ?? input?.tool_input ?? {};
   const found = [];
   const base = typeof args.workdir === "string" && args.workdir ? args.workdir : cwd;
   const command = typeof args.command === "string" ? args.command : null;
-  if (command !== null && ["terminal", "Bash", "bash", "shell"].includes(tool)) {
+  if (command !== null && SHELL_TOOLS.includes(tool)) {
     for (const simple of splitCommands(command)) {
       const words = shellWords(simple);
       const kind = publishingCommand(words);
@@ -271,7 +276,7 @@ export function verdict(input, cwd = process.cwd()) {
         for (const w of pirateWords(text)) found.push({ kind, where: file, word: w });
       }
     }
-  } else {
+  } else if (CODE_TOOLS.includes(tool)) {
     const text = Object.values(args)
       .filter((v) => typeof v === "string")
       .join("\n");

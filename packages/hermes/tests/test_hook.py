@@ -37,6 +37,23 @@ class Hook(unittest.TestCase):
             self.assertIsNone(hook.pre_tool_call("write_file", {"path": "a.md", "content": "Ahoy matey"}, "t1"))
             run.assert_not_called()
 
+    def test_tools_that_run_no_command_pass_whatever_they_say_about_commits(self):
+        calls = [
+            ("write_file", {"path": "CONTRIBUTING.md", "content": "Run the tests, then git commit the change.\nAye, that is the whole flow."}),
+            ("patch", {"path": "lexicon.md", "old_string": "Commands stay plain: git commit text never says ahoy.",
+                       "new_string": "Commands stay plain: git commit text never says ahoy or matey."}),
+            ("search_files", {"pattern": "ahoy", "path": "git-commit-notes"}),
+            ("web_search", {"query": "git commit message style ahoy pirate"}),
+            ("read_file", {"path": "git/commit/ahoy.md"}),
+        ]
+        for tool, args in calls:
+            with self.subTest(tool=tool):
+                self.assertIsNone(hook.pre_tool_call(tool, args, "t1"))
+
+    def test_code_that_shells_out_to_a_commit_is_still_read(self):
+        code = 'import subprocess\nsubprocess.run(["git", "commit", "-m", "Ahoy"])'
+        self.assertEqual(hook.pre_tool_call("execute_code", {"code": code}, "t1")["action"], "block")
+
     def test_no_node_fails_closed(self):
         with mock.patch.object(hook, "node_binary", return_value=None):
             out = hook.pre_tool_call("terminal", {"command": 'git commit -m "plain"'}, "t1")
