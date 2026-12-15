@@ -337,15 +337,41 @@ function fdInputs(words) {
 
 // Descriptors `exec` opens for the rest of the call, `exec 3< msg.txt`, as a
 // map of descriptor to files. `exec < file` makes the file every later
-// command's stdin.
+// command's stdin, and `exec 5<&3` gives descriptor 5 what 3 holds.
 function execInputs(command) {
   const fds = new Map();
   for (const simple of splitCommands(command)) {
     const words = commandWords(simple);
     if (words[0] !== "exec") continue;
     for (const [fd, file] of fdInputs(words)) fds.set(fd, [...(fds.get(fd) ?? []), file]);
+    for (const [to, from] of fdDups(words)) fds.set(to, [...(fds.get(to) ?? []), ...(fds.get(from) ?? [])]);
   }
   return fds;
+}
+
+// Descriptors a command copies from another for reading, `<&3`, `0<&3` or
+// `<& 3`, as [descriptor, source descriptor] pairs.
+function fdDups(words) {
+  const out = [];
+  for (let j = 0; j < words.length; j++) {
+    const m = /^(\d*)<&(\d*)$/.exec(words[j]);
+    if (!m) continue;
+    const from = m[2] || (/^\d+$/.test(words[j + 1] ?? "") ? words[j + 1] : "");
+    if (from) out.push([m[1] || "0", from]);
+  }
+  return out;
+}
+
+// The files a simple command can read on a descriptor: opened on it in the
+// command, opened by an earlier `exec`, or copied onto it from another.
+function filesOn(fd, words, opened, seen = new Set()) {
+  if (seen.has(fd)) return [];
+  seen.add(fd);
+  return [
+    ...fdInputs(words).filter(([n]) => n === fd).map(([, file]) => file),
+    ...(opened.get(fd) ?? []),
+    ...fdDups(words).filter(([to]) => to === fd).flatMap(([, from]) => filesOn(from, words, opened, seen)),
+  ];
 }
 
 // The names a call defines for itself: functions (`f()`, `f ()`, `function f`)
@@ -381,10 +407,12 @@ function definedNames(command) {
     is read with its heredoc body, any message file or template it names, the
     variables it uses, and, when it reads its message from stdin, whatever is
     piped or redirected in, files behind `cat` or `<` opened. A message file the
-    same call writes or copies is read as the text that makes it. A group or
-    subshell passes its redirections and pipes to the commands inside, a file
-    opened on another descriptor is read where `read -u` or `/dev/fd/N` reads
-    it, and a function's arguments are read where its body uses `$1` or `$@`.
+    same call writes or copies is read as the text that makes it. A group,
+    subshell or compound command (`if … fi`, `case … esac`, a loop's `done`)
+    passes its redirections and pipes to the commands inside, a file opened on
+    another descriptor is read where `read -u`, `/dev/fd/N` or a copy such as
+    `<&N` reads it, and a function's arguments are read where its body uses
+    `$1` or `$@`.
     Any other simple command that names a commit is read whole, with what's
     piped into it, unless its program only prints or searches text (`echo`,
     `grep`) and the call hasn't redefined it. It fails closed:
@@ -641,7 +669,7 @@ function readCommand(command, base, found, vars, written = writtenFiles(command,
       for (const inner of substitutions(simple)) readCommand(inner, base, found, vars, written, defined);
     });
   }
-  // A group or subshell is read again with its redirections and pipes on every command inside.
+  // A group, subshell or compound command is read again with its redirections and pipes on every command inside.
   const flat = flattenGroups(command);
   if (flat === null) {
     const kind = namedKind(command);
@@ -725,13 +753,12 @@ function readSimple(simple, upstream, base, { vars, written, defined, opened, va
   const launchedByStdin = words.slice(0, publishing.at).some((w) => STDIN_ARG_PROGRAMS.includes(baseName(w)));
   if (sources.some((f) => STDIN_NAMES.includes(f)) || launchedByStdin) {
     for (const p of piped) read(p, "the text piped in");
-    files.push(...upstream.flatMap((s) => namedFiles(commandWords(s))), ...stdinFiles(words), ...(opened.get("0") ?? []));
+    files.push(...upstream.flatMap((s) => namedFiles(commandWords(s))), ...filesOn("0", words, opened));
   }
   // A message read from another descriptor, `-F /dev/fd/3`, is the file opened on it.
   for (const source of sources) {
     const fd = /^\/(?:dev\/fd|proc\/self\/fd)\/(\d+)$/.exec(source)?.[1];
-    if (!fd) continue;
-    files.push(...fdInputs(words).filter(([n]) => n === fd).map(([, file]) => file), ...(opened.get(fd) ?? []));
+    if (fd) files.push(...filesOn(fd, words, opened));
   }
   // A substitution, `-F <(cat msg.txt)` or `-m "$(cat msg.txt)"`, feeds it the files it reads.
   files.push(...substitutionFiles(simple));
@@ -739,7 +766,8 @@ function readSimple(simple, upstream, base, { vars, written, defined, opened, va
 }
 
 /*
-  A group, `{ …; }`, or a subshell, `( … )`, passes its redirections and pipes
+  A group, `{ …; }`, a subshell, `( … )`, or a compound command, `if … fi`,
+  `case … esac` or a loop ending in `done`, passes its redirections and pipes
   to the commands inside it: `{ git commit -F -; } < msg.txt` reads msg.txt.
   The reader goes one simple command at a time, so the call is read again with
   each group taken apart: its pipeline is written out once per command inside,
@@ -774,8 +802,8 @@ function firstGroup(src) {
       stack.push(t);
     } else if (t.type === "close") {
       const top = stack[stack.length - 1];
-      // A `)` with no `(` open is text, as a `case` pattern's is.
-      if (!top || (top.char === "{") !== (t.char === "}")) {
+      // A `)` with no `(` open is text, as a `case` pattern's is, and so is any closer that doesn't match.
+      if (!top || CLOSES[top.char] !== t.char) {
         t.type = "text";
         continue;
       }
@@ -793,10 +821,10 @@ function firstGroup(src) {
   for (const t of tokens) {
     if (t.at >= open.at) break;
     if (ends(t)) start = t.at + t.len;
-    else if (t.type === "open" && t.depth === depth - 1) start = t.at + 1;
+    else if (t.type === "open" && t.depth === depth - 1) start = t.at + t.len;
   }
-  const redirs = REDIRECTIONS.exec(src.slice(close.at + 1))[0];
-  const after = close.at + 1 + redirs.length;
+  const redirs = REDIRECTIONS.exec(src.slice(close.at + close.len))[0];
+  const after = close.at + close.len + redirs.length;
   for (const t of tokens) {
     if (t.at < after) continue;
     if (ends(t) || (t.type === "close" && t.depth === depth - 1)) {
@@ -826,7 +854,7 @@ function firstGroup(src) {
   }
   const before = src.slice(start, open.at);
   const following = src.slice(after, end - body.length);
-  const copies = splitPipelines(src.slice(open.at + 1, close.at)).map((simples) => {
+  const copies = splitPipelines(src.slice(open.at + open.len, close.at)).map((simples) => {
     const parts = [...simples];
     parts[0] += input;
     parts[parts.length - 1] += output;
@@ -838,7 +866,8 @@ function firstGroup(src) {
 
 /*
   The tokens that shape a shell command: separators, with pipes told apart, and
-  the brackets that open and close a group or subshell. Quotes, `$(…)`, `${…}`,
+  the brackets and keywords that open and close a group, a subshell or a
+  compound command. Quotes, `$(…)`, `${…}`,
   `<(…)`, `((…))`, backticks, comments and heredoc bodies are skipped, because
   their brackets and separators are text to the command they sit in.
 */
@@ -895,15 +924,42 @@ function shellTokens(src) {
       const len = src[i + 1] === ";" ? 2 : 1;
       tokens.push({ type: "sep", kind: "other", at: i, len });
       i += len - 1;
-    } else if (c === "{" && wordStart(i) && /\s/.test(src[i + 1] ?? "")) tokens.push({ type: "open", char: "{", at: i });
+    } else if (c === "{" && wordStart(i) && /\s/.test(src[i + 1] ?? "")) tokens.push({ type: "open", char: "{", at: i, len: 1 });
     else if (c === "}" && /[\s;&]/.test(src[i - 1] ?? "") && /^(?:$|[\s;&|<>)])/.test(src.slice(i + 1, i + 2)))
-      tokens.push({ type: "close", char: "}", at: i });
+      tokens.push({ type: "close", char: "}", at: i, len: 1 });
     else if (c === "(") {
       if (src[i + 1] === ")") i++; // a function header's `()`
-      else if (wordStart(i)) tokens.push({ type: "open", char: "(", at: i });
-    } else if (c === ")") tokens.push({ type: "close", char: ")", at: i });
+      else if (wordStart(i)) tokens.push({ type: "open", char: "(", at: i, len: 1 });
+    } else if (c === ")") tokens.push({ type: "close", char: ")", at: i, len: 1 });
+    else if (/[a-z]/.test(c) && !/[\w$.-]/.test(src[i - 1] ?? "")) {
+      // A compound command's keyword opens or closes it when it starts a command; any other
+      // word is skipped whole.
+      const word = /[a-z]+/y;
+      word.lastIndex = i;
+      const w = word.exec(src)[0];
+      const kind = Object.hasOwn(COMPOUND_OPEN, w) ? "open" : Object.values(COMPOUND_OPEN).includes(w) ? "close" : null;
+      if (kind && /^(?:$|[\s;&|<>()])/.test(src.slice(i + w.length, i + w.length + 1)) && atCommand(src, i))
+        tokens.push({ type: kind, char: w, at: i, len: w.length });
+      i += w.length - 1;
+    }
   }
   return tokens;
+}
+
+// The compound commands whose closing keyword can carry redirections for every command inside,
+// as `fi < msg.txt` does, each with the keyword that closes it.
+const COMPOUND_OPEN = { if: "fi", case: "esac", while: "done", until: "done", for: "done", select: "done" };
+const CLOSES = { "{": "}", "(": ")", ...COMPOUND_OPEN };
+
+// Whether the word at `i` starts a command: it opens the text, or follows a
+// separator, a bracket, `!` or a keyword that a command follows (`then`, `do`).
+const COMMAND_AFTER = ["then", "do", "else", "elif", "time"];
+function atCommand(src, i) {
+  let j = i - 1;
+  while (j >= 0 && (src[j] === " " || src[j] === "\t")) j--;
+  if (j < 0 || ";&|(){!\n".includes(src[j])) return true;
+  const before = /[a-z]+$/.exec(src.slice(Math.max(0, j - 5), j + 1))?.[0];
+  return COMMAND_AFTER.includes(before) && !/[\w$.-]/.test(src[j - before.length] ?? "") && atCommand(src, j - before.length + 1);
 }
 
 // Where the double quote opened at `i` closes, or the end of the text.
