@@ -36,9 +36,14 @@ def node_binary() -> str | None:
 
 
 def text_of(args) -> str:
-    if not isinstance(args, dict):
-        return str(args)
-    return "\n".join(v for v in args.values() if isinstance(v, str))
+    """Every string in the arguments, nested ones included, so a wrapped call is seen."""
+    if isinstance(args, str):
+        return args
+    if isinstance(args, dict):
+        return "\n".join(text_of(v) for v in args.values())
+    if isinstance(args, (list, tuple)):
+        return "\n".join(text_of(v) for v in args)
+    return ""
 
 
 def ask_guard(tool_name: str, args) -> dict:

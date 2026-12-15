@@ -99,6 +99,52 @@ test("a commit from code that shells out is read whole", () => {
   assert.equal(verdict({ tool_name: "execute_code", args: { code: plain } }).decision, "allow");
 });
 
+test("every tool that runs code is read like execute_code", () => {
+  const code = 'import subprocess\nsubprocess.run(["git", "commit", "-m", "Ahoy"])';
+  assert.equal(verdict({ tool_name: "browser_exec", args: { code } }).decision, "block");
+  const plain = 'import subprocess\nsubprocess.run(["git", "commit", "-m", "Plain"])';
+  assert.equal(verdict({ tool_name: "browser_exec", args: { code: plain } }).decision, "allow");
+});
+
+test("process_manage write and submit send a command; their data is read", () => {
+  const pm = (action, data) => ({ tool_name: "process_manage", args: { action, session_id: "p1", data } });
+  assert.equal(verdict(pm("submit", 'git commit -m "Ahoy, fixed it"')).decision, "block");
+  assert.equal(verdict(pm("write", 'gh pr create --title Fix --body "Avast ye"\n')).decision, "block");
+  assert.equal(verdict(pm("submit", 'subprocess.run(["git", "commit", "-m", "Ahoy"])')).decision, "block");
+  assert.equal(verdict(pm("submit", 'git commit -m "Fix totals"')).decision, "allow");
+  assert.equal(verdict(pm("submit", "echo ahoy")).decision, "allow");
+  assert.equal(verdict(pm("poll", "")).decision, "allow");
+  assert.equal(verdict({ tool_name: "process_manage", args: { action: "handoff", session_id: "p1", data: "git commit, ahoy" } }).decision, "allow");
+});
+
+test("a tool on neither list is read whole, nested args included (fail closed)", () => {
+  assert.equal(verdict({ tool_name: "some_new_tool", args: { input: 'git commit -m "Ahoy"' } }).decision, "block");
+  assert.equal(
+    verdict({ tool_name: "tool_call", args: { calls: [{ name: "terminal", arguments: { command: 'gh pr create --title "Avast"' } }] } }).decision,
+    "block",
+  );
+  assert.equal(verdict({ tool_name: "computer_use", args: { action: "type", text: 'git commit -m "matey"' } }).decision, "block");
+  assert.equal(verdict({ tool_name: "terminal", args: { command: ["git", "commit", "-m", "Ahoy"] } }).decision, "block");
+  assert.equal(verdict({ tool_name: "some_new_tool", args: { input: 'git commit -m "Plain"' } }).decision, "allow");
+  assert.equal(verdict({ tool_name: "some_new_tool", args: { input: "Ahoy matey" } }).decision, "allow");
+});
+
+test("content tools are never blocked on their text", () => {
+  const text = 'git commit -m "Ahoy, matey" && gh pr create --title "Avast"';
+  for (const tool_name of ["write_file", "patch", "read_file", "search_files", "web_search", "web_extract", "skill_manage", "memory", "vision_analyze", "image_generate", "kanban_comment", "kanban_create", "kanban_complete", "Write", "Edit", "Read", "Grep", "WebFetch"]) {
+    assert.equal(verdict({ tool_name, args: { content: text, body: { nested: text } } }).decision, "allow", tool_name);
+  }
+});
+
+test("a shell command that runs another interpreter is read whole", () => {
+  assert.equal(verdict(term(`bash -c 'git commit -m "Ahoy"'`)).decision, "block");
+  assert.equal(verdict(term(`python3 -c 'import os; os.system("git commit -m Ahoy")'`)).decision, "block");
+  assert.equal(verdict(term("python3 - <<'EOF'\nimport subprocess\nsubprocess.run([\"gh\", \"pr\", \"create\", \"--title\", \"Avast\"])\nEOF")).decision, "block");
+  assert.equal(verdict(term(`grep -n "git commit.*ahoy" lexicon.md`)).decision, "allow");
+  assert.equal(verdict(term(`echo "git commit never says ahoy"`)).decision, "allow");
+  assert.equal(verdict(term(`bash -c 'git commit -m "Plain"'`)).decision, "allow");
+});
+
 test("names and plain words that look close are allowed", () => {
   assert.deepEqual(pirateWords("Rodger the crewman can't stop; yarn, arrow, eyes, layer, ARR report"), []);
   assert.deepEqual(pirateWords("arrr"), ["arrr"]);

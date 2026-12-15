@@ -54,6 +54,34 @@ class Hook(unittest.TestCase):
         code = 'import subprocess\nsubprocess.run(["git", "commit", "-m", "Ahoy"])'
         self.assertEqual(hook.pre_tool_call("execute_code", {"code": code}, "t1")["action"], "block")
 
+    def test_every_tool_that_runs_a_command_is_read(self):
+        code = 'import subprocess\nsubprocess.run(["git", "commit", "-m", "Ahoy"])'
+        calls = [
+            ("browser_exec", {"code": code}),
+            ("process_manage", {"action": "submit", "session_id": "p1", "data": 'git commit -m "Ahoy, fixed it"'}),
+            ("process_manage", {"action": "write", "session_id": "p1", "data": 'gh pr create --title Fix --body "Avast ye"\n'}),
+            ("terminal", {"command": "bash -c 'git commit -m \"Ahoy\"'"}),
+        ]
+        for tool, args in calls:
+            with self.subTest(tool=tool, args=args):
+                self.assertEqual(hook.pre_tool_call(tool, args, "t1")["action"], "block")
+
+    def test_a_tool_on_neither_list_fails_closed(self):
+        calls = [
+            ("some_new_tool", {"input": 'git commit -m "Ahoy"'}),
+            ("tool_call", {"calls": [{"name": "terminal", "arguments": {"command": 'gh pr create --title "Avast"'}}]}),
+        ]
+        for tool, args in calls:
+            with self.subTest(tool=tool):
+                self.assertEqual(hook.pre_tool_call(tool, args, "t1")["action"], "block")
+        self.assertIsNone(hook.pre_tool_call("some_new_tool", {"input": 'git commit -m "Plain"'}, "t1"))
+
+    def test_content_tools_pass_whatever_they_hold(self):
+        text = 'git commit -m "Ahoy, matey" && gh pr create --title "Avast"'
+        for tool in ("skill_manage", "memory", "web_extract", "kanban_comment", "vision_analyze"):
+            with self.subTest(tool=tool):
+                self.assertIsNone(hook.pre_tool_call(tool, {"content": text, "nested": {"body": text}}, "t1"))
+
     def test_no_node_fails_closed(self):
         with mock.patch.object(hook, "node_binary", return_value=None):
             out = hook.pre_tool_call("terminal", {"command": 'git commit -m "plain"'}, "t1")

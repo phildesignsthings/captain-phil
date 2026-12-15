@@ -197,13 +197,24 @@ export function shellWords(command) {
 
 const GIT_OPTIONS_WITH_VALUE = new Set(["-C", "-c", "--git-dir", "--work-tree", "--namespace"]);
 
-// Which publishing command a simple command is, if any: "git commit", "gh pr create" or null.
-export function publishingCommand(words) {
+// Where a simple command's program sits, past variable assignments and
+// wrappers such as `env` and `sudo`.
+function programIndex(words) {
   let i = 0;
   while (i < words.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[i])) i++;
   while (i < words.length && ["command", "env", "exec", "sudo", "nohup"].includes(words[i])) i++;
-  const program = (words[i] ?? "").split("/").pop();
-  const rest = words.slice(i + 1);
+  return i;
+}
+
+// The program a simple command runs, without its folder.
+export function programOf(words) {
+  return (words[programIndex(words)] ?? "").split("/").pop();
+}
+
+// Which publishing command a simple command is, if any: "git commit", "gh pr create" or null.
+export function publishingCommand(words) {
+  const program = programOf(words);
+  const rest = words.slice(programIndex(words) + 1);
   if (program === "git") {
     for (let j = 0; j < rest.length; j++) {
       const w = rest[j];
@@ -241,51 +252,105 @@ export function messageFiles(kind, words) {
 /*
   The verdict for one tool call. `cwd` resolves a relative message file.
 
-  Only tools that run a command are read. The terminal tool's command is split
-  into simple commands, and only a `git commit` or `gh pr create` among them
-  is read, with its heredoc body and any message file it names. A code tool's
-  snippet (Python that shells out) is read whole when it names one of the two
-  commands, because there is no shell to split. Every other tool passes:
-  writing, patching, reading or searching text that mentions a commit runs
-  nothing.
+  Every tool sits on one of three lists, and a tool on none of them is read
+  the strict way.
+  - Content tools write, patch, read, search or fetch text and run nothing,
+    so they always pass, whatever their text says about commits.
+  - Command tools run what they are given. A shell command is split into
+    simple commands. A `git commit` or `gh pr create` among them is read with
+    its heredoc body and any message file it names. Any other simple command
+    that names one of the two is read whole, unless its program only prints
+    or searches text (`bash -c`, `python3 -c` and a heredoc to an interpreter
+    are read; `grep` and `echo` are not). A code snippet is read whole,
+    because there is no shell to split. process_manage runs a command only
+    when it writes to a process's stdin, so only `write` and `submit` are read.
+  - Any other tool, including one added after this list was written, has
+    every string in its arguments read whole, nested ones included. A tool
+    the guard doesn't know is blocked on the same text a code snippet is,
+    rather than let through.
 */
 const SHELL_TOOLS = ["terminal", "Bash", "bash", "shell"];
-const CODE_TOOLS = ["execute_code"];
+const CODE_TOOLS = ["execute_code", "browser_exec"];
+const STDIN_ACTIONS = ["write", "submit"];
+const CONTENT_TOOLS = [
+  // Hermes
+  "read_file", "write_file", "patch", "search_files",
+  "web_search", "web_extract",
+  "vision_analyze", "video_analyze", "image_generate", "video_generate",
+  "skills_list", "skill_view", "skill_manage",
+  "memory", "todo_list", "session_search", "clarify", "text_to_speech",
+  "kanban_show", "kanban_list", "kanban_complete", "kanban_block", "kanban_request_review",
+  "kanban_request_changes", "kanban_heartbeat", "kanban_comment", "kanban_create", "kanban_link",
+  "kanban_unblock", "kanban_attach", "kanban_attach_url", "kanban_attachments",
+  // Claude Code
+  "Read", "Write", "Edit", "MultiEdit", "NotebookEdit", "Glob", "Grep",
+  "WebFetch", "WebSearch", "TodoWrite",
+];
+
+// Programs that only print or search the text they're given. A simple command
+// that runs one of them passes even when its text names a commit.
+const TEXT_PROGRAMS = ["echo", "printf", "grep", "egrep", "fgrep", "rg", "ag", "cat", "head", "tail", "wc", "less"];
+
+const NAMES_GIT_COMMIT = /\bgit\b[\s\S]{0,80}?\bcommit\b/;
+const NAMES_PR_CREATE = /\bgh\b[\s\S]{0,40}?\bpr\b[\s\S]{0,20}?\bcreate\b/;
+
+function namedKind(text) {
+  return NAMES_GIT_COMMIT.test(text) ? "git commit" : NAMES_PR_CREATE.test(text) ? "gh pr create" : null;
+}
+
+// Every string in a tool's arguments, nested objects and arrays included.
+function stringsIn(value, out = []) {
+  if (typeof value === "string") out.push(value);
+  else if (Array.isArray(value)) for (const v of value) stringsIn(v, out);
+  else if (value && typeof value === "object") for (const v of Object.values(value)) stringsIn(v, out);
+  return out;
+}
+
+function readWhole(text, where, found) {
+  const kind = namedKind(text);
+  if (kind) for (const w of pirateWords(text)) found.push({ kind, where, word: w });
+}
+
+function readCommand(command, base, found) {
+  for (const simple of splitCommands(command)) {
+    const words = shellWords(simple);
+    const kind = publishingCommand(words);
+    if (!kind) {
+      if (!TEXT_PROGRAMS.includes(programOf(words))) readWhole(simple, "the command", found);
+      continue;
+    }
+    for (const w of pirateWords(simple)) found.push({ kind, where: "the command", word: w });
+    for (const file of messageFiles(kind, words)) {
+      const path = isAbsolute(file) ? file : resolve(base, file);
+      if (!existsSync(path)) continue;
+      let text;
+      try {
+        text = readFileSync(path, "utf8");
+      } catch {
+        continue;
+      }
+      for (const w of pirateWords(text)) found.push({ kind, where: file, word: w });
+    }
+  }
+}
 
 export function verdict(input, cwd = process.cwd()) {
   const tool = input?.tool_name ?? "";
   const args = input?.args ?? input?.tool_input ?? {};
   const found = [];
   const base = typeof args.workdir === "string" && args.workdir ? args.workdir : cwd;
-  const command = typeof args.command === "string" ? args.command : null;
-  if (command !== null && SHELL_TOOLS.includes(tool)) {
-    for (const simple of splitCommands(command)) {
-      const words = shellWords(simple);
-      const kind = publishingCommand(words);
-      if (!kind) continue;
-      for (const w of pirateWords(simple)) found.push({ kind, where: "the command", word: w });
-      for (const file of messageFiles(kind, words)) {
-        const path = isAbsolute(file) ? file : resolve(base, file);
-        if (!existsSync(path)) continue;
-        let text;
-        try {
-          text = readFileSync(path, "utf8");
-        } catch {
-          continue;
-        }
-        for (const w of pirateWords(text)) found.push({ kind, where: file, word: w });
-      }
-    }
+  if (CONTENT_TOOLS.includes(tool)) return { decision: "allow" };
+  if (SHELL_TOOLS.includes(tool) && typeof args.command === "string") {
+    readCommand(args.command, base, found);
+  } else if (tool === "process_manage" && !STDIN_ACTIONS.includes(args.action)) {
+    // list, poll, log, wait, kill, close and handoff send nothing to a process.
+  } else if (tool === "process_manage" && typeof args.data === "string") {
+    readCommand(args.data, base, found);
   } else if (CODE_TOOLS.includes(tool)) {
-    const text = Object.values(args)
-      .filter((v) => typeof v === "string")
-      .join("\n");
-    const kind = /\bgit\b[\s\S]{0,80}?\bcommit\b/.test(text)
-      ? "git commit"
-      : /\bgh\b[\s\S]{0,40}?\bpr\b[\s\S]{0,20}?\bcreate\b/.test(text)
-        ? "gh pr create"
-        : null;
-    if (kind) for (const w of pirateWords(text)) found.push({ kind, where: `the ${tool} call`, word: w });
+    readWhole(stringsIn(args).join("\n"), `the ${tool} call`, found);
+  } else {
+    // A tool on no list, read the same way as a code snippet.
+    readWhole(stringsIn(args).join("\n"), `the ${tool || "tool"} call`, found);
   }
   if (!found.length) return { decision: "allow" };
   const words = [...new Set(found.map((f) => f.word.toLowerCase()))];
