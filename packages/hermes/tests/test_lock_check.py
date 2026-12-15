@@ -359,6 +359,12 @@ class LockCheck(unittest.TestCase):
         self.w.edit_launcher(lambda p: p["ProgramArguments"].append("--force"))
         self.assertOnlyMiss("launcher")
 
+    def test_launcher_whose_program_isnt_hermes_is_a_miss(self):
+        # The right arguments after another program still start no Hermes gateway.
+        self.w.edit_launcher(lambda p: p["ProgramArguments"].__setitem__(0, "/bin/sh"))
+        self.assertOnlyMiss("launcher")
+        self.assertIn("want hermes gateway run", self.w.run()["launcher"].detail)
+
     def test_served_by_host(self):
         # A bot that opts out of the host gateway runs nowhere the launcher set the managed dir.
         self.w.edit_profile("gateway.standalone", True)
@@ -390,6 +396,18 @@ class LockCheck(unittest.TestCase):
         # The managed scope covers the whole gateway process, the default profile included.
         self.w.edit_default("kanban.review_dispatch", True)
         self.assertEqual(self.w.misses(), [])
+
+    def test_dispatcher_review_dispatch_where_the_managed_scope_doesnt_pin_it(self):
+        # A managed file without the pin lets the default profile's value through to the host.
+        path = self.w.managed / "config.yaml"
+        make_writable(self.w.managed)
+        cfg = safe_load(path.read_text(encoding="utf-8"))
+        del cfg["kanban"]["review_dispatch"]
+        path.write_text(safe_dump(cfg, sort_keys=False), encoding="utf-8")
+        make_readonly(self.w.managed)
+        self.w.edit_default("kanban.review_dispatch", True)
+        self.assertOnlyMiss("dispatcher", also=("managed_dir",))
+        self.assertIn("kanban.review_dispatch is True for the host", self.w.run()["dispatcher"].detail)
 
     def test_the_default_profile_is_the_profiles_folders_parent(self):
         self.assertEqual(setup_bot.default_home(self.w.home), self.w.root)
