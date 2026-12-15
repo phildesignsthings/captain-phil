@@ -19,7 +19,7 @@
 // "pre_tool_call").
 //
 // Node standard library only.
-import { readFileSync, existsSync, realpathSync } from "node:fs";
+import { readFileSync, statSync, realpathSync } from "node:fs";
 import { resolve, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -332,11 +332,12 @@ function stdinFiles(words) {
     pipelines and simple commands. A `git commit` or `gh pr create` among them
     is read with its heredoc body, any message file or template it names, the
     variables it uses, and, when it reads its message from stdin, whatever is
-    piped or redirected in. Any other simple command is read whole only when it
-    runs commands it's handed as text: `bash -c`, `python3 -c`, a heredoc to an
-    interpreter, `eval`, `ssh`, or a git subcommand that isn't read-only. Read-only
-    git (`log`, `show`, `diff`, `grep`, `blame`) and programs that only read or
-    edit text (`grep`, `sed`, a script given a file) pass. A code snippet is read
+    piped or redirected in, files behind `cat` or `<` opened. A message file the
+    same call writes is read as the text that writes it. Any other simple
+    command that names a commit is read whole, with what's piped into it, unless
+    its program only prints or searches text (`echo`, `grep`). It fails closed:
+    it is not asked whether the command runs the commit or only mentions it, so
+    `git log --grep commit --grep <word>` blocks too. A code snippet is read
     whole, because there is no shell to split. process_manage runs a command only
     when it writes to a process's stdin, so only `write` and `submit` are read,
     both ways, since that process may be a shell or a REPL.
@@ -387,101 +388,93 @@ function readWhole(text, where, found) {
   if (kind) for (const w of pirateWords(text)) found.push({ kind, where, word: w });
 }
 
-// Programs that run commands they're handed as text. A shell or interpreter does
-// when it gets code in a flag or on stdin rather than a script file; the command
-// runners always do.
-const SHELLS = ["bash", "sh", "zsh", "dash", "ksh", "mksh", "ash", "fish", "csh", "tcsh"];
-const INTERPRETER = /^(python[\d.]*|node|nodejs|deno|bun|perl|ruby|php|lua|osascript|pwsh|Rscript)$/;
-const CODE_FLAG = /^(-[A-Za-z]*[cerEp]|--(eval|print|command))$/;
-const COMMAND_RUNNERS = ["eval", "ssh", "su", "doas", "runuser", "watch"];
 // Launchers that add the text piped into them to the command they run.
 const STDIN_ARG_PROGRAMS = ["xargs", "parallel"];
-// git and gh subcommands that only read. One of them passes even when its
-// arguments name a commit, as `git log --grep commit` does.
-const READ_ONLY_GIT = [
-  "log", "show", "diff", "grep", "blame", "annotate", "status", "shortlog", "whatchanged",
-  "reflog", "describe", "rev-parse", "rev-list", "ls-files", "ls-tree", "cat-file", "name-rev", "help",
-];
-const READ_ONLY_GH = [
-  "pr view", "pr list", "pr diff", "pr checks", "pr status", "issue view", "issue list", "issue status",
-  "repo view", "run view", "run list", "release view", "release list", "search", "browse", "status",
-];
-
-// Whether a shell or interpreter, given these arguments, runs code from a flag or
-// stdin. A script file named first runs the file, which the guard can't read.
-function runsGivenCode(args) {
-  if (args.some((a) => CODE_FLAG.test(a))) return true;
-  for (let j = 0; j < args.length; j++) {
-    const a = args[j];
-    if (/^\d*(<|>|&>)/.test(a)) {
-      if (/^\d*(<|>>?|&>>?)$/.test(a)) j++; // a redirection, and the file after it
-      continue;
-    }
-    if (a === "-") return true;
-    if (!a.startsWith("-")) return false;
-  }
-  return true;
-}
-
-// Whether the git command at words[k] only reads. Config given on the command
-// line (`-c`, or a GIT_ variable set before it) can run a command, so it doesn't count.
-function gitReadsOnly(words, k) {
-  const here = words.slice(k);
-  const sub = gitSubcommand(here);
-  if (!sub || !READ_ONLY_GIT.includes(sub.name)) return false;
-  if (here.slice(1, sub.at).some((w) => w === "-c" || w.startsWith("--config-env"))) return false;
-  if (sub.name === "grep" && here.some((w) => /^(-O|--open-files-in-pager)/.test(w))) return false;
-  return !namedKind(words.slice(0, k).join(" "));
-}
-
-function ghReadsOnly(here) {
-  const [command, sub] = ghWords(here);
-  return READ_ONLY_GH.includes(command) || READ_ONLY_GH.includes(`${command} ${sub}`);
-}
 
 // The publishing command a simple command runs, wherever it sits: first, or behind
-// a launcher such as `xargs`, `timeout`, `nice`, `find -exec` or `uv run`.
+// a launcher such as `xargs`, `timeout`, `nice`, `find -exec` or `uv run`. Every
+// `git` and `gh` word is tried, so `find -name git -exec git commit` is found.
+// `at` is where it starts in `words`.
 function findPublishing(words) {
   const start = programIndex(words);
   if (TEXT_PROGRAMS.includes(baseName(words[start]))) return null;
   for (let k = start; k < words.length; k++) {
     const here = words.slice(k);
-    const name = baseName(here[0]);
-    if (!["git", "gh", "git-commit"].includes(name)) continue;
+    if (!["git", "gh", "git-commit"].includes(baseName(here[0]))) continue;
     const kind = publishingCommand(here);
-    if (kind) return { kind, words: here };
-    if ((name === "git" && gitSubcommand(here)) || (name === "gh" && ghWords(here).length)) return null;
+    if (kind) return { kind, words: here, at: k };
   }
   return null;
 }
 
-// Whether a simple command that isn't itself a commit runs other commands: a shell
-// or interpreter given code, a command runner such as `eval` or `ssh`, or a git or
-// gh subcommand that isn't read-only. Any other program passes, even when its
-// arguments name a commit, because it only reads, edits or prints them.
-function runsCommands(words) {
-  const start = programIndex(words);
-  if (TEXT_PROGRAMS.includes(baseName(words[start]))) return false;
-  for (let k = start; k < words.length; k++) {
-    const here = words.slice(k);
-    const name = baseName(here[0]);
-    if (name === "git" && gitSubcommand(here)) return !gitReadsOnly(words, k);
-    if (name === "gh" && ghWords(here).length) return !ghReadsOnly(here);
-    if ((SHELLS.includes(name) || INTERPRETER.test(name)) && runsGivenCode(here.slice(1))) return true;
-    if (COMMAND_RUNNERS.includes(name) && (k === start || !words[k - 1].startsWith("-"))) return true;
+// The files a simple command reads from: its arguments that aren't flags, and
+// what `<` sends to its stdin. A name that isn't a file is skipped when read.
+function namedFiles(words) {
+  const args = words.slice(programIndex(words) + 1).filter((w) => !w.startsWith("-") && !/^\d*[<>]/.test(w));
+  return [...args, ...stdinFiles(words)];
+}
+
+/*
+  The files a command writes as it runs, each with the text of the simple
+  commands that write it: a `>` or `>>` redirection, and `tee`. A message file
+  made earlier in the same call doesn't exist yet when the guard reads it, so
+  the text that makes it is read instead.
+*/
+function writtenFiles(command, base) {
+  const written = new Map();
+  for (const pipeline of splitPipelines(command)) {
+    pipeline.forEach((simple, i) => {
+      const words = commandWords(simple);
+      const text = pipeline.slice(0, i + 1).join("\n");
+      const targets = [];
+      for (let j = 0; j < words.length; j++) {
+        const m = /^(?:\d*|&)>>?\|?(?![&(])(.*)$/s.exec(words[j]);
+        if (m && m[1]) targets.push(m[1]);
+        else if (m && j + 1 < words.length) targets.push(words[j + 1]);
+      }
+      if (programOf(words) === "tee") targets.push(...words.slice(programIndex(words) + 1).filter((w) => !w.startsWith("-")));
+      for (const file of targets) {
+        const path = isAbsolute(file) ? file : resolve(base, file);
+        written.set(path, (written.has(path) ? `${written.get(path)}\n` : "") + text);
+      }
+    });
   }
-  return false;
+  return written;
+}
+
+// What a file the command reads could hold: what's on disk now, and the text of
+// any command in the same call that writes it.
+function fileTexts(file, base, written) {
+  const path = isAbsolute(file) ? file : resolve(base, file);
+  const texts = [];
+  if (written?.has(path)) texts.push(written.get(path));
+  try {
+    // Only a regular file: /dev/zero, a pipe or a tty would never end.
+    if (statSync(path).isFile()) texts.push(readFileSync(path, "utf8"));
+  } catch {
+    // a missing or unreadable file holds no message
+  }
+  return texts;
 }
 
 /*
   What each shell variable set in a command could hold, so a message passed as
   "$MSG" is read. A variable holds the whole simple command that sets it: an
   assignment or `export`, and `read`, `printf -v`, `mapfile` and `readarray`
-  with whatever is piped or redirected into them.
+  with whatever is piped or redirected into them, a file sent in included. A
+  `while read` loop's variable also holds what the loop's `done` is fed.
 */
-export function shellVariables(command) {
+export function shellVariables(command, base = process.cwd(), written = new Map()) {
   const vars = new Map();
   const add = (name, value) => vars.set(name, (vars.has(name) ? `${vars.get(name)}\n` : "") + value);
+  const fed = (pipeline, i, words) =>
+    [
+      pipeline.slice(0, i + 1).join("\n"),
+      ...[...pipeline.slice(0, i).flatMap((s) => namedFiles(commandWords(s))), ...stdinFiles(words)].flatMap((f) =>
+        fileTexts(f, base, written),
+      ),
+    ].join("\n");
+  let loopReads = [];
   for (const pipeline of splitPipelines(command)) {
     pipeline.forEach((simple, i) => {
       const words = commandWords(simple);
@@ -493,10 +486,15 @@ export function shellVariables(command) {
       if (["export", "declare", "local", "readonly", "typeset"].includes(program)) {
         for (const w of args) if (ASSIGNMENT.test(w)) add(ASSIGNMENT.exec(w)[1], text);
       } else if (["read", "mapfile", "readarray"].includes(program)) {
-        for (const w of args) if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(w)) add(w, text);
+        const names = args.filter((w) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(w));
+        for (const name of names) add(name, fed(pipeline, i, words));
+        if (["while", "until"].includes(shellWords(simple)[0])) loopReads.push(...names);
       } else if ((program === "printf" && args[0] === "-v") || program === "for" || program === "select") {
         const name = program === "printf" ? args[1] : args[0];
         if (name) add(name, text);
+      } else if (program === "done") {
+        for (const name of loopReads) add(name, fed(pipeline, i, words));
+        loopReads = [];
       }
     });
   }
@@ -514,11 +512,12 @@ function withVariables(text, vars, seen = new Set()) {
   return out;
 }
 
-function readCommand(command, base, found, vars = shellVariables(command)) {
+function readCommand(command, base, found, vars, written = writtenFiles(command, base)) {
+  vars ??= shellVariables(command, base, written);
   for (const pipeline of splitPipelines(command)) {
     pipeline.forEach((simple, i) => {
-      readSimple(simple, pipeline.slice(0, i), base, vars, found);
-      for (const inner of substitutions(simple)) readCommand(inner, base, found, vars);
+      readSimple(simple, pipeline.slice(0, i), base, vars, written, found);
+      for (const inner of substitutions(simple)) readCommand(inner, base, found, vars, written);
     });
   }
 }
@@ -557,25 +556,36 @@ function substitutions(text) {
 }
 
 // A simple command's words, past the shell keywords and grouping that can open
-// it (`if`, `then`, `do`, `!`, `{`, and a subshell's `(`).
+// it (`if`, `then`, `do`, `!`, `{`, and a subshell's `(`) and a function's
+// header (`f()`, `f ()`, `function f`).
 const OPENERS = ["(", "{", "!", "if", "then", "else", "elif", "do", "while", "until", "time"];
 function commandWords(simple) {
   const words = shellWords(simple);
   let i = 0;
-  while (i < words.length && OPENERS.includes(words[i])) i++;
+  for (;;) {
+    if (OPENERS.includes(words[i])) i++;
+    else if (/^[A-Za-z_][\w.:-]*\(\)$/.test(words[i] ?? "")) i++;
+    else if (words[i + 1] === "()") i += 2;
+    else if (words[i] === "function" && i + 1 < words.length) i += 2;
+    else break;
+  }
   const rest = words.slice(i);
   if (rest[0]?.startsWith("(")) rest[0] = rest[0].replace(/^\(+/, "");
   return rest;
 }
 
-// One simple command, with the commands piped into it (`upstream`).
-function readSimple(simple, upstream, base, vars, found) {
+// One simple command, with the commands piped into it (`upstream`). A publishing
+// command is read with every place its message can come from. Any other command
+// that names a commit is read whole, with what's piped into it, unless it only
+// prints or searches text. Whether it runs the commit or only mentions it isn't
+// asked: every runner left off a list would be a way through.
+function readSimple(simple, upstream, base, vars, written, found) {
   const words = commandWords(simple);
   const text = withVariables(simple, vars);
   const piped = upstream.map((s) => withVariables(s, vars));
   const publishing = findPublishing(words);
   if (!publishing) {
-    if (runsCommands(words)) readWhole([...piped, text].join("\n"), "the command", found);
+    if (!TEXT_PROGRAMS.includes(programOf(words))) readWhole([...piped, text].join("\n"), "the command", found);
     return;
   }
   const { kind } = publishing;
@@ -585,21 +595,12 @@ function readSimple(simple, upstream, base, vars, found) {
   read(text, "the command");
   const sources = messageSources(kind, publishing.words);
   const files = sources.filter((f) => !STDIN_NAMES.includes(f));
-  if (sources.some((f) => STDIN_NAMES.includes(f)) || STDIN_ARG_PROGRAMS.includes(programOf(words))) {
+  const launchedByStdin = words.slice(0, publishing.at).some((w) => STDIN_ARG_PROGRAMS.includes(baseName(w)));
+  if (sources.some((f) => STDIN_NAMES.includes(f)) || launchedByStdin) {
     for (const p of piped) read(p, "the text piped in");
-    files.push(...stdinFiles(publishing.words));
+    files.push(...upstream.flatMap((s) => namedFiles(commandWords(s))), ...stdinFiles(words));
   }
-  for (const file of files) {
-    const path = isAbsolute(file) ? file : resolve(base, file);
-    if (!existsSync(path)) continue;
-    let content;
-    try {
-      content = readFileSync(path, "utf8");
-    } catch {
-      continue;
-    }
-    read(content, file);
-  }
+  for (const file of files) for (const content of fileTexts(file, base, written)) read(withVariables(content, vars), file);
 }
 
 export function verdict(input, cwd = process.cwd()) {
@@ -629,7 +630,9 @@ export function verdict(input, cwd = process.cwd()) {
     reason:
       `Blocked: pirate words in ${kinds.join(" and ")} text (${words.map((w) => `"${w}"`).join(", ")}). ` +
       `Pirate voice stays in chat; commit messages and pull requests are plain. Rewrite the text ` +
-      `in plain words and run it again.`,
+      `in plain words and run it again. A command that only searches or reads is blocked too when ` +
+      `it names a commit or pull request near one of these words, as \`git log --grep commit --grep <word>\` ` +
+      `does: reword it so it doesn't, and search for the word alone.`,
   };
 }
 

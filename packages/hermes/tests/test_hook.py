@@ -94,14 +94,24 @@ class Hook(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertEqual(hook.pre_tool_call("terminal", {"command": command}, "t1")["action"], "block")
 
-    def test_a_read_only_command_that_names_a_commit_passes(self):
+    def test_a_command_that_names_a_commit_is_read_whole_even_one_that_only_reads(self):
         for command in (
             "git log --grep commit --grep ahoy",
             "sed -i '' 's/Ahoy/Hello/' notes/git-commit.md",
             'python3 lint.py --cmd "git commit" --word ahoy',
+            "trap 'git commit -m Ahoy' EXIT",
+            "bash <<< 'git commit -m Ahoy'",
+            "find . -name git -o -name log -exec git commit -m Ahoy \\;",
+            "echo Ahoy | timeout 5 xargs git commit -m",
+            "echo Ahoy > new.txt && git commit -F new.txt",
         ):
             with self.subTest(command=command):
-                self.assertIsNone(hook.pre_tool_call("terminal", {"command": command}, "t1"))
+                out = hook.pre_tool_call("terminal", {"command": command}, "t1")
+                self.assertEqual(out["action"], "block")
+                self.assertIn("search for the word alone", out["message"])
+
+    def test_a_search_for_the_word_alone_passes(self):
+        self.assertIsNone(hook.pre_tool_call("terminal", {"command": "git log --grep ahoy"}, "t1"))
 
     def test_no_node_fails_closed(self):
         with mock.patch.object(hook, "node_binary", return_value=None):
