@@ -75,8 +75,8 @@ function main(argv) {
   return 0;
 }
 
-// A skill installs as .agents/skills/<name>/ with .claude/skills/<name>
-// symlinked at it, so the entry path typed through the symlink never equals
+// A skill installs as .agents/skills/<name>/, and a harness's own skills folder
+// links to it, so the entry path typed through the link never equals
 // the already-resolved import.meta.url. Compare real paths, or the script
 // exits 0 having run nothing.
 function invokedDirectly(moduleUrl) {

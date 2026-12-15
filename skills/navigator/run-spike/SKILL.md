@@ -55,7 +55,7 @@ The rig lives in `.context/spikes/<spike>/`. It never touches the working tree t
   node <skill dir>/scripts/run-case.mjs .context/spikes/<spike> <case> --cwd <scratch copy> -- <command> [args...]
   ```
 
-Where the spike runs headless agents, `references/agent-cases.md` holds the runner flags, the hook logger and the settings a worker inherits from the operator's machine.
+Where the spike runs headless agents, `references/agent-cases.md` holds what every agent case needs: the runner's shape, the hook logger and the settings a worker inherits from the operator's machine. Each harness's runner command and hook setup are in `references/harness/claude-code.md` and `references/harness/hermes.md`.
 
 ## 4. Run and control each case
 

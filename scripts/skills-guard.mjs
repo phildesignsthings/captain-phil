@@ -85,13 +85,6 @@ const PENDING_SKILLS = new Map();
   `guard-pending.json` instead, and are empty without one.
 */
 const HARNESS_PENDING = new Map([
-  ["crewman", "gate 4a moves its roll-call fallbacks and hooks into references/harness/"],
-  ["start-project", "gate 4a moves its plugin lookup into references/harness/"],
-  ["wrap-gate", "gate 4a: scripts/check-baseline.mjs reads the captain.json pointer and the legacy baseline from .claude/"],
-  ["audit-design", "gate 4a: \"launch a general-purpose agent\" becomes a fresh subagent"],
-  ["tidy-comments", "gate 4a: \"launch a general-purpose agent\" becomes a fresh subagent"],
-  ["verify-ui", "gate 4a writes a Hermes version of its prober agent"],
-  ["run-spike", "gate 4a writes a hook-logger recipe per harness"],
   ["review-build", "gate 4b: the reviewer's lane and lock give the independence in Hermes"],
   ["workflow-reflection", "gate 4b writes a transcript reader per harness"],
 ]);

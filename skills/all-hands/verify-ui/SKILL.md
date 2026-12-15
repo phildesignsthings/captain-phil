@@ -69,7 +69,7 @@ Use a probe from `verify.probes` wherever the value lands somewhere a reader act
 
 **Exit 3 means the harness is lying, which is a different finding from the app having a bug.** On a 3 the number does not exist: fix the control and run again.
 
-Where `verify.agent` names a sub-agent, hand one route's measurement to it and read its return. Where the slot is absent on the web, offer to copy `assets/ui-prober.agent.md` into the repo's agent folder with its slots filled in, rather than driving every route from this session. Make no offer on native, because that agent drives a browser.
+Where `verify.agent` names a sub-agent, hand one route's measurement to it and read its return. Where the slot is absent on the web, offer to set up the prober from `assets/ui-prober.md` with its slots filled in, rather than driving every route from this session. Where each harness keeps the filled prompt and how it starts the prober is in `references/harness/claude-code.md` and `references/harness/hermes.md`. Make no offer on native, because the prober drives a browser.
 
 ## 4. Control the probe before trusting the sweep
 
