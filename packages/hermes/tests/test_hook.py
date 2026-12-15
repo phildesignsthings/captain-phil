@@ -84,6 +84,44 @@ class Hook(unittest.TestCase):
             with self.subTest(tool=tool):
                 self.assertIsNone(hook.pre_tool_call(tool, {"content": text, "nested": {"body": text}}, "t1"))
 
+    def test_a_message_that_reaches_the_commit_another_way_is_read(self):
+        for command in (
+            "git commit -m \"Matey's fix\"",
+            "echo Ahoy | git commit -F -",
+            "printf 'Fix\\n\\nAhoy\\n' | git commit -F -",
+            'MSG=Ahoy; git commit -m "$MSG"',
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(hook.pre_tool_call("terminal", {"command": command}, "t1")["action"], "block")
+
+    def test_a_command_that_names_a_commit_is_read_whole_even_one_that_only_reads(self):
+        for command in (
+            "git log --grep commit --grep ahoy",
+            "sed -i '' 's/Ahoy/Hello/' notes/git-commit.md",
+            'python3 lint.py --cmd "git commit" --word ahoy',
+            "trap 'git commit -m Ahoy' EXIT",
+            "bash <<< 'git commit -m Ahoy'",
+            "find . -name git -o -name log -exec git commit -m Ahoy \\;",
+            "echo Ahoy | timeout 5 xargs git commit -m",
+            "echo Ahoy > new.txt && git commit -F new.txt",
+        ):
+            with self.subTest(command=command):
+                out = hook.pre_tool_call("terminal", {"command": command}, "t1")
+                self.assertEqual(out["action"], "block")
+                self.assertIn("search for the word alone", out["message"])
+
+    def test_a_search_for_the_word_alone_passes(self):
+        self.assertIsNone(hook.pre_tool_call("terminal", {"command": "git log --grep ahoy"}, "t1"))
+        # The command above never reaches Node: the prefilter wants git and commit.
+        # This one names both, far apart, so the guard itself has to let it through.
+        command = (
+            "git log --grep ahoy --format='%h %an %s' --since=2026-01-01 --until=2026-12-31"
+            " --no-merges -n 20; echo 'pick a commit from the list'"
+        )
+        with mock.patch.object(hook, "ask_guard", wraps=hook.ask_guard) as guard:
+            self.assertIsNone(hook.pre_tool_call("terminal", {"command": command}, "t1"))
+        guard.assert_called_once()
+
     def test_no_node_fails_closed(self):
         with mock.patch.object(hook, "node_binary", return_value=None):
             out = hook.pre_tool_call("terminal", {"command": 'git commit -m "plain"'}, "t1")
