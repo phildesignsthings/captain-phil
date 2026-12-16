@@ -1,0 +1,27 @@
+# Leg <n> of <total>: <title>
+
+**Hand:** <the hand that takes it: navigator, designer, builder, reviewer or scribe>
+
+## Goal
+
+<One or two sentences on what is true when this leg is done. Then what it starts from: the earlier legs' results it needs (a commit, a board, a verdict), copied here, because nothing else carries them to a fresh context.>
+
+## Files
+
+<The files and folders this leg may change, one per line. Anything not listed is out of bounds.>
+
+## Pass lines
+
+<Numbered checks, each one a person or a script can run and answer yes or no. The leg is done when every line passes.>
+
+## Don't touch
+
+<What this leg leaves alone: files another leg holds, the trunk, anything shared, anything that sends or merges.>
+
+## Budget
+
+<The most this leg may spend before it stops and reports: turns, minutes, or both. The same failure twice inside the budget also stops it.>
+
+## Harness
+
+<Where the leg runs: the harness, and the model tier from the hand's driver. A leg handed on to another harness names that one too, and its report says which ran it.>
