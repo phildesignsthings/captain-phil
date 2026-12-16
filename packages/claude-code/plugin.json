@@ -1,0 +1,11 @@
+{
+  "name": "captain-phil",
+  "displayName": "Captain Phil",
+  "description": "Captain Phil's agent-skill suite for product designers: plan, design, build and review with the designer's eye on every gate.",
+  "author": {
+    "name": "Captain Phil"
+  },
+  "homepage": "https://github.com/phildesignsthings/captain-phil",
+  "repository": "https://github.com/phildesignsthings/captain-phil",
+  "license": "MIT"
+}
