@@ -27,10 +27,10 @@ The rule sits in the user's settings, so it binds the reviewer's own sessions to
 
 For those three writes:
 
-1. Have the new file ready outside the rule. A test plan is written beside the tests folder as `<plans>/<YYYY-MM-DD>-<topic>.md.draft`, and a checklist change as `<plans>/checklist.md.draft`. The agent's source is the installed `assets/reviewer.agent.md`, which needs no draft.
-2. Put it in place once: `mv` for a draft, and for the agent `mkdir -p` on `~/.claude/agents`, then `cp`. Without the rule, the command goes through.
+1. Have the new file ready outside the rule. A test plan is written beside the tests folder as `<plans>/<YYYY-MM-DD>-<topic>.md.draft`, and a checklist change as `<plans>/checklist.md.draft`. The agent is built from two installed files, `references/harness/reviewer-frontmatter.txt` and `assets/reviewer.md`, and needs no draft.
+2. Put it in place once: `mv` for a draft, and for the agent the two commands in `claude-code.md` § Installing the agent. Without the rule, the commands go through.
 3. Where Claude Code refuses it, print the commands with absolute paths, and ask the designer to run them in their own terminal, outside Claude Code.
-4. Read the file back once they say it is done. Check a draft is gone, or that the agent matches its source (`cmp -s`).
+4. Read the file back once they say it is done. Check a draft is gone, or that the agent matches its source with the check in `claude-code.md` § Installing the agent.
 
 Where the agent's own rule is among the missing ones, as on the very first run, `review-build` offers the agent before it merges the rules, so the copy goes through on its own. Where that rule is already in place, the copy is refused at step 2, and steps 3 and 4 put it in place. Every later change to the reviewer's files passes through the designer's own hands, which is the guarantee the rule exists to give.
 

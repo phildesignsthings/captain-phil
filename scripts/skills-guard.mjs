@@ -84,10 +84,7 @@ const PENDING_SKILLS = new Map();
   commit that clears it. With `--root`, the maps come from the tree's
   `guard-pending.json` instead, and are empty without one.
 */
-const HARNESS_PENDING = new Map([
-  ["review-build", "gate 4b: the reviewer's lane and lock give the independence in Hermes"],
-  ["workflow-reflection", "gate 4b writes a transcript reader per harness"],
-]);
+const HARNESS_PENDING = new Map();
 const DRIVERS_PENDING = new Map();
 // Keyed `<skill> calls <skill>`.
 const BORROWS_PENDING = new Map();
