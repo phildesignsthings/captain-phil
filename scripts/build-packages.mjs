@@ -483,7 +483,7 @@ function main(argv) {
   if (argv.includes("--selftest")) return selftest();
   if (!argv.includes("--verify")) {
     const count = build(out);
-    console.log(`build-packages: wrote ${count} files to ${relative(process.cwd(), out) || "."}/hermes and /claude-code`);
+    console.log(`build-packages: wrote ${count} files to ${relative(process.cwd(), out) || "."}/ (hermes/ and claude-code/)`);
     if (!argv.includes("--check")) return 0;
   }
   const problems = verify(out);

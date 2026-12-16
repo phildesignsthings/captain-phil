@@ -464,6 +464,21 @@ test("the script allows with exit 0", () => {
   assert.equal(JSON.parse(r.stdout).decision, "allow");
 });
 
+test("a Claude Code hook that allows prints nothing, since Claude Code reads no `allow` decision", () => {
+  const input = { hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: { command: "ls" }, cwd: tmpdir() };
+  const r = spawnSync(process.execPath, [SCRIPT], { input: JSON.stringify(input), encoding: "utf8" });
+  assert.equal(r.status, 0);
+  assert.equal(r.stdout, "");
+});
+
+test("a Claude Code hook that blocks exits 2 with the reason on stderr and a block decision on stdout", () => {
+  const input = { hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: { command: 'git commit -m "Ahoy"' }, cwd: tmpdir() };
+  const r = spawnSync(process.execPath, [SCRIPT], { input: JSON.stringify(input), encoding: "utf8" });
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /pirate words/);
+  assert.equal(JSON.parse(r.stdout).decision, "block");
+});
+
 test("a Claude Code hook's cwd is where a relative message file is read from", () => {
   const dir = mkdtempSync(join(tmpdir(), "guard-cwd-"));
   try {
