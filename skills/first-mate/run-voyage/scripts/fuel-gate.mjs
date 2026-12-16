@@ -16,18 +16,20 @@
 //   - A reading older than 30 minutes, one dated more than 2 minutes ahead of the clock, a missing
 //     file or a malformed one holds the card, with no resume time, until the meter runs again.
 //
-// CAPTAIN_PHIL_FUEL_NOW, an ISO time, stands in for the clock. Only the tests set it.
+// The 2-minute limit and the clock come from fuel-clock.mjs, which the meter reads too, so a
+// reading held here as future-dated is one the meter replaces. CAPTAIN_PHIL_FUEL_NOW, an ISO time,
+// stands in for the clock. Only the tests set it.
 //
 // Prints one line. Exits 0 on FILE, 1 on HOLD, 2 on bad usage.
 import { readFileSync, realpathSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
+import { MAX_AHEAD_MINUTES, tooFarAhead, fuelNow } from "./fuel-clock.mjs";
 
 export const HOLD_AT = 85;
 export const WEEK_RESERVE = 15;
 export const MAX_AGE_MINUTES = 30;
-export const MAX_AHEAD_MINUTES = 2;
 export const RESUME_AFTER_MINUTES = 2;
 const RESUME_AFTER_MS = RESUME_AFTER_MINUTES * 60_000;
 
@@ -65,10 +67,10 @@ const minutes = (n) => {
 // The verdict on one reading at `now`: { verdict: "file" | "hold", reason, resumes_at }.
 export function decide(reading, now = new Date()) {
   const t = now.getTime();
-  let session, week, age;
+  let session, week, age, readAt;
   try {
     if (!reading || typeof reading !== "object") throw new Error("it isn't a JSON object");
-    const readAt = when(reading.read_at);
+    readAt = when(reading.read_at);
     if (readAt === null) throw new Error(`\`read_at\` is ${JSON.stringify(reading.read_at)}, not a time`);
     // Unrounded, so a reading 2.4 minutes ahead or 30.4 minutes old is past its limit.
     age = (t - readAt) / 60_000;
@@ -77,7 +79,7 @@ export function decide(reading, now = new Date()) {
   } catch (error) {
     return hold(`the fuel reading is malformed (${error.message}); run the meter again`);
   }
-  if (-age > MAX_AHEAD_MINUTES) return hold(`the fuel reading is dated ${minutes(-age)} ahead of the clock, more than the ${MAX_AHEAD_MINUTES} minutes allowed; check the clock and run the meter again`);
+  if (tooFarAhead(readAt, t)) return hold(`the fuel reading is dated ${minutes(-age)} ahead of the clock, more than the ${MAX_AHEAD_MINUTES} minutes allowed; check the clock and run the meter again`);
   if (age > MAX_AGE_MINUTES) return hold(`the fuel reading is ${minutes(age)} old, past the ${MAX_AGE_MINUTES}-minute limit; run the meter again`);
 
   const held = [];
@@ -115,14 +117,12 @@ function main(argv, env = process.env) {
     console.error("usage: fuel-gate.mjs [--fuel <file>]");
     return 2;
   }
-  let now = new Date();
-  if (env.CAPTAIN_PHIL_FUEL_NOW) {
-    const t = when(env.CAPTAIN_PHIL_FUEL_NOW);
-    if (t === null) {
-      console.error(`CAPTAIN_PHIL_FUEL_NOW is ${JSON.stringify(env.CAPTAIN_PHIL_FUEL_NOW)}, not a time`);
-      return 2;
-    }
-    now = new Date(t);
+  let now;
+  try {
+    now = fuelNow(env);
+  } catch (error) {
+    console.error(error.message);
+    return 2;
   }
   const got = check(argv.length ? resolve(argv[1]) : fuelPath(), now);
   if (got.verdict === "file") {

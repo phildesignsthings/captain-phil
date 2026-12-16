@@ -33,8 +33,10 @@
 // `seven_day`; a per-model week is never read in its place.
 //
 // A reading replaces the file only when it is newer than the one there. A file that's missing,
-// unreadable or dated more than two minutes ahead of the clock is always replaced.
-// CAPTAIN_PHIL_FUEL_NOW, an ISO time, stands in for the clock. Only the tests set it.
+// unreadable or dated more than two minutes ahead of the clock is always replaced. The limit and
+// the clock come from the fuel check's fuel-clock.mjs, so a file the check holds as future-dated is
+// one the meter replaces. CAPTAIN_PHIL_FUEL_NOW, an ISO time, stands in for the clock. Only the
+// tests set it.
 //
 // Exits 0 once a reading is taken, written or kept behind a newer one; 1 when no reading can be
 // taken (the old file, if any, is left as it was); 2 on bad usage. From stdin, an event that can't
@@ -45,10 +47,10 @@ import { homedir } from "node:os";
 import { spawnSync } from "node:child_process";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
+import { tooFarAhead, fuelNow } from "../../skills/first-mate/run-voyage/scripts/fuel-clock.mjs";
 
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const DAY_MS = 24 * 3600_000;
-const MAX_AHEAD_MS = 2 * 60_000;
 
 export function fuelPath(env = process.env, home = homedir()) {
   if (env.CAPTAIN_PHIL_FUEL) return resolve(env.CAPTAIN_PHIL_FUEL.replace(/^~(?=\/)/, home));
@@ -236,7 +238,7 @@ export function streamReading(text) {
 // or future-dated current reading is always replaced, so a bad clock can't pin the file.
 export function isNewer(next, current, now = new Date()) {
   const was = Date.parse(current?.read_at ?? "");
-  if (Number.isNaN(was) || was > now.getTime() + MAX_AHEAD_MS) return true;
+  if (Number.isNaN(was) || tooFarAhead(was, now.getTime())) return true;
   return Date.parse(next.read_at) > was;
 }
 
@@ -360,12 +362,13 @@ async function main(argv) {
     console.error(`--events reads a run's stream, so it takes no usage-screen flag.\n${USAGE}`);
     return 2;
   }
-  const fixed = process.env.CAPTAIN_PHIL_FUEL_NOW;
-  if (fixed && Number.isNaN(Date.parse(fixed))) {
-    console.error(`CAPTAIN_PHIL_FUEL_NOW is "${fixed}", not a time`);
+  try {
+    fuelNow();
+  } catch (error) {
+    console.error(error.message);
     return 2;
   }
-  const clock = () => (fixed ? new Date(fixed) : new Date());
+  const clock = fuelNow;
   const out = opts.out ? resolve(opts.out) : fuelPath();
   if (opts.events === "-") return followStdin(out, clock);
   let value;

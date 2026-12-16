@@ -19,6 +19,8 @@ The seat's usage is the voyage's fuel. Every hand, every inner run and the desig
 
 Where both windows hold a card, it resumes two minutes after the later of the two resets. The two minutes give the seat's own count time to turn over, so a card never goes out on the old window.
 
+The 2-minute limit on a reading dated ahead of the clock lives in `scripts/fuel-clock.mjs`, and the meter reads the same file, so a reading the check holds as future-dated is always one the meter replaces on its next read.
+
 ## The reading
 
 The fuel meter writes one JSON file from either of two readings, and keeps whichever is newer:

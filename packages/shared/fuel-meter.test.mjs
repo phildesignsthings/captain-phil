@@ -616,3 +616,59 @@ test("the meter's own file passes the check that reads it", () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// ── One limit for the meter and the check ───────────────────────────────────
+
+// The check holds a reading dated too far ahead of the clock until the meter reads again, and the
+// meter replaces a file dated too far ahead. If the two disagree on how far is too far, a reading
+// between their limits is held by the check and kept by the meter, every round, until the clock
+// catches up with it.
+const EVENT_AT = Date.parse("2026-12-16T15:33:34.978Z");
+const AFTER_EVENT = { CAPTAIN_PHIL_FUEL_NOW: new Date(EVENT_AT + 60_000).toISOString() };
+const ahead = (minutes) => new Date(EVENT_AT + 60_000 + minutes * 60_000).toISOString();
+
+test("a file dated ahead of the clock is never held by the check and kept by the meter", () => {
+  const now = new Date(EVENT_AT + 60_000);
+  for (const lead of [0.5, 1, 1.5, 1.99, 2, 2.01, 2.5, 3, 30, 24 * 60]) {
+    const file = usageRead(ahead(lead));
+    const held = /ahead of the clock/.test(decide(file, now).reason) && decide(file, now).verdict === "hold";
+    const replaced = isNewer(eventRead(new Date(EVENT_AT).toISOString()), file, now);
+    assert.equal(replaced, held, `a file ${lead} minutes ahead: the check ${held ? "holds" : "files"} it, and the meter ${replaced ? "replaces" : "keeps"} it`);
+  }
+});
+
+test("a file dated ahead of the clock files within two rounds of check then meter", () => {
+  for (const lead of [0.5, 1.5, 1.99, 2.01, 2.5, 30, 24 * 60]) {
+    const dir = scratch();
+    try {
+      const out = seed(dir, usageRead(ahead(lead)));
+      const rounds = [];
+      for (let round = 1; round <= 3; round++) {
+        const gate = run(GATE, ["--fuel", out], AFTER_EVENT);
+        rounds.push(gate.stdout.trim());
+        if (gate.status === 0) break;
+        const meter = run(METER, ["--events", STREAM_WEEK_ONLY, "--out", out], AFTER_EVENT);
+        assert.equal(meter.status, 0, meter.stderr);
+      }
+      assert.ok(rounds.length <= 2 && rounds.at(-1).startsWith("FILE · "), `a file ${lead} minutes ahead, round by round:\n  ${rounds.join("\n  ")}`);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
+
+test("the meter and the check refuse a clock that isn't a time with the same line", () => {
+  const dir = scratch();
+  try {
+    const file = seed(dir, usageRead(ahead(0)));
+    const bad = { CAPTAIN_PHIL_FUEL_NOW: 'noon "ish"' };
+    const gate = run(GATE, ["--fuel", file], bad);
+    const meter = run(METER, ["--events", STREAM_WEEK_ONLY, "--out", file], bad);
+    assert.equal(gate.status, 2);
+    assert.equal(meter.status, 2);
+    assert.match(gate.stderr, /CAPTAIN_PHIL_FUEL_NOW/);
+    assert.equal(meter.stderr, gate.stderr);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
