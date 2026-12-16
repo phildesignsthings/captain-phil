@@ -28,7 +28,7 @@ Hermes deletes nothing on its own unless `sessions.auto_prune` is on. Then ended
    node <skill dir>/scripts/read-hermes-export.mjs <study>/export.jsonl <study>/transcripts
    ```
 
-   It writes one folder per working directory and one file per session, named by its whole id, so sessions started the same day stay apart. It also names each sub-agent session it can't place, because its parent isn't in the export.
+   It writes one folder per working directory and one file per session, named by its whole id, so sessions started the same day stay apart. An id with a capital, or one too long for a file name, gets a short hash on the end, so two ids that differ only in case stay apart on a Mac too. It also names each sub-agent session it can't place, because its parent isn't in the export.
 
 Don't use `--format trace`, the Claude Code JSONL view. On Hermes 1.0.3 every row of a trace export carried the time of the export and the exporter's working directory rather than the session's, and no token counts, so the digest would date every session to the export day.
 

@@ -10,7 +10,8 @@
 // (every character other than a letter or a digit turned into `-`), holding
 // <id>.jsonl per session and <id>/subagents/<child>.jsonl per sub-agent the
 // session started. digest.mjs names a Hermes digest by the whole file name, so
-// that is the whole session id, and no two ids share it whatever their shape.
+// that is the session id, made safe for a disk (fileStem below), and no two
+// ids share it whatever their shape, even on a disk that ignores case.
 //
 // A session carries its token totals, not one per call, so they all go on its
 // first reply. Messages a rewind or an edit removed are left out; turns a
@@ -19,6 +20,7 @@
 // Exits 0 once the files are written, 2 on bad usage, 3 when --self-test fails.
 
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -28,10 +30,19 @@ const USAGE = `usage: read-hermes-export.mjs <export.jsonl> <out dir>
        read-hermes-export.mjs --self-test`;
 
 // A session's file name: its id, with every character other than a letter, a
-// digit, `.`, `_` or `-` written as `%` and its hex code. `%` is written that
-// way too, so two different ids never get one name.
-const fileStem = (id) =>
-  id.replace(/[^A-Za-z0-9._-]/g, (c) => [...Buffer.from(c)].map((b) => `%${b.toString(16).toUpperCase().padStart(2, "0")}`).join(""));
+// digit, `.`, `_` or `-` written as `%` and its hex code, so no two ids share
+// one spelling. A disk that ignores case (the macOS default) still reads two
+// ids that differ only in case as one name, so an id holding a capital gets
+// `~` and a short hash of the exact id added. A name too long for one file is
+// cut and gets the same hash. `~` is always written as `%7E` inside the id, so
+// a hashed name never matches an unhashed one.
+const STEM_BYTES = 128;
+const fileStem = (id) => {
+  const safe = id.replace(/[^A-Za-z0-9._-]/g, (c) => [...Buffer.from(c)].map((b) => `%${b.toString(16).toUpperCase().padStart(2, "0")}`).join(""));
+  if (!/[A-Z]/.test(id) && safe.length <= STEM_BYTES) return safe;
+  const hash = createHash("sha256").update(id).digest("hex").slice(0, 12);
+  return `${safe.slice(0, STEM_BYTES - hash.length - 1)}~${hash}`;
+};
 
 const folderFor = (cwd) => (cwd ? cwd.replace(/[^A-Za-z0-9]/g, "-") : "no-working-directory");
 const iso = (seconds) => (typeof seconds === "number" ? new Date(seconds * 1000).toISOString() : undefined);
@@ -160,6 +171,24 @@ const ID_SHAPES = [
   "01234567-89ab-4cde-8f01-23456789abcd",
 ];
 
+// Ids no Hermes default mints, but that a cron job's own id or an imported
+// session can produce. A cron job id may hold capitals, so two ids can differ
+// only in case, and a disk that ignores case (the macOS default) would give
+// them one file. Ids too long for one file name, and pairs of them that differ
+// only past the cut, must still read as two sessions.
+const LONG = "0123456789abcdef".repeat(20);
+const EDGE_IDS = [
+  "cron_Job-1_20261210_110000",
+  "cron_JOB-1_20261210_110000",
+  "cron_a1B2_20261210_120000",
+  "cron_A1b2_20261210_120000",
+  `cron_${LONG}_20261210_130000`,
+  `cron_${LONG}_20261210_140000`,
+  `cron_${LONG.toUpperCase()}_20261210_130000`,
+  `imported_${"é".repeat(120)}`,
+];
+const ALL_IDS = [...ID_SHAPES, ...EDGE_IDS];
+
 // Converts a small export and digests it, then batches and tallies the
 // digests, checking that every session reads as one session.
 function selfTest() {
@@ -203,7 +232,7 @@ function selfTest() {
       cwd: "/work/other", started_at: t0 + 86400, ...totals(30),
       messages: [msg(86400, "user", "carry on"), msg(86401, "assistant", "Carried on.")],
     },
-    ...ID_SHAPES.map((id, i) => ({
+    ...ALL_IDS.map((id, i) => ({
       id, source: "cli", parent_session_id: null, title: `Shape ${i}`, model: "claude-opus-5-5",
       cwd: "/work/shapes", started_at: t0 + 3600 + i * 60, ...totals(5),
       messages: [msg(3600 + i * 60, "user", `ask ${i}`), msg(3601 + i * 60, "assistant", `reply ${i}`)],
@@ -250,12 +279,20 @@ function selfTest() {
     ];
     for (const [what, ok] of checks) if (!ok) failures.push(`main digest is missing ${what}`);
 
+    // Every file name the reader gives, checked as a disk that ignores case
+    // and caps a name at 255 bytes would see it, so a disk that keeps case
+    // still catches a pair that would share one file on macOS.
+    const stems = [...ALL_IDS, "20261210_160000_c0ffee", "20261210_160000_c0ffe1"].map(fileStem);
+    const folded = stems.map((s) => s.toLowerCase());
+    if (new Set(folded).size !== stems.length) failures.push(`${new Set(folded).size} file names, ignoring case, for ${stems.length} session ids`);
+    for (const s of stems) if (Buffer.byteLength(`${s}.jsonl`) > 255) failures.push(`a file name of ${Buffer.byteLength(`${s}.jsonl`)} bytes, over the 255 a disk allows`);
+
     // Every id shape on one day in one folder: one digest, one index row, one
     // batch line and one tallied session each.
-    const n = ID_SHAPES.length;
+    const n = ALL_IDS.length;
     const shapeDigests = files.filter((f) => f.startsWith("shapes__")).map((f) => readFileSync(join(tmp, "digests", f), "utf8"));
     if (shapeDigests.length !== n) failures.push(`${shapeDigests.length} digests for ${n} sessions of different id shapes`);
-    ID_SHAPES.forEach((id, i) => {
+    ALL_IDS.forEach((id, i) => {
       const holders = shapeDigests.filter((d) => d.includes(`**SAM:** ask ${i}\n`)).length;
       if (holders !== 1) failures.push(`session ${id} is in ${holders} digests, not 1`);
     });
