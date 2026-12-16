@@ -83,6 +83,11 @@ test("a reset early in January, read in late December, is next year", () => {
   assert.equal(parseReset("Jan 2 at 9:30pm (America/Chicago)", new Date("2026-12-30T18:00:00Z")), "2027-01-03T03:30:00.000Z");
 });
 
+test("a reset on the day the clocks change reads in that day's offset", () => {
+  assert.equal(parseReset("Mar 14 at 3am (America/Chicago)", new Date("2027-03-10T12:00:00Z")), "2027-03-14T08:00:00.000Z");
+  assert.equal(parseReset("Nov 7 at 9am (America/Chicago)", new Date("2027-11-01T12:00:00Z")), "2027-11-07T15:00:00.000Z");
+});
+
 test("a reset with no time zone, or one that isn't a zone, is an error", () => {
   assert.throws(() => parseReset("Dec 22 at 1am", CAPTURED), /time zone/);
   assert.throws(() => parseReset("3am (Nowhere/Atlantis)", CAPTURED), /time zone/);
@@ -139,7 +144,13 @@ function fakeHarness(dir, mode) {
   return bin;
 }
 
-const tmuxServers = () => spawnSync("sh", ["-c", "ls ${TMUX_TMPDIR:-/tmp}/tmux-$(id -u) 2>/dev/null | grep -c '^captain-phil-fuel-'"], { encoding: "utf8" }).stdout.trim();
+// The tmux socket a meter run made is named after its pid. A run leaves nothing when that socket
+// file is gone and no server answers on it.
+const leftBehind = (pid) => {
+  const name = `captain-phil-fuel-${pid}`;
+  const file = join(process.env.TMUX_TMPDIR ?? "/tmp", `tmux-${process.getuid()}`, name);
+  return existsSync(file) || spawnSync("tmux", ["-L", name, "ls"]).status === 0;
+};
 
 test("a live pane: closes a notice, asks for the usage screen, writes the reading", { skip: !hasTmux && "tmux isn't installed" }, () => {
   const dir = scratch();
@@ -150,7 +161,7 @@ test("a live pane: closes a notice, asks for the usage screen, writes the readin
     const got = JSON.parse(readFileSync(out, "utf8"));
     assert.equal(got.session.used_percent, 86);
     assert.equal(got.week.used_percent, 40);
-    assert.equal(tmuxServers(), "0");
+    assert.equal(leftBehind(ok.pid), false);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -162,9 +173,9 @@ test("a live pane asking to trust the folder is never answered, and nothing is w
     const out = join(dir, "fuel.json");
     const no = run(METER, ["--harness", fakeHarness(dir, "trust"), "--cwd", dir, "--out", out]);
     assert.equal(no.status, 1);
-    assert.match(no.stderr, /trust/);
+    assert.match(no.stderr, /The meter never answers that/);
     assert.equal(existsSync(out), false);
-    assert.equal(tmuxServers(), "0");
+    assert.equal(leftBehind(no.pid), false);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
