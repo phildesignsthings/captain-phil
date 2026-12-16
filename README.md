@@ -52,7 +52,7 @@ Every skill belongs to one hand on deck who'd run it. One agent can run the whol
 
 | Hand | Runs |
 |:---|:---|
-| first mate | Starting a product, opening and closing gates |
+| first mate | Starting a product, opening and closing gates, cutting gates into legs and sending them out |
 | navigator | Plans, spikes, scope drift and workflow reviews |
 | designer | Taste, Paper boards, themes, creative directions |
 | builder | Screens, components, comments and pull requests |
@@ -99,6 +99,8 @@ Each row is a moment in a session and the skill that runs then. For more detail,
 | Committing | `tidy-comments` | Rewrites the comments a change touched and deletes the ones that restate the code |
 | | `open-pr` | Opens or updates a pull request with its checks run and a verification table |
 | Planning | `plan-it` | Turns an idea into a written plan split into gates, one decision at a time |
+| Running the crew | `cut-gates` | Cuts a scoped gate into legs, each one small enough for one hand to finish in a fresh context |
+| | `run-voyage` | Sends each leg to its hand as a card, after a fuel read, and holds the card when the seat is low |
 | Reviewing | `test-plan` | Writes the pass lines before a build starts, in your brain where the build cannot edit them |
 | | `review-build` | Reviews one commit against its test plan through a fresh reviewer agent |
 | | `qa-run` | Runs a test plan against a live build and reports pass or fail with evidence |
