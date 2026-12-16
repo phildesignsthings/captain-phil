@@ -36,4 +36,4 @@ The hand bots run with the `cronjob` toolset off, which `setup-bot` writes, so t
 
 ## Fuel questions
 
-The captain-phil plugin's `fuel_left` tool reads the same file and returns each window's percent used and left, its reset and the reading's age in minutes. It needs a five-hour window in the reading; on a seat that has none, give the check's line instead.
+The captain-phil plugin's `fuel_left` tool reads the same file and returns each window's percent used and left, its reset and the reading's age in minutes. On a seat with no five-hour window, `session` is `null` and a `note` says so.

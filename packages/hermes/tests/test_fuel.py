@@ -63,6 +63,32 @@ class FuelLeft(unittest.TestCase):
             with self.subTest(raw=raw):
                 self.assertIn("error", self.ask(raw=raw))
 
+    def test_a_seat_with_no_five_hour_window_reads_as_session_null(self):
+        out = self.ask(reading(session=None))
+        self.assertNotIn("error", out)
+        self.assertIsNone(out["session"])
+        self.assertIn("no five-hour window", out["note"])
+        self.assertEqual(out["week"]["left_percent"], 37.5)
+        self.assertEqual(out["age_minutes"], 10)
+
+    def test_a_reading_with_no_session_key_is_still_an_error(self):
+        data = reading()
+        del data["session"]
+        out = self.ask(data)
+        self.assertIn("error", out)
+        self.assertIn("`session`", out["error"])
+
+    def test_a_session_that_is_not_a_window_is_still_an_error(self):
+        for session in ("none", [], 0, False, {}, {"used_percent": "lots"}, {"used_percent": -1}, {"used_percent": True}):
+            with self.subTest(session=session):
+                self.assertIn("error", self.ask(reading(session=session)))
+
+    def test_the_week_is_never_allowed_to_be_null(self):
+        self.assertIn("error", self.ask(reading(week=None)))
+
+    def test_a_reading_with_a_session_carries_no_note(self):
+        self.assertNotIn("note", self.ask(reading()))
+
     def test_extra_fields_the_meter_adds_pass_through(self):
         out = self.ask(reading(extra_usage={"spent": 0}))
         self.assertEqual(out["extra_usage"], {"spent": 0})

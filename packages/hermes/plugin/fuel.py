@@ -10,6 +10,10 @@ file's shape, which the meter writes:
     "week":    {"used_percent": 62.5, "resets_at": "2026-12-19T08:00:00Z"}  the week
   }
 
+A seat with no five-hour window reads "session": null. The tool returns it as null and adds a
+"note" saying the seat has no five-hour window. A missing `session` key, or one that holds
+anything but null or an object, is still an error, and so is a null week.
+
 Any other key the meter adds is passed through. The file sits at CAPTAIN_PHIL_FUEL, or at
 ~/.config/captain-phil/fuel.json in the bots' user's home.
 
@@ -26,12 +30,14 @@ from pathlib import Path
 
 ENV = "CAPTAIN_PHIL_FUEL"
 WINDOWS = ("session", "week")
+NO_SESSION = "This seat has no five-hour window, so only the week limits it."
 
 SCHEMA = {
     "name": "fuel_left",
     "description": (
         "How much of the seat's usage is left, from the fuel meter's last reading: the percent "
-        "used and left of the five-hour session window and of the week, when each resets, and "
+        "used and left of the five-hour session window (null, with a note, on a seat that has "
+        "none) and of the week, when each resets, and "
         "how many minutes old the reading is. Read it before filing a card."
     ),
     "parameters": {"type": "object", "properties": {}, "required": []},
@@ -50,8 +56,10 @@ def _when(value) -> datetime:
     return when if when.tzinfo else when.replace(tzinfo=timezone.utc)
 
 
-def _window(reading: dict, name: str) -> dict:
+def _window(reading: dict, name: str) -> dict | None:
     window = reading.get(name)
+    if name == "session" and name in reading and window is None:
+        return None
     if not isinstance(window, dict):
         raise ValueError(f"no `{name}` window")
     used = window.get("used_percent")
@@ -76,6 +84,8 @@ def fuel_left(args: dict | None = None, path: Path | None = None, now: datetime 
         out.update({name: _window(reading, name) for name in WINDOWS})
     except (TypeError, ValueError) as error:
         return json.dumps({"error": f"The fuel reading at {path} is malformed: {error}"})
+    if out["session"] is None:
+        out["note"] = NO_SESSION
     age = ((now or datetime.now(timezone.utc)) - read_at).total_seconds() / 60
     out.update({"age_minutes": round(age), "source": str(path)})
     return json.dumps(out)
