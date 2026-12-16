@@ -29,7 +29,7 @@ mkdir -p ~/.claude/agents
 cat <skill dir>/references/harness/reviewer-frontmatter.txt <skill dir>/assets/reviewer.md > ~/.claude/agents/reviewer.md
 ```
 
-Check an installed agent against its source with `cat <skill dir>/references/harness/reviewer-frontmatter.txt <skill dir>/assets/reviewer.md | cmp -s - ~/.claude/agents/reviewer.md`. Exit 0 means it matches. Exit 1 means it differs, as it does after a suite update changes the brief.
+Check an installed agent against its source with `cat <skill dir>/references/harness/reviewer-frontmatter.txt <skill dir>/assets/reviewer.md | cmp -s - ~/.claude/agents/reviewer.md`. Exit 0 means it matches. Exit 1 means it differs, as it does after a suite update changes the brief, and exit 2 means no agent is installed.
 
 The rule covers that file, so an install with the rule in place goes through `claude-code-permission-rule.md` § The reviewer's own writes: try it once, and where it is refused, print the commands for the designer to run.
 

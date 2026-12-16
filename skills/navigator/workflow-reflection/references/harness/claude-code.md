@@ -28,7 +28,7 @@ Start each one with an Agent tool call: `subagent_type: general-purpose`, `model
 
 For a phase's sweep, send one Agent call per batch, every one in the same message, so they run side by side.
 
-The trial's total tokens, for step 4's ratio, are the `totalTokens` in the Agent call's result. On Claude Code 2.1.341 that number was the size of the agent's last call, its whole context then, not a sum over its calls: a scorer that read two files reported 40,093, which matched its last reply's input, cache and output tokens, against 183,988 summed over its five calls.
+The trial's total tokens, for step 4's ratio, are the `subagent_tokens` line in the `<usage>` block at the end of the Agent call's result. The transcript stores the same number as `totalTokens`. On Claude Code 2.1.341 that number was the size of the agent's last call, its whole context then, not a sum over its calls: a scorer that read two files reported 40,093, which matched its last reply's input, cache and output tokens, against 183,988 summed over its five calls.
 
 ## The usage report
 
