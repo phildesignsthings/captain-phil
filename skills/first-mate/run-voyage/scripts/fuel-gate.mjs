@@ -56,6 +56,12 @@ function windowOf(reading, name, now) {
 
 const hold = (reason, resumes_at = null) => ({ verdict: "hold", reason, resumes_at });
 
+// A span of minutes as people say it: "1 minute", "2.4 minutes", "40 minutes".
+const minutes = (n) => {
+  const shown = Math.round(n * 10) / 10;
+  return `${shown} ${shown === 1 ? "minute" : "minutes"}`;
+};
+
 // The verdict on one reading at `now`: { verdict: "file" | "hold", reason, resumes_at }.
 export function decide(reading, now = new Date()) {
   const t = now.getTime();
@@ -64,14 +70,15 @@ export function decide(reading, now = new Date()) {
     if (!reading || typeof reading !== "object") throw new Error("it isn't a JSON object");
     const readAt = when(reading.read_at);
     if (readAt === null) throw new Error(`\`read_at\` is ${JSON.stringify(reading.read_at)}, not a time`);
-    age = Math.round((t - readAt) / 60_000);
+    // Unrounded, so a reading 2.4 minutes ahead or 30.4 minutes old is past its limit.
+    age = (t - readAt) / 60_000;
     session = windowOf(reading, "session", t);
     week = windowOf(reading, "week", t);
   } catch (error) {
     return hold(`the fuel reading is malformed (${error.message}); run the meter again`);
   }
-  if (-age > MAX_AHEAD_MINUTES) return hold(`the fuel reading is dated ${-age} minutes ahead of the clock, more than the ${MAX_AHEAD_MINUTES} minutes allowed; check the clock and run the meter again`);
-  if (age > MAX_AGE_MINUTES) return hold(`the fuel reading is ${age} minutes old, past the ${MAX_AGE_MINUTES}-minute limit; run the meter again`);
+  if (-age > MAX_AHEAD_MINUTES) return hold(`the fuel reading is dated ${minutes(-age)} ahead of the clock, more than the ${MAX_AHEAD_MINUTES} minutes allowed; check the clock and run the meter again`);
+  if (age > MAX_AGE_MINUTES) return hold(`the fuel reading is ${minutes(age)} old, past the ${MAX_AGE_MINUTES}-minute limit; run the meter again`);
 
   const held = [];
   if (session && session.used >= HOLD_AT) held.push({ why: `the five-hour window is at ${session.used}%, at or past the ${HOLD_AT}% line`, at: session.resets });
@@ -82,7 +89,8 @@ export function decide(reading, now = new Date()) {
     return hold(held.map((h) => h.why).join(", and "), resumes);
   }
   const five = session ? `five-hour window at ${session.used}%` : "no five-hour window on this seat";
-  return { verdict: "file", reason: `${five}, week at ${week.used}%, reading ${Math.max(age, 0)} minutes old`, resumes_at: null };
+  const fresh = Math.round(age * 10) < 0 ? `reading dated ${minutes(-age)} ahead of the clock` : `reading ${minutes(Math.max(age, 0))} old`;
+  return { verdict: "file", reason: `${five}, week at ${week.used}%, ${fresh}`, resumes_at: null };
 }
 
 export function check(path, now = new Date()) {

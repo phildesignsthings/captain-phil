@@ -251,6 +251,25 @@ test("a reading dated more than two minutes ahead of the clock holds the card un
   assert.equal(decide(fuel(10, 10, { read_at: at(2) }), NOW).verdict, "file");
 });
 
+test("the age limits compare the reading's real age, not the age rounded to a minute", () => {
+  const ahead = decide(fuel(10, 10, { read_at: at(2.4) }), NOW);
+  assert.equal(ahead.verdict, "hold");
+  assert.match(ahead.reason, /2\.4 minutes ahead of the clock/);
+  const old = decide(fuel(10, 10, { read_at: at(-30.4) }), NOW);
+  assert.equal(old.verdict, "hold");
+  assert.match(old.reason, /30\.4 minutes old/);
+  assert.equal(decide(fuel(10, 10, { read_at: at(-30) }), NOW).verdict, "file");
+});
+
+test("a reading slightly ahead of the clock says how far ahead it is", () => {
+  const got = decide(fuel(10, 10, { read_at: at(1) }), NOW);
+  assert.equal(got.verdict, "file");
+  assert.match(got.reason, /reading dated 1 minute ahead of the clock$/);
+  assert.doesNotMatch(got.reason, /0 minutes old/);
+  assert.match(decide(fuel(10, 10, { read_at: at(1.5) }), NOW).reason, /reading dated 1\.5 minutes ahead of the clock$/);
+  assert.match(decide(fuel(10, 10), NOW).reason, /reading 5 minutes old$/);
+});
+
 test("a seat with no five-hour window is judged on the week alone", () => {
   assert.equal(decide(fuel(null, 40), NOW).verdict, "file");
   assert.equal(decide(fuel(null, 90), NOW).verdict, "hold");
