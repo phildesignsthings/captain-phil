@@ -5,8 +5,9 @@
 //
 // Reads transcripts in the shape Claude Code keeps them. For Hermes, run
 // read-hermes-export.mjs on an export first, and pass --harness hermes. Which
-// tool loads a skill and which starts a sub-agent differs per harness, so
-// those names live in ../references/harness/transcripts.json.
+// tool loads a skill and which starts a sub-agent differs per harness, and so
+// does how much of a transcript's file name names its session, so those live
+// in ../references/harness/transcripts.json.
 //
 // Writes one <workspace>__<date>__<session>.md per main session, plus:
 //   index.tsv  one row per session, with its digest size and token totals
@@ -98,7 +99,9 @@ function top(counts, n) {
   return Object.fromEntries(Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, n));
 }
 
-// Which tool loads a skill and which starts a sub-agent, for one harness, from
+// Which tool loads a skill and which starts a sub-agent, and how many of a
+// transcript file name's characters name its session (null for all of them),
+// for one harness, from
 // ../references/harness/transcripts.json. import.meta.url is the resolved path,
 // so this finds the file through an installer's link too. Null for a harness
 // the file doesn't name.
@@ -273,7 +276,7 @@ function main(argv) {
       const day = d.start.slice(0, 10);
       if (opts.since && day < opts.since) continue;
       if (opts.until && day > opts.until) continue;
-      const sid = f.slice(0, 8);
+      const sid = harness.session_chars ? f.slice(0, harness.session_chars) : f.slice(0, -".jsonl".length);
       const all = byModel(d.totals);
       const text = [
         `# ${ws} / ${sid} — ${d.title}`,

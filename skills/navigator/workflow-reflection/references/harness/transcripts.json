@@ -1,9 +1,11 @@
 {
   "claude-code": {
+    "session_chars": 8,
     "skill": { "tool": "Skill", "name": "skill" },
     "agent": { "tool": "Agent", "batch": null, "type": "subagent_type", "model": "model" }
   },
   "hermes": {
+    "session_chars": null,
     "skill": { "tool": "skill_view", "name": "name" },
     "agent": { "tool": "delegate_task", "batch": "tasks", "type": null, "model": null }
   }

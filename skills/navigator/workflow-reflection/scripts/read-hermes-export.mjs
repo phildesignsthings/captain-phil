@@ -9,8 +9,8 @@
 // Writes one folder per working directory, named the way digest.mjs expects
 // (every character other than a letter or a digit turned into `-`), holding
 // <id>.jsonl per session and <id>/subagents/<child>.jsonl per sub-agent the
-// session started. Each file name starts with 8 characters of the session id
-// that tell sessions apart, because digest.mjs names a digest by them.
+// session started. digest.mjs names a Hermes digest by the whole file name, so
+// that is the whole session id, and no two ids share it whatever their shape.
 //
 // A session carries its token totals, not one per call, so they all go on its
 // first reply. Messages a rewind or an edit removed are left out; turns a
@@ -27,12 +27,11 @@ import { fileURLToPath } from "node:url";
 const USAGE = `usage: read-hermes-export.mjs <export.jsonl> <out dir>
        read-hermes-export.mjs --self-test`;
 
-// The part of a session id that tells sessions apart: what follows its last
-// `-` or `_`, where that is long enough.
-function shortId(id) {
-  const tail = id.slice(Math.max(id.lastIndexOf("-"), id.lastIndexOf("_")) + 1);
-  return (tail.length >= 8 ? tail : id.replace(/[^A-Za-z0-9]/g, "")).slice(0, 8);
-}
+// A session's file name: its id, with every character other than a letter, a
+// digit, `.`, `_` or `-` written as `%` and its hex code. `%` is written that
+// way too, so two different ids never get one name.
+const fileStem = (id) =>
+  id.replace(/[^A-Za-z0-9._-]/g, (c) => [...Buffer.from(c)].map((b) => `%${b.toString(16).toUpperCase().padStart(2, "0")}`).join(""));
 
 const folderFor = (cwd) => (cwd ? cwd.replace(/[^A-Za-z0-9]/g, "-") : "no-working-directory");
 const iso = (seconds) => (typeof seconds === "number" ? new Date(seconds * 1000).toISOString() : undefined);
@@ -90,7 +89,7 @@ export function convert(sessions) {
   const mains = new Map();
   for (const s of sessions) {
     if (s.source === "subagent") continue;
-    const rel = `${folderFor(s.cwd)}/${shortId(s.id)}__${s.id}`;
+    const rel = `${folderFor(s.cwd)}/${fileStem(s.id)}`;
     mains.set(s.id, rel);
     files.set(`${rel}.jsonl`, rowsOf(s));
   }
@@ -98,7 +97,7 @@ export function convert(sessions) {
     if (s.source !== "subagent") continue;
     const parent = mains.get(s.parent_session_id);
     if (!parent) skipped.push(s.id);
-    else files.set(`${parent}/subagents/${shortId(s.id)}__${s.id}.jsonl`, rowsOf(s));
+    else files.set(`${parent}/subagents/${fileStem(s.id)}.jsonl`, rowsOf(s));
   }
   return { files, skipped };
 }
@@ -125,11 +124,51 @@ function main(argv) {
   return 0;
 }
 
-// Converts a small export and digests it, using the hermes entry of the
-// harness map for the tool names, so the test and digest.mjs read one source.
+// The tools a Hermes session loads a skill and starts sub-agents with, and the
+// arguments that name them, read from the sentence in
+// ../references/harness/hermes.md that names them from the Hermes docs. The
+// fixture takes them from there rather than from transcripts.json, the map
+// digest.mjs reads, so a wrong name in that map turns the self-test red.
+function hermesCalls(here) {
+  const doc = readFileSync(join(here, "..", "references", "harness", "hermes.md"), "utf8");
+  const m = /`(\w+)` loads a skill named by its `(\w+)`, and `(\w+)` starts one sub-agent per entry in its `(\w+)` list/.exec(doc);
+  return m && { skill: { tool: m[1], name: m[2] }, agent: { tool: m[3], batch: m[4] } };
+}
+
+// One id of each shape Hermes gives a session, all started on one day in one
+// folder: CLI, TUI and desktop ids end in 6 hex, gateway ids in 8, and kanban,
+// cron, background, API and imported sessions have their own shapes. Pairs
+// that share a long start, or differ only in a `.` and a `-`, must still read
+// as two sessions.
+const ID_SHAPES = [
+  "20261210_091502_a1b2c3",
+  "20261210_143010_d4e5f6",
+  "20261210_201233_0f9e8d",
+  "20261210_091502_a1b2c3d4",
+  "local-0123456789abcdef0123",
+  "local-0123456789abcdef4567",
+  "cron_0a1b2c3d4e5f_20261210_090000",
+  "cron_0a1b2c3d4e5f_20261210_100000",
+  "cron_job.1_20261210_110000",
+  "cron_job-1_20261210_110000",
+  "bg_091502_a1b2c3",
+  "bg_a1b2c3",
+  "api_1797000000_a1b2c3d4",
+  "api-0123456789abcdef",
+  "run_0123456789abcdef0123456789abcdef",
+  "room_0123456789abcdef0123456789abcdef",
+  "01234567-89ab-4cde-8f01-23456789abcd",
+];
+
+// Converts a small export and digests it, then batches and tallies the
+// digests, checking that every session reads as one session.
 function selfTest() {
   const here = dirname(fileURLToPath(import.meta.url));
-  const tools = JSON.parse(readFileSync(join(here, "..", "references", "harness", "transcripts.json"), "utf8")).hermes;
+  const tools = hermesCalls(here);
+  if (!tools) {
+    console.error("self-test failed:\n  references/harness/hermes.md no longer names the tool that loads a skill and the one that starts sub-agents");
+    return 3;
+  }
   const t0 = Date.UTC(2026, 11, 10, 15) / 1000;
   const call = (name, args) => ({ function: { name, arguments: JSON.stringify(args) } });
   const msg = (id, role, content, extra = {}) => ({ id, role, content, timestamp: t0 + id, active: 1, compacted: 0, ...extra });
@@ -164,6 +203,15 @@ function selfTest() {
       cwd: "/work/other", started_at: t0 + 86400, ...totals(30),
       messages: [msg(86400, "user", "carry on"), msg(86401, "assistant", "Carried on.")],
     },
+    ...ID_SHAPES.map((id, i) => ({
+      id, source: "cli", parent_session_id: null, title: `Shape ${i}`, model: "claude-opus-5-5",
+      cwd: "/work/shapes", started_at: t0 + 3600 + i * 60, ...totals(5),
+      messages: [msg(3600 + i * 60, "user", `ask ${i}`), msg(3601 + i * 60, "assistant", `reply ${i}`)],
+    })),
+    ...["20261210_160000_c0ffee", "20261210_160000_c0ffe1"].map((id) => ({
+      id, source: "subagent", parent_session_id: ID_SHAPES[0], title: "Subagent: shape", model: "claude-opus-5-5",
+      cwd: "/work/shapes", started_at: t0 + 3700, ...totals(1), messages: [msg(3700, "user", "s")],
+    })),
   ];
 
   const tmp = mkdtempSync(join(tmpdir(), "read-hermes-export-"));
@@ -184,8 +232,9 @@ function selfTest() {
         return [];
       }
     })();
-    const want = ["app__2026-12-10__8b9d8ade.md", "other__2026-12-11__feed0000.md"];
-    if (JSON.stringify(files) !== JSON.stringify(want)) failures.push(`digests ${JSON.stringify(files)}, expected ${JSON.stringify(want)}`);
+    const want = ["app__2026-12-10__local-8b9d8adeb7829.md", "other__2026-12-11__local-feed0000aa.md"];
+    const others = files.filter((f) => !f.startsWith("shapes__"));
+    if (JSON.stringify(others) !== JSON.stringify(want)) failures.push(`digests ${JSON.stringify(others)}, expected ${JSON.stringify(want)}`);
     const main = files.includes(want[0]) ? readFileSync(join(tmp, "digests", want[0]), "utf8") : "";
     const checks = [
       ["the title", main.includes("— Build the cart")],
@@ -200,6 +249,46 @@ function selfTest() {
       ["tokens with the sub-agent", /tokens \(incl\. subagents\):\n- claude-opus-5-5: calls 3, out 570,/.test(main)],
     ];
     for (const [what, ok] of checks) if (!ok) failures.push(`main digest is missing ${what}`);
+
+    // Every id shape on one day in one folder: one digest, one index row, one
+    // batch line and one tallied session each.
+    const n = ID_SHAPES.length;
+    const shapeDigests = files.filter((f) => f.startsWith("shapes__")).map((f) => readFileSync(join(tmp, "digests", f), "utf8"));
+    if (shapeDigests.length !== n) failures.push(`${shapeDigests.length} digests for ${n} sessions of different id shapes`);
+    ID_SHAPES.forEach((id, i) => {
+      const holders = shapeDigests.filter((d) => d.includes(`**SAM:** ask ${i}\n`)).length;
+      if (holders !== 1) failures.push(`session ${id} is in ${holders} digests, not 1`);
+    });
+    if (!shapeDigests.some((d) => d.includes("— Shape 0\n") && d.includes("(2 files)"))) {
+      failures.push("two sub-agents started in one second are not both under their parent");
+    }
+    const index = (() => {
+      try {
+        return readFileSync(join(tmp, "digests", "index.tsv"), "utf8").trimEnd().split("\n").slice(1).map((l) => l.split("\t"));
+      } catch {
+        return [];
+      }
+    })();
+    const shapeRows = index.filter((r) => r[0] === "shapes");
+    if (shapeRows.length !== n) failures.push(`${shapeRows.length} index rows for ${n} sessions of different id shapes`);
+    const keys = index.map((r) => `${r[0]}\t${r[1]}`);
+    if (new Set(keys).size !== keys.length) failures.push("index.tsv names one session twice");
+    const bat = run("batch.mjs", [join(tmp, "digests"), join(tmp, "batches"), "--name", "t"]);
+    if (bat.status !== 0) failures.push(`batch exited ${bat.status}: ${bat.stderr.trim()}`);
+    const listed = (() => {
+      try {
+        return readdirSync(join(tmp, "batches")).flatMap((f) => readFileSync(join(tmp, "batches", f), "utf8").trimEnd().split("\n"));
+      } catch {
+        return [];
+      }
+    })();
+    if (listed.length !== files.length || new Set(listed).size !== listed.length || listed.some((f) => !files.includes(f))) {
+      failures.push(`the batches list ${listed.length} digests, ${new Set(listed).size} of them different, for ${files.length} digests`);
+    }
+    const tal = run("tally.mjs", [join(tmp, "digests"), "--workspace", "shapes"]);
+    if (!tal.stdout.startsWith(`${n} sessions by main model: {"claude-opus-5-5":${n}}`)) {
+      failures.push(`tally read the id shapes as: ${tal.stdout.split("\n")[0] || tal.stderr.trim()}`);
+    }
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }

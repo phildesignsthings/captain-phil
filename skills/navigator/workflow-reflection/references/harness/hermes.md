@@ -28,7 +28,7 @@ Hermes deletes nothing on its own unless `sessions.auto_prune` is on. Then ended
    node <skill dir>/scripts/read-hermes-export.mjs <study>/export.jsonl <study>/transcripts
    ```
 
-   It writes one folder per working directory, and names each sub-agent session it can't place, because its parent isn't in the export.
+   It writes one folder per working directory and one file per session, named by its whole id, so sessions started the same day stay apart. It also names each sub-agent session it can't place, because its parent isn't in the export.
 
 Don't use `--format trace`, the Claude Code JSONL view. On Hermes 1.0.3 every row of a trace export carried the time of the export and the exporter's working directory rather than the session's, and no token counts, so the digest would date every session to the export day.
 
@@ -40,7 +40,7 @@ The export holds the system prompt and every message, so it stays in `<study>` a
 node <skill dir>/scripts/digest.mjs <study>/digests "<study>/transcripts/*" --user NAME --harness hermes
 ```
 
-`--harness hermes` reads the `hermes` entry in `transcripts.json`: `skill_view` loads a skill, and `delegate_task` starts one sub-agent per entry in its `tasks` list, or one where it has none.
+`--harness hermes` reads the `hermes` entry in `transcripts.json`: `skill_view` loads a skill named by its `name`, and `delegate_task` starts one sub-agent per entry in its `tasks` list, or one where it has none. [user-guide/features/skills, "Progressive Disclosure"; user-guide/features/delegation, "Parallel Batch"] The reader's self-test reads the names from this sentence, not from the map, so a wrong name in the map fails it.
 
 Three header fields read differently from a Claude Code digest:
 
@@ -64,12 +64,14 @@ Run the study in a chat session, not on a kanban card. A card's worker is a `her
 
 ## The trial's tokens
 
-Hermes reports no single total for a child. Export the trial's own session once it has finished, and add its four token totals:
+Hermes reports no single total for a child. Export the sub-agent sessions started since the trial, once it has finished, and add the four token totals of the ones this session started:
 
 ```bash
 hermes sessions export <study>/trial.jsonl --source subagent --after <the trial's start, as an ISO time>
-jq '.input_tokens + .cache_read_tokens + .cache_write_tokens + .output_tokens' <study>/trial.jsonl
+jq -s 'map(select(.parent_session_id == "<this session id>") | .input_tokens + .cache_read_tokens + .cache_write_tokens + .output_tokens) | add' <study>/trial.jsonl
 ```
+
+The export holds every sub-agent the agent started since then, other sessions' included. The `select` keeps this session's own, and the sweep hasn't started, so that is the trial alone. `hermes sessions list` shows this session's id. [user-guide/sessions, "Resume Specific Session"] `add` sums the rows into one figure.
 
 That sum counts every call the agent made, where Claude Code's figure is its last call's context alone. So the ratio comes out several times one token per character. Price the sweep with it as it is: it is what the reading costs.
 
