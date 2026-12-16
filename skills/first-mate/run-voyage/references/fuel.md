@@ -11,13 +11,13 @@ The seat's usage is the voyage's fuel. Every hand, every inner run and the desig
 | Reading | What the first mate does |
 |:---|:---|
 | The five-hour window below 85% and the week below 85% | Files the card |
-| The five-hour window at 85% or more | Holds the card until the window resets, and tells the designer when that is |
-| The week at 85% or more | Holds the card until the week resets: the last 15% of the week is the designer's |
-| A window whose reset time has passed | Reads that window as 0%, because it has turned over since the reading |
+| The five-hour window at 85% or more | Holds the card until two minutes after the window resets, and tells the designer when that is |
+| The week at 85% or more | Holds the card until two minutes after the week resets: the last 15% of the week is the designer's |
+| A window whose reset passed two minutes ago or more | Reads that window as 0%, because it has turned over since the reading |
 | No five-hour window in the reading | Judges on the week alone; some plans show only a weekly window |
-| A reading more than 30 minutes old, no reading, or one that can't be read | Holds the card until the meter reads again |
+| A reading more than 30 minutes old, one dated more than 2 minutes ahead of the clock, no reading, or one that can't be read | Holds the card until the meter reads again |
 
-Where both windows hold a card, it resumes at the later of the two resets.
+Where both windows hold a card, it resumes two minutes after the later of the two resets. The two minutes give the seat's own count time to turn over, so a card never goes out on the old window.
 
 ## The reading
 
@@ -39,7 +39,7 @@ The fuel meter reads the seat's usage screen and writes one JSON file. The meter
 | Line | Exit | Meaning |
 |:---|:---|:---|
 | `FILE · five-hour window at 40%, week at 62%, reading 3 minutes old` | 0 | File the card |
-| `HOLD · the five-hour window is at 86%, at or past the 85% line · resumes 2026-12-16T09:00:00Z` | 1 | Hold it until that time, then read again |
+| `HOLD · the five-hour window is at 86%, at or past the 85% line · resumes 2026-12-16T09:02:00.000Z` | 1 | Hold it until that time, then read again |
 | `HOLD · no fuel reading at <path>: the meter hasn't run yet · resumes after the meter reads again` | 1 | Run the meter, then read again |
 
 A bad argument exits 2.

@@ -89,8 +89,9 @@ test("a reset on the day the clocks change reads in that day's offset", () => {
 });
 
 test("a reset with no time zone, or one that isn't a zone, is an error", () => {
-  assert.throws(() => parseReset("Dec 22 at 1am", CAPTURED), /time zone/);
-  assert.throws(() => parseReset("3am (Nowhere/Atlantis)", CAPTURED), /time zone/);
+  assert.throws(() => parseReset("Dec 22 at 1am", CAPTURED), /names no time zone/);
+  assert.throws(() => parseReset("3am (Nowhere/Atlantis)", CAPTURED), /^Error: "Nowhere\/Atlantis" isn't a time zone$/);
+  assert.throws(() => parseReset("Dec 22 at 1am (Nowhere/Atlantis)", CAPTURED), /^Error: "Nowhere\/Atlantis" isn't a time zone$/);
 });
 
 // ── The file it writes ──────────────────────────────────────────────────────
@@ -183,11 +184,19 @@ test("a live pane asking to trust the folder is never answered, and nothing is w
 
 // ── The check before a card ─────────────────────────────────────────────────
 
-const NOW = new Date("2026-12-16T05:30:00Z");
+// Every time below is set from the test's own clock, and the check run as a script is handed that
+// clock through CAPTAIN_PHIL_FUEL_NOW, so no test depends on the day it runs.
+const NOW = new Date();
+const at = (minutes) => new Date(NOW.getTime() + minutes * 60_000).toISOString();
+const CLOCK = { CAPTAIN_PHIL_FUEL_NOW: NOW.toISOString() };
+const SESSION_RESET = at(3.5 * 60);
+const WEEK_RESET = at(6 * 24 * 60);
+// A held card resumes two minutes after the reset, so it never reads the old window.
+const resumes = (reset) => new Date(Date.parse(reset) + 2 * 60_000).toISOString();
 const fuel = (session, week, extra = {}) => ({
-  read_at: "2026-12-16T05:25:00Z",
-  session: session === null ? null : { used_percent: session, resets_at: "2026-12-16T09:00:00Z" },
-  week: { used_percent: week, resets_at: "2026-12-22T07:00:00Z" },
+  read_at: at(-5),
+  session: session === null ? null : { used_percent: session, resets_at: SESSION_RESET },
+  week: { used_percent: week, resets_at: WEEK_RESET },
   ...extra,
 });
 
@@ -196,30 +205,50 @@ test("below 85% of the five-hour window, with the week clear, the card is filed"
   assert.equal(decide(fuel(84.9, 84.9), NOW).verdict, "file");
 });
 
-test("at 85% of the five-hour window the card is held until the window resets", () => {
+test("at 85% of the five-hour window the card is held until two minutes after the window resets", () => {
   for (const used of [85, 86, 100]) {
     const got = decide(fuel(used, 10), NOW);
     assert.equal(got.verdict, "hold");
-    assert.equal(got.resumes_at, "2026-12-16T09:00:00Z");
+    assert.equal(got.resumes_at, resumes(SESSION_RESET));
     assert.match(got.reason, /five-hour/);
   }
 });
 
-test("the last 15% of the week is kept, and the card waits for the week to reset", () => {
+test("the last 15% of the week is kept, and the card waits for two minutes after the week resets", () => {
   const got = decide(fuel(10, 85), NOW);
   assert.equal(got.verdict, "hold");
-  assert.equal(got.resumes_at, "2026-12-22T07:00:00Z");
+  assert.equal(got.resumes_at, resumes(WEEK_RESET));
   assert.match(got.reason, /week/);
 });
 
-test("when both hold, the card resumes at the later reset", () => {
-  assert.equal(decide(fuel(90, 90), NOW).resumes_at, "2026-12-22T07:00:00Z");
+test("when both hold, the card resumes after the later reset", () => {
+  assert.equal(decide(fuel(90, 90), NOW).resumes_at, resumes(WEEK_RESET));
 });
 
-test("a window whose reset has passed has turned over and reads 0%", () => {
+test("a window whose reset passed over two minutes ago has turned over and reads 0%", () => {
   const turned = fuel(95, 10);
-  turned.session.resets_at = "2026-12-16T05:00:00Z";
+  turned.session.resets_at = at(-30);
   assert.equal(decide(turned, NOW).verdict, "file");
+  turned.session.resets_at = at(-2);
+  assert.equal(decide(turned, NOW).verdict, "file");
+});
+
+test("inside two minutes of a reset the window still holds, until the resume time", () => {
+  const just = fuel(95, 10);
+  just.session.resets_at = at(-1);
+  const got = decide(just, NOW);
+  assert.equal(got.verdict, "hold");
+  assert.equal(got.resumes_at, at(1));
+  assert.equal(decide(just, new Date(Date.parse(got.resumes_at))).verdict, "file");
+});
+
+test("a reading dated more than two minutes ahead of the clock holds the card until the meter runs again", () => {
+  const ahead = decide(fuel(10, 10, { read_at: at(3) }), NOW);
+  assert.equal(ahead.verdict, "hold");
+  assert.equal(ahead.resumes_at, null);
+  assert.match(ahead.reason, /3 minutes ahead of the clock/);
+  assert.match(decide(fuel(10, 10, { read_at: at(24 * 60) }), NOW).reason, /1440 minutes ahead of the clock/);
+  assert.equal(decide(fuel(10, 10, { read_at: at(2) }), NOW).verdict, "file");
 });
 
 test("a seat with no five-hour window is judged on the week alone", () => {
@@ -229,7 +258,7 @@ test("a seat with no five-hour window is judged on the week alone", () => {
 });
 
 test("a reading older than 30 minutes holds the card until the meter runs again", () => {
-  const got = decide(fuel(10, 10, { read_at: "2026-12-16T04:50:00Z" }), NOW);
+  const got = decide(fuel(10, 10, { read_at: at(-40) }), NOW);
   assert.equal(got.verdict, "hold");
   assert.equal(got.resumes_at, null);
   assert.match(got.reason, /40 minutes old/);
@@ -249,12 +278,28 @@ test("a meter at 86% makes the check hold the card and name when it resumes", ()
   const dir = scratch();
   try {
     const file = join(dir, "fuel.json");
-    writeFileSync(file, JSON.stringify(fuel(86, 40, { read_at: new Date().toISOString() })));
-    const got = run(GATE, ["--fuel", file]);
+    writeFileSync(file, JSON.stringify(fuel(86, 40)));
+    const got = run(GATE, ["--fuel", file], CLOCK);
     assert.equal(got.status, 1, got.stderr);
     assert.match(got.stdout, /^HOLD · /);
     assert.match(got.stdout, /86%/);
-    assert.match(got.stdout, /2026-12-16T09:00:00Z/);
+    assert.match(got.stdout, new RegExp(`resumes ${resumes(SESSION_RESET)}`));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the check runs on the clock CAPTAIN_PHIL_FUEL_NOW names, and refuses one that isn't a time", () => {
+  const dir = scratch();
+  try {
+    const file = join(dir, "fuel.json");
+    writeFileSync(file, JSON.stringify(fuel(86, 40)));
+    const later = run(GATE, ["--fuel", file], { CAPTAIN_PHIL_FUEL_NOW: at(3.5 * 60 + 2) });
+    assert.equal(later.status, 1, later.stderr);
+    assert.match(later.stdout, /^HOLD · the fuel reading is 217 minutes old/);
+    const bad = run(GATE, ["--fuel", file], { CAPTAIN_PHIL_FUEL_NOW: "tonight" });
+    assert.equal(bad.status, 2);
+    assert.match(bad.stderr, /CAPTAIN_PHIL_FUEL_NOW/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -264,8 +309,8 @@ test("a meter below the line lets the check file the card", () => {
   const dir = scratch();
   try {
     const file = join(dir, "fuel.json");
-    writeFileSync(file, JSON.stringify({ ...fuel(40, 40), read_at: new Date().toISOString(), session: { used_percent: 40, resets_at: null }, week: { used_percent: 40, resets_at: null } }));
-    const got = run(GATE, [], { CAPTAIN_PHIL_FUEL: file });
+    writeFileSync(file, JSON.stringify({ ...fuel(40, 40), session: { used_percent: 40, resets_at: null }, week: { used_percent: 40, resets_at: null } }));
+    const got = run(GATE, [], { ...CLOCK, CAPTAIN_PHIL_FUEL: file });
     assert.equal(got.status, 0, got.stderr);
     assert.match(got.stdout, /^FILE · /);
   } finally {

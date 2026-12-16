@@ -39,15 +39,20 @@ export function fuelPath(env = process.env, home = homedir()) {
 
 // ── Reading the screen ──────────────────────────────────────────────────────
 
-// The UTC instant of a wall-clock time in an IANA zone. The zone's offset is read at a first guess
-// and read again at the corrected instant, which settles a guess that crossed a DST change.
-function zonedToUtc(y, mo, d, h, mi, zone) {
-  let fmt;
+// A zone the screen names, checked once before any time is read in it, so a bad one fails with
+// the meter's own message rather than the runtime's.
+function checkZone(zone) {
   try {
-    fmt = new Intl.DateTimeFormat("en-US", { timeZone: zone, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" });
+    new Intl.DateTimeFormat("en-US", { timeZone: zone });
   } catch {
     throw new Error(`"${zone}" isn't a time zone`);
   }
+}
+
+// The UTC instant of a wall-clock time in an IANA zone. The zone's offset is read at a first guess
+// and read again at the corrected instant, which settles a guess that crossed a DST change.
+function zonedToUtc(y, mo, d, h, mi, zone) {
+  const fmt = new Intl.DateTimeFormat("en-US", { timeZone: zone, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" });
   const offset = (t) => {
     const p = Object.fromEntries(fmt.formatToParts(new Date(t)).map((x) => [x.type, x.value]));
     return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute) - t;
@@ -71,6 +76,7 @@ export function parseReset(text, now = new Date()) {
   if (!m) throw new Error(`"${text}" isn't a reset time this meter can read`);
   const [, mon, day, hh, mm, ampm, zone] = m;
   if (!zone) throw new Error(`"${text}" names no time zone, so the reset can't be placed`);
+  checkZone(zone);
   const hour = (+hh % 12) + (ampm.toLowerCase() === "pm" ? 12 : 0);
   const minute = mm ? +mm : 0;
   const t = now.getTime();
