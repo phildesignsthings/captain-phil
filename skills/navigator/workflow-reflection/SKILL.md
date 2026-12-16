@@ -10,10 +10,10 @@ when_to_use: >-
   Use when somebody wants to know how they work with AI on a project, wants their process written
   up so a teammate can repeat it, wants to find where their sessions lost time or spent the costly
   model, or has finished a stretch of work and wants a retrospective built from evidence rather
-  than memory. Do not use it to judge a finished screen or board, which is `audit-design`, or to
-  check a build against agreed scope, which is `drift-check`. Trigger phrases "how do I work with
-  AI", "study my sessions", "write up my process", "retro on how I've been working", "what does my
-  workflow look like", "read my transcripts", "where am I wasting tokens".
+  than memory. Do not use it to judge a finished screen or board, which is the reviewer's design
+  audit, or to check a build against agreed scope, which is `drift-check`. Trigger phrases "how do
+  I work with AI", "study my sessions", "write up my process", "retro on how I've been working",
+  "what does my workflow look like", "read my transcripts", "where am I wasting tokens".
 argument-hint: "[project folder or glob under ~/.claude/projects]"
 compatibility: >-
   Needs Node and the session transcripts Claude Code keeps under ~/.claude/projects. Reads

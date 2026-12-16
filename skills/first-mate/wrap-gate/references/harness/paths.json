@@ -1,0 +1,10 @@
+{
+  "claude-code": {
+    "pointer": "~/.claude/captain.json",
+    "legacyBaseline": ".claude/checks-baseline.json"
+  },
+  "hermes": {
+    "pointer": null,
+    "legacyBaseline": null
+  }
+}

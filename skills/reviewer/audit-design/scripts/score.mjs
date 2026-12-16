@@ -339,8 +339,8 @@ const args = process.argv.slice(2);
 /*
   Whether node was told to run this file.
 
-  Compares REAL paths. A skill installs as `.agents/skills/<name>/` with
-  `.claude/skills/<name>` symlinked at it. The entry path a user types goes
+  Compares REAL paths. A skill installs as `.agents/skills/<name>/`, and a
+  harness's own skills folder links to it. The entry path a user types goes
   through the symlink, while `import.meta.url` is already resolved. Compared
   unresolved, the two never match when a user runs the script by the path the
   skill's own instructions name, and the run exits 0 having done nothing. A

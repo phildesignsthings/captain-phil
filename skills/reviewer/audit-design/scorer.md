@@ -5,7 +5,7 @@ The scorer tags severity on a finished list of findings and never learns what nu
 ## Turn order
 
 1. Finish the sweep and the withdrawals before summoning it. A list that grows after tagging is tagged twice.
-2. Launch one general-purpose agent in the foreground with the prompt below verbatim, the absolute path of `findings.json`, and the absolute path of `references/criteria.md`.
+2. Start one fresh sub-agent with the prompt below verbatim, the absolute path of `findings.json`, and the absolute path of `references/criteria.md`, and wait for it to return. `references/harness/` says how each harness starts it.
 3. Accept its severities as written. Argue one only by naming the row in the severity table the finding fits better, and send that one finding back.
 4. Run `scripts/score.mjs` on the file it returns.
 
