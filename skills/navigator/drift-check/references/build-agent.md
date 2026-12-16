@@ -11,7 +11,7 @@ Lists what one slice of the code makes the product do. It never sees the scope, 
 Send this verbatim.
 
 ```markdown
-Read only these files: <file list>. Skip any code marked with <harness markers>.
+Read only these files: [file list]. Skip any code marked with [harness markers].
 
 List what these files make the product do, for someone who has never seen the code. Cover:
 

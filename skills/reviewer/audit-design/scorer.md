@@ -13,7 +13,7 @@ The scorer tags severity on a finished list of findings and never learns what nu
 
 ```markdown
 You are scoring the severity of design findings. You have two files and nothing else: a findings
-file at <findings path> and the criteria file at <criteria path>. You have not seen the surface,
+file at [findings path] and the criteria file at [criteria path]. You have not seen the surface,
 any earlier score, or any target the run is aiming at, and you must not ask for them.
 
 Read the criteria file's § The six criteria and § Severity in full before touching a finding.

@@ -9,15 +9,15 @@
 //                        checkNoHostPaths, checkCaptainSlots, checkLookupCopies,
 //                        checkOverridesCopies, checkScratchCopies,
 //                        checkDriverShape, checkBorrows, checkHarness,
-//                        checkHookPaths
+//                        checkHookPaths, checkSubagentBriefs
 //   the host schema:     checkHostSlots, checkTemplates
 //   the captain schema:  checkCaptainSlots, checkCaptainTemplates
 //   every markdown file: checkHouseStyle, which imports the only copy of the
 //                        rules from skills/scribe/write-doc/scripts/house-style.mjs
 //
 // The smoke reminder reads the branch's diff and never fails the run.
-// `npm run guard:selftest` runs the borrow, harness, driver-shape and smoke checks
-// on the fixtures in scripts/guard-fixtures/ that must trip them.
+// `npm run guard:selftest` runs the borrow, harness, driver-shape, subagent-briefs
+// and smoke checks on the fixtures in scripts/guard-fixtures/ that must trip them.
 //
 // Nothing here reads a consuming repo. A rule about how an installed skill
 // behaves belongs in that skill's own body, because this script never runs there.
@@ -1229,6 +1229,79 @@ function checkHookPaths() {
   }
 }
 
+// ── 11. Sub-agent briefs hold no template marker ────────────────────────────
+
+/*
+  A brief a skill hands to a fresh sub-agent is sent word for word, and
+  Hermes refuses a sub-agent goal holding a placeholder of two or more words
+  in angle or curly brackets, such as `<test plan path>`, `<file-list>` or
+  `{file scopes}`. A bot that hits the refusal rewrites the brief to get past
+  it, so the sub-agent never gets the brief as written. Each brief writes such
+  a placeholder in square brackets instead, as `[test plan path]`. The pattern
+  is Hermes's own, from tools/delegate_tool_tasks.py, so a one-word marker
+  such as `<sha>` passes here as it passes there.
+
+  SUBAGENT_BRIEFS lists every file whose text a skill sends to a sub-agent,
+  keyed by skill. A skill whose Hermes reference starts a sub-agent and that
+  has no entry fails, so a new brief can't skip the check. A skill whose
+  sub-agent gets no bundled text maps to `{ none: "<why>" }` instead of a list.
+*/
+const TEMPLATE_MARKER = /<[A-Za-z][A-Za-z0-9]*(?:[ _-][A-Za-z0-9]+)+>|\{[A-Za-z][A-Za-z0-9]*(?:[ _-][A-Za-z0-9]+)+\}/g;
+const SUBAGENT_BRIEFS = new Map([
+  ["audit-design", ["scorer.md"]],
+  ["drift-check", ["references/build-agent.md", "references/compare-agent.md"]],
+  ["review-build", ["assets/reviewer.md"]],
+  ["tidy-comments", ["agent.md"]],
+  ["verify-ui", ["assets/ui-prober.md"]],
+  [
+    "workflow-reflection",
+    {
+      none:
+        "the goal only names the batch's prompt file, which the sub-agent reads with its file tools, " +
+        "so no bundled text reaches the goal",
+    },
+  ],
+]);
+
+function checkSubagentBriefs() {
+  const names = new Set();
+  for (const { name, dir, rel: folderRel } of skillFolders()) {
+    names.add(name);
+    const hermes = join(dir, "references", "harness", "hermes.md");
+    const starts = existsSync(hermes) && /\bdelegate_task\b/.test(readFileSync(hermes, "utf8"));
+    if (starts && !SUBAGENT_BRIEFS.has(name)) {
+      fail(
+        `${folderRel}/references/harness/hermes.md starts a sub-agent, and SUBAGENT_BRIEFS in scripts/skills-guard.mjs ` +
+          `has no entry for "${name}". List every file whose text the skill sends to the sub-agent.`,
+      );
+      continue;
+    }
+    const entry = SUBAGENT_BRIEFS.get(name);
+    if (!Array.isArray(entry)) continue;
+    for (const file of entry) {
+      const path = join(dir, file);
+      if (!existsSync(path)) {
+        fail(`SUBAGENT_BRIEFS in scripts/skills-guard.mjs names ${folderRel}/${file}, and there is no such file.`);
+        continue;
+      }
+      readFileSync(path, "utf8")
+        .split("\n")
+        .forEach((line, i) => {
+          for (const m of line.matchAll(TEMPLATE_MARKER))
+            fail(
+              `${folderRel}/${file}:${i + 1} holds the template marker "${m[0]}", and Hermes refuses a sub-agent goal ` +
+                `that holds one. Write it in square brackets, as "[${m[0].slice(1, -1)}]".`,
+            );
+        });
+    }
+  }
+  // A tree the self-test builds holds a few skills only, so an entry for a skill it lacks is not stale there.
+  if (!flag("--root"))
+    for (const name of SUBAGENT_BRIEFS.keys())
+      if (!names.has(name))
+        fail(`SUBAGENT_BRIEFS in scripts/skills-guard.mjs names "${name}", and no skill folder has that name. Delete the entry.`);
+}
+
 /*
   A new skill, or a change to a skill's steps, its tools or its harness
   reference, owes a smoke test on each supported harness, Claude Code and
@@ -1311,6 +1384,10 @@ const SELFTEST = [
   { check: "harness", fixture: "harness-hermes-string", fails: true, expect: "scripts/find-brain.py:6" },
   { check: "harness", fixture: "harness-nul", fails: true, expect: "references/notes.md:1", build: nulReference, as: "with a NUL byte in a reference" },
   { check: "driver-shape", fixture: "driver-shape", fails: true, expect: "holds its parts as" },
+  { check: "subagent-briefs", fixture: "subagent-briefs", fails: true, expect: 'assets/reviewer.md:8 holds the template marker "<test plan path>"' },
+  { check: "subagent-briefs", fixture: "subagent-briefs", fails: true, expect: 'assets/reviewer.md:10 holds the template marker "<file-list>"', as: "for a hyphenated marker" },
+  { check: "subagent-briefs", fixture: "subagent-briefs", fails: true, expect: 'assets/reviewer.md:11 holds the template marker "{file scopes}"', as: "for a curly-bracket marker" },
+  { check: "subagent-briefs", fixture: "subagent-briefs-unlisted", fails: true, expect: 'has no entry for "run-spike"' },
   { check: "smoke", fixture: "smoke", fails: false, expect: "owes a smoke test" },
   { check: "smoke", fixture: "smoke", fails: false, expect: "owes a smoke test", build: largeDiff, as: "as a git repo with a diff over 1 MB" },
 ];
@@ -1387,7 +1464,7 @@ function selftest() {
   process.exit(wrong ? 1 : 0);
 }
 
-// ── 11. House style ─────────────────────────────────────────────────────────
+// ── 12. House style ─────────────────────────────────────────────────────────
 
 function styleReport() {
   const files = [
@@ -1425,6 +1502,7 @@ const CHECKS = {
   borrow: checkBorrows,
   harness: checkHarness,
   "hook-paths": checkHookPaths,
+  "subagent-briefs": checkSubagentBriefs,
 };
 
 if (argv.includes("--selftest")) selftest();

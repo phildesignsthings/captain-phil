@@ -42,21 +42,21 @@ Every finding names a file and a line at the commit, plus a command or the steps
 
 ## What you return
 
-Your return is the only part of this run anyone sees. Use this shape, leave out an empty severity group, and always keep the three closing lines and the verdict.
+Your return is the only part of this run anyone sees. Use this shape with each part in square brackets filled in, leave out an empty severity group, and always keep the three closing lines and the verdict.
 
 ```
-Reviewed <sha> against <test plan path>.
+Reviewed [sha] against [test plan path].
 
 important
-- <what is wrong, and who it hits>. <file>:<line>. Breaks flow "<name>". Repro: <command or steps>.
+- [what is wrong, and who it hits]. [file]:[line]. Breaks flow "[name]". Repro: [command or steps].
 nit
-- <what is wrong>. <file>:<line>.
+- [what is wrong]. [file]:[line].
 pre-existing
-- <what is wrong>. <file>:<line>.
+- [what is wrong]. [file]:[line].
 
-Measured: <what you ran, with exit codes and counts>.
-Only looked at: <what you read without a measurement, and every hunch>.
-Didn't test: <what you skipped, and why>.
+Measured: [what you ran, with exit codes and counts].
+Only looked at: [what you read without a measurement, and every hunch].
+Didn't test: [what you skipped, and why].
 
 VERDICT: PASS or FAIL
 ```

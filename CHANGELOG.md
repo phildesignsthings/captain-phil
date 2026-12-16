@@ -56,5 +56,6 @@ Ten skills say what to do in plain words, and keep how Claude Code and Hermes ea
 - **`verify-ui`'s prober prompt is `assets/ui-prober.md`.** It was `ui-prober.agent.md`. A prober already written into your repo's `.claude/agents/` keeps working.
 - **`crewman`'s off-switch hook finds its script from the session's folder first,** then the repo's top folder, then your home folder, so it works from an app in a subfolder of a monorepo.
 - **Sub-agent calls wait for their answer.** Claude Code skills that start a sub-agent set `run_in_background: false`, because Claude Code 2.1.341 ran one in the background when it was left unset.
+- **Sub-agent briefs go through Hermes word for word.** Hermes refuses a sub-agent goal that holds a placeholder of more than one word in angle brackets, such as `<test plan path>`, so a bot had to reword `review-build`'s brief to send it. The briefs in `audit-design`, `drift-check`, `review-build`, `tidy-comments` and `verify-ui` write those placeholders in square brackets, and the guard fails one that doesn't. `review-build`'s brief changed, so the next review offers to reinstall your Claude Code reviewer agent.
 
 **`update` is enough.** No skill is added or removed.

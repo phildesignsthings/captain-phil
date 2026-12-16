@@ -18,7 +18,9 @@ What they don't cover: the brain. The test plans and the checklist in `<plans>/t
 
 ## Step 5: starting the reviewer
 
-Call `delegate_task` once. The `goal` is the body of `assets/reviewer.md`, read from the installed skill. The `context` holds the SHA, the worktree path, the base, the test plan's path and the triggered checklist items. The child starts with a fresh conversation that knows nothing of this one, the context and the goal are its first message, and only its final answer comes back. [user-guide/features/delegation, "Single Task" and "How Subagent Context Works"]
+Call `delegate_task` once. The `goal` is the body of `assets/reviewer.md`, read from the installed skill and sent word for word. The `context` holds the SHA, the worktree path, the base, the test plan's path and the triggered checklist items. The child starts with a fresh conversation that knows nothing of this one, the context and the goal are its first message, and only its final answer comes back. [user-guide/features/delegation, "Single Task" and "How Subagent Context Works"]
+
+`delegate_task` refuses a goal that holds a placeholder of more than one word in angle or curly brackets, such as `<test plan path>`. The check is in Hermes's `tools/delegate_tool_tasks.py` and the docs don't mention it. The brief writes each of its placeholders in square brackets or as one word, so it goes through as written. Where the call is refused anyway, stop and say so rather than rewording the brief to get past the check: a reworded brief isn't the one the skill ships.
 
 The child gets the parent's toolsets, and a `delegate_task` call can neither widen nor narrow them: the model can't grant a child a tool the parent lacks. So the child has the file tools and the terminal, and the brief's own rule is what keeps it from editing a file in the repo, where Claude Code's agent file also takes the edit tools away. It can't write memory, ask the person a question or send a message, and it can't write to a suite skill, because of the lock above. [user-guide/features/delegation, "Inherited Tool Access"]
 
@@ -34,6 +36,6 @@ A review card's worker is a `hermes -p reviewer chat -q` run, and in such a run 
 
 A `hermes chat -q` run may start at most `delegation.oneshot_max_children` sub-agents in total, two by default. On a card, start two reviewers at most: give the rest of the areas to one of them. [user-guide/configuration, "Delegation"; user-guide/features/delegation, "Depth Limit and Nested Orchestration"]
 
-## Not yet measured
+## What the child loads
 
-Whether the child loads the skills the reviewer bot's own sessions auto-load, such as `reviewer-mode`. The brief doesn't need them: it carries the whole method. The reviewer bot's smoke run measures it.
+The child doesn't load the skills that the reviewer bot's own sessions auto-load, such as `reviewer-mode`, and it doesn't need them, because the brief carries the whole method. Hermes builds every `delegate_task` child with `skip_context_files=True` (`agent/subagents/spawn.py`, line 318 in Hermes v1.0.4), and `_auto_load_parts` adds nothing to the system prompt of an agent built that way (`agent/system_prompt.py`, line 340). The docs don't say so; they say only that the child's system prompt carries nothing task-specific. [user-guide/features/delegation, "How Subagent Context Works"] The reviewer bot's smoke run on v1.0.4 matched the source: the parent followed its auto-loaded skills, and the child made no `skill_view` call and followed none of them.
