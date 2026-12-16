@@ -1,22 +1,25 @@
 """Captain Phil's Hermes plugin for the hand bots.
 
-It adds two terminal commands and one hook (docs: user-guide/features/plugins,
+It adds two terminal commands, one tool and one hook (docs: user-guide/features/plugins,
 "What plugins can do"; developer-guide/plugins, "Register CLI commands"):
 
   hermes captain-phil setup-bot <hand>   write a hand bot's config from its driver
   hermes captain-phil lock-check         prove the bot is locked; non-zero on any miss
+  fuel_left                              the tool: how much of the seat is left, from the fuel meter
 
 and a pre_tool_call hook that blocks pirate words in commit and pull request text.
 
 The commands exist only under plugins.isolation: in_process, the default; Hermes skips
-register_cli_command under `host` (docs: user-guide/features/plugins).
+register_cli_command under `host` (docs: user-guide/features/plugins). A plugin toolset is on
+for every platform until the user saves a choice in `hermes tools` (docs: developer-guide/plugins,
+"Step 5: Write the registration"), so fuel_left needs no config.
 """
 
 from __future__ import annotations
 
 import sys
 
-from . import hook, lock_check, setup_bot
+from . import fuel, hook, lock_check, setup_bot
 
 
 def _hermes_home():
@@ -51,3 +54,4 @@ def register(ctx) -> None:
         handler_fn=_run,
     )
     ctx.register_hook("pre_tool_call", hook.pre_tool_call)
+    ctx.register_tool(name="fuel_left", toolset="captain-phil", schema=fuel.SCHEMA, handler=fuel.handle)

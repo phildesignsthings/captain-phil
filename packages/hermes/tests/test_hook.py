@@ -15,7 +15,7 @@ from plugin import hook
 @unittest.skipUnless(hook.node_binary(), "needs Node on PATH")
 class Hook(unittest.TestCase):
     def test_the_guard_script_is_found(self):
-        self.assertTrue(hook.GUARD.is_file(), hook.GUARD)
+        self.assertTrue(hook.guard_script().is_file(), hook.guard_candidates())
 
     def test_pirate_commit_is_blocked(self):
         out = hook.pre_tool_call("terminal", {"command": 'git commit -m "Ahoy, fixed"'}, "t1")

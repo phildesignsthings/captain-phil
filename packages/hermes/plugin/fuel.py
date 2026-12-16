@@ -1,0 +1,87 @@
+"""The fuel_left tool: how much of the seat's usage is left, from the fuel meter's last reading.
+
+The meter (packages/shared/fuel-meter.mjs, gate 6) reads the seat's usage and writes one JSON
+file. This tool only reads that file, so a bot can check its fuel before filing a card. The
+file's shape, which the meter writes:
+
+  {
+    "read_at": "2026-12-15T11:50:00Z",                                   when the meter read the seat
+    "session": {"used_percent": 40, "resets_at": "2026-12-15T14:00:00Z"},   the five-hour window
+    "week":    {"used_percent": 62.5, "resets_at": "2026-12-19T08:00:00Z"}  the week
+  }
+
+Any other key the meter adds is passed through. The file sits at CAPTAIN_PHIL_FUEL, or at
+~/.config/captain-phil/fuel.json in the bots' user's home.
+
+A handler returns a JSON string, and an error is returned as {"error": ...}, never raised
+(docs: developer-guide/adding-tools, "Key Rules").
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from datetime import datetime, timezone
+from pathlib import Path
+
+ENV = "CAPTAIN_PHIL_FUEL"
+WINDOWS = ("session", "week")
+
+SCHEMA = {
+    "name": "fuel_left",
+    "description": (
+        "How much of the seat's usage is left, from the fuel meter's last reading: the percent "
+        "used and left of the five-hour session window and of the week, when each resets, and "
+        "how many minutes old the reading is. Read it before filing a card."
+    ),
+    "parameters": {"type": "object", "properties": {}, "required": []},
+}
+
+
+def fuel_path(home: Path | None = None) -> Path:
+    found = os.environ.get(ENV)
+    if found:
+        return Path(found).expanduser()
+    return (home or Path.home()) / ".config" / "captain-phil" / "fuel.json"
+
+
+def _when(value) -> datetime:
+    when = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    return when if when.tzinfo else when.replace(tzinfo=timezone.utc)
+
+
+def _window(reading: dict, name: str) -> dict:
+    window = reading.get(name)
+    if not isinstance(window, dict):
+        raise ValueError(f"no `{name}` window")
+    used = window.get("used_percent")
+    if isinstance(used, bool) or not isinstance(used, (int, float)) or not 0 <= used <= 100:
+        raise ValueError(f"`{name}.used_percent` is {used!r}, not a number from 0 to 100")
+    return {"used_percent": used, "left_percent": round(100 - used, 2), "resets_at": window.get("resets_at")}
+
+
+def fuel_left(args: dict | None = None, path: Path | None = None, now: datetime | None = None) -> str:
+    path = path or fuel_path()
+    try:
+        reading = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return json.dumps({"error": f"No fuel reading at {path}: the fuel meter hasn't run yet."})
+    except (OSError, json.JSONDecodeError) as error:
+        return json.dumps({"error": f"The fuel reading at {path} can't be read: {error}"})
+    try:
+        if not isinstance(reading, dict):
+            raise ValueError("it isn't a JSON object")
+        read_at = _when(reading.get("read_at"))
+        out = {key: value for key, value in reading.items() if key not in WINDOWS}
+        out.update({name: _window(reading, name) for name in WINDOWS})
+    except (TypeError, ValueError) as error:
+        return json.dumps({"error": f"The fuel reading at {path} is malformed: {error}"})
+    age = ((now or datetime.now(timezone.utc)) - read_at).total_seconds() / 60
+    out.update({"age_minutes": round(age), "source": str(path)})
+    return json.dumps(out)
+
+
+def handle(args: dict, **kwargs) -> str:
+    """The registry handler: (args, **kwargs) (docs: developer-guide/adding-tools, "Key Rules")."""
+    del kwargs
+    return fuel_left(args)
