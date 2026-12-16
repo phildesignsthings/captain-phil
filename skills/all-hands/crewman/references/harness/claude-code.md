@@ -18,7 +18,7 @@ How Claude Code runs this skill's roll call and its hook. The skill itself stays
 
 Claude Code registers the `UserPromptSubmit` hook from this skill's frontmatter when the skill is invoked, and runs it before each later reply for the rest of the session. It runs `crewman-hooks.mjs prompt`, which adds a line to the context when a message looks like rule 6's off switch.
 
-The hook command finds the script in the installer's own layout: `.agents/skills/crewman/` at the top of the project's git repo (or the working folder outside one), then `~/.agents/skills/crewman/`. It's the same search `captain-phil-mode`'s hooks use.
+The hook command finds the script in the installer's own layout: `.agents/skills/crewman/` in the folder the hook runs from, which is the session's folder (an app's folder in a monorepo), then at the top of the project's git repo (or the working folder outside one), then `~/.agents/skills/crewman/`.
 
 ## Reading the references
 

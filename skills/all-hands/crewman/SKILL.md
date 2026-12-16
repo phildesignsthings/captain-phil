@@ -15,7 +15,7 @@ hooks:
   UserPromptSubmit:
     - hooks:
         - type: command
-          command: 'd="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"; f="$d/.agents/skills/crewman/scripts/crewman-hooks.mjs"; [ -f "$f" ] || f="$HOME/.agents/skills/crewman/scripts/crewman-hooks.mjs"; node "$f" prompt'
+          command: 'f="$PWD/.agents/skills/crewman/scripts/crewman-hooks.mjs"; [ -f "$f" ] || f="$(git rev-parse --show-toplevel 2>/dev/null || pwd)/.agents/skills/crewman/scripts/crewman-hooks.mjs"; [ -f "$f" ] || f="$HOME/.agents/skills/crewman/scripts/crewman-hooks.mjs"; node "$f" prompt'
 metadata:
   suite: captain-phil
   hand: all-hands
