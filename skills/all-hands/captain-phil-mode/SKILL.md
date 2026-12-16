@@ -16,11 +16,11 @@ hooks:
   UserPromptSubmit:
     - hooks:
         - type: command
-          command: 'd="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"; f="$d/.agents/skills/captain-phil-mode/scripts/phil-hooks.mjs"; [ -f "$f" ] || f="$HOME/.agents/skills/captain-phil-mode/scripts/phil-hooks.mjs"; node "$f" prompt'
+          command: 'f="$PWD/.agents/skills/captain-phil-mode/scripts/phil-hooks.mjs"; [ -f "$f" ] || f="$(git rev-parse --show-toplevel 2>/dev/null || pwd)/.agents/skills/captain-phil-mode/scripts/phil-hooks.mjs"; [ -f "$f" ] || f="$HOME/.agents/skills/captain-phil-mode/scripts/phil-hooks.mjs"; node "$f" prompt'
   Stop:
     - hooks:
         - type: command
-          command: 'd="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"; f="$d/.agents/skills/captain-phil-mode/scripts/phil-hooks.mjs"; [ -f "$f" ] || f="$HOME/.agents/skills/captain-phil-mode/scripts/phil-hooks.mjs"; node "$f" stop'
+          command: 'f="$PWD/.agents/skills/captain-phil-mode/scripts/phil-hooks.mjs"; [ -f "$f" ] || f="$(git rev-parse --show-toplevel 2>/dev/null || pwd)/.agents/skills/captain-phil-mode/scripts/phil-hooks.mjs"; [ -f "$f" ] || f="$HOME/.agents/skills/captain-phil-mode/scripts/phil-hooks.mjs"; node "$f" stop'
 metadata:
   suite: captain-phil
   hand: all-hands

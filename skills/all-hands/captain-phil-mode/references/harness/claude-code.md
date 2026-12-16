@@ -24,7 +24,7 @@ The greeting is the first reply of the session, before `confirm-scope` reads the
 
 Claude Code registers the two hooks from this skill's frontmatter when the skill is invoked, and runs them for the rest of the session: `UserPromptSubmit` runs `phil-hooks.mjs prompt` before each reply, and `Stop` runs `phil-hooks.mjs stop` after it.
 
-The hook command finds the script in the installer's own layout: `.agents/skills/captain-phil-mode/` at the top of the project's git repo (or the working folder outside one), then `~/.agents/skills/captain-phil-mode/`. A working copy linked only into `.claude/skills/`, as `npm run link-skills` does in the captain-phil repo, runs the hooks of the global install instead.
+The hook command finds the script in the installer's own layout: `.agents/skills/captain-phil-mode/` in the folder the hook runs from, which is the session's folder (an app's folder in a monorepo), then at the top of the project's git repo, then `~/.agents/skills/captain-phil-mode/`. A working copy linked only into `.claude/skills/`, as `npm run link-skills` does in the captain-phil repo, runs the hooks of the global install instead.
 
 ## Loading a driver
 
