@@ -1,0 +1,64 @@
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings  Status   Config   Usage   Stats
+
+  Current session
+  ███████████████████████████████████████████▏      86% used
+  Resets 3am (America/Chicago)
+
+  Current week (all models)
+  ████████████████▌ ┃                                40% used
+  Resets Dec 22 at 1am (America/Chicago) · day 1 of 7
+
+  Current week (Fable)
+        ┃                                            0% used
+  Resets Dec 22 at 1am (America/Chicago)
+
+  What's contributing to your usage?
+  Approximate · sessions on this computer only
+
+  Last 24h · shares overlap
+
+  78%  Run fewer sessions at once · up to 16 at once
+  11%  Check which model "drift-check" subagents use
+  11%  Run /drift-check on a cheaper model
+
+  Skills                  % of usage
+  /drift-check                   11%
+  /run-spike                      9%
+  /verify-ui                      8%
+  /crewman                        6%
+  /captain-phil-mode              6%
+  /tidy-comments                  5%
+  /audit-design                   4%
+  /start-project                  3%
+  … +7 rows
+
+  Subagents               % of usage
+  drift-check                    11%
+  audit-design                    5%
+  tidy-comments                   5%
+  general-purpose                 1%
+
+  Usage credits
+  You're out of usage credits · /usage-credits to buy more
+
+  Fast mode draws from usage credits, even if your plan has usage left.
+
+  Session
+  Estimated cost:         $0.0000
+  Total duration (API):   0s
+  Total duration (wall):  9s
+  Total code changes:     0 lines added, 0 lines removed
+  Usage:                  0 input, 0 output, 0 cache read, 0 cache write
+
+
+  Plugin skill-listing footprint
+  What each plugin's skill descriptions add to the system prompt (cached input after the first turn). Agents and MCP
+  tools not yet counted.
+
+  product-management          1 skill · ~42 tok/turn
+
+  Total                       ~42 tok/turn
+
+  ←/→ to switch · f to fix 2 of 3 · d to show day · w to show week · esc to close

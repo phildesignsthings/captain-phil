@@ -1,0 +1,287 @@
+// Tests for the fuel meter and the check run-voyage makes before it files a card. Run with
+// `node --test packages/shared/`.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, writeFileSync, existsSync, rmSync, chmodSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { tmpdir } from "node:os";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { parseUsage, parseReset, reading } from "./fuel-meter.mjs";
+import { decide } from "../../skills/first-mate/run-voyage/scripts/fuel-gate.mjs";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const METER = join(HERE, "fuel-meter.mjs");
+const GATE = join(HERE, "..", "..", "skills", "first-mate", "run-voyage", "scripts", "fuel-gate.mjs");
+const FAKE = join(HERE, "fixtures", "fake-claude.mjs");
+// A real capture of the usage screen, from a seat whose plan has no five-hour window.
+const WEEK_ONLY = join(HERE, "fixtures", "usage-week-only.txt");
+// The same screen with a five-hour block added in the week block's shape. No seat that shows one
+// has been captured yet.
+const WITH_SESSION = join(HERE, "fixtures", "usage-session.txt");
+const screen = (file) => readFileSync(file, "utf8");
+
+// 23:23 on Dec 15 in Chicago, when the real capture was made.
+const CAPTURED = new Date("2026-12-16T05:23:00Z");
+const hasTmux = spawnSync("tmux", ["-V"]).status === 0;
+
+const scratch = () => mkdtempSync(join(tmpdir(), "fuel-meter-"));
+const run = (script, args, env = {}) =>
+  spawnSync(process.execPath, [script, ...args], { encoding: "utf8", env: { ...process.env, ...env }, timeout: 90_000 });
+
+// ── Reading the usage screen ────────────────────────────────────────────────
+
+test("the real capture reads as the week alone, with no five-hour window", () => {
+  const got = parseUsage(screen(WEEK_ONLY), CAPTURED);
+  assert.equal(got.session, null);
+  assert.deepEqual(got.week, { used_percent: 9, resets_at: "2026-12-22T07:00:00.000Z" });
+});
+
+test("the cost block headed Session is not taken for the five-hour window", () => {
+  assert.match(screen(WEEK_ONLY), /^\s*Session\s*$/m);
+  assert.equal(parseUsage(screen(WEEK_ONLY), CAPTURED).session, null);
+});
+
+test("a five-hour block reads as the session window", () => {
+  const got = parseUsage(screen(WITH_SESSION), CAPTURED);
+  assert.deepEqual(got.session, { used_percent: 86, resets_at: "2026-12-16T09:00:00.000Z" });
+  assert.deepEqual(got.week, { used_percent: 40, resets_at: "2026-12-22T07:00:00.000Z" });
+});
+
+test("a five-hour heading with no percent under it is an error, never a missing window", () => {
+  const broken = screen(WITH_SESSION).replace("86% used", "");
+  assert.throws(() => parseUsage(broken, CAPTURED), /Current session/);
+});
+
+test("a five-hour reset that can't be read is an error", () => {
+  const broken = screen(WITH_SESSION).replace("Resets 3am (America/Chicago)", "Resets soon");
+  assert.throws(() => parseUsage(broken, CAPTURED), /Current session/);
+});
+
+test("a screen with no week block is an error", () => {
+  assert.throws(() => parseUsage("  Settings  Status   Config   Usage   Stats\n\n  Loading…\n", CAPTURED), /Current week \(all models\)/);
+});
+
+test("a per-model week block is never read as the whole week", () => {
+  const fableOnly = screen(WEEK_ONLY).replace("Current week (all models)", "Current week (Opus)");
+  assert.throws(() => parseUsage(fableOnly, CAPTURED), /Current week \(all models\)/);
+});
+
+// ── Reset times ─────────────────────────────────────────────────────────────
+
+test("a reset with a date reads in its own time zone", () => {
+  assert.equal(parseReset("Dec 22 at 1am (America/Chicago)", CAPTURED), "2026-12-22T07:00:00.000Z");
+  assert.equal(parseReset("Jul 1 at 1am (America/Chicago)", new Date("2026-06-20T12:00:00Z")), "2026-07-01T06:00:00.000Z");
+});
+
+test("a reset with only a time is its next occurrence", () => {
+  assert.equal(parseReset("3am (America/Chicago)", CAPTURED), "2026-12-16T09:00:00.000Z");
+  assert.equal(parseReset("10:30pm (America/Chicago)", CAPTURED), "2026-12-17T04:30:00.000Z");
+});
+
+test("a reset early in January, read in late December, is next year", () => {
+  assert.equal(parseReset("Jan 2 at 9:30pm (America/Chicago)", new Date("2026-12-30T18:00:00Z")), "2027-01-03T03:30:00.000Z");
+});
+
+test("a reset with no time zone, or one that isn't a zone, is an error", () => {
+  assert.throws(() => parseReset("Dec 22 at 1am", CAPTURED), /time zone/);
+  assert.throws(() => parseReset("3am (Nowhere/Atlantis)", CAPTURED), /time zone/);
+});
+
+// ── The file it writes ──────────────────────────────────────────────────────
+
+test("a reading has the shape the fuel_left tool reads", () => {
+  const got = reading(screen(WITH_SESSION), CAPTURED);
+  assert.deepEqual(Object.keys(got).sort(), ["read_at", "read_via", "session", "week"]);
+  assert.equal(got.read_at, "2026-12-16T05:23:00.000Z");
+  assert.equal(got.session.used_percent, 86);
+});
+
+test("--from-pane writes the file, and an unreadable screen writes nothing", () => {
+  const dir = scratch();
+  try {
+    const out = join(dir, "nested", "fuel.json");
+    const ok = run(METER, ["--from-pane", WITH_SESSION, "--out", out]);
+    assert.equal(ok.status, 0, ok.stderr);
+    assert.equal(JSON.parse(readFileSync(out, "utf8")).week.used_percent, 40);
+    assert.match(ok.stdout, /86%/);
+
+    const bad = join(dir, "bad.txt");
+    writeFileSync(bad, "nothing here\n");
+    const before = readFileSync(out, "utf8");
+    const no = run(METER, ["--from-pane", bad, "--out", out]);
+    assert.equal(no.status, 1);
+    assert.match(no.stderr, /Current week/);
+    assert.equal(readFileSync(out, "utf8"), before);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the file goes where CAPTAIN_PHIL_FUEL says when --out isn't given", () => {
+  const dir = scratch();
+  try {
+    const out = join(dir, "fuel.json");
+    const ok = run(METER, ["--from-pane", WEEK_ONLY], { CAPTAIN_PHIL_FUEL: out });
+    assert.equal(ok.status, 0, ok.stderr);
+    assert.equal(JSON.parse(readFileSync(out, "utf8")).session, null);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// ── Reading a live pane ─────────────────────────────────────────────────────
+
+function fakeHarness(dir, mode) {
+  const bin = join(dir, "harness");
+  writeFileSync(bin, `#!/bin/sh\nFAKE_SCREEN='${WITH_SESSION}' FAKE_MODE='${mode}' exec '${process.execPath}' '${FAKE}'\n`);
+  chmodSync(bin, 0o755);
+  return bin;
+}
+
+const tmuxServers = () => spawnSync("sh", ["-c", "ls ${TMUX_TMPDIR:-/tmp}/tmux-$(id -u) 2>/dev/null | grep -c '^captain-phil-fuel-'"], { encoding: "utf8" }).stdout.trim();
+
+test("a live pane: closes a notice, asks for the usage screen, writes the reading", { skip: !hasTmux && "tmux isn't installed" }, () => {
+  const dir = scratch();
+  try {
+    const out = join(dir, "fuel.json");
+    const ok = run(METER, ["--harness", fakeHarness(dir, "notice"), "--cwd", dir, "--out", out]);
+    assert.equal(ok.status, 0, ok.stderr);
+    const got = JSON.parse(readFileSync(out, "utf8"));
+    assert.equal(got.session.used_percent, 86);
+    assert.equal(got.week.used_percent, 40);
+    assert.equal(tmuxServers(), "0");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a live pane asking to trust the folder is never answered, and nothing is written", { skip: !hasTmux && "tmux isn't installed" }, () => {
+  const dir = scratch();
+  try {
+    const out = join(dir, "fuel.json");
+    const no = run(METER, ["--harness", fakeHarness(dir, "trust"), "--cwd", dir, "--out", out]);
+    assert.equal(no.status, 1);
+    assert.match(no.stderr, /trust/);
+    assert.equal(existsSync(out), false);
+    assert.equal(tmuxServers(), "0");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// ── The check before a card ─────────────────────────────────────────────────
+
+const NOW = new Date("2026-12-16T05:30:00Z");
+const fuel = (session, week, extra = {}) => ({
+  read_at: "2026-12-16T05:25:00Z",
+  session: session === null ? null : { used_percent: session, resets_at: "2026-12-16T09:00:00Z" },
+  week: { used_percent: week, resets_at: "2026-12-22T07:00:00Z" },
+  ...extra,
+});
+
+test("below 85% of the five-hour window, with the week clear, the card is filed", () => {
+  assert.equal(decide(fuel(40, 62), NOW).verdict, "file");
+  assert.equal(decide(fuel(84.9, 84.9), NOW).verdict, "file");
+});
+
+test("at 85% of the five-hour window the card is held until the window resets", () => {
+  for (const used of [85, 86, 100]) {
+    const got = decide(fuel(used, 10), NOW);
+    assert.equal(got.verdict, "hold");
+    assert.equal(got.resumes_at, "2026-12-16T09:00:00Z");
+    assert.match(got.reason, /five-hour/);
+  }
+});
+
+test("the last 15% of the week is kept, and the card waits for the week to reset", () => {
+  const got = decide(fuel(10, 85), NOW);
+  assert.equal(got.verdict, "hold");
+  assert.equal(got.resumes_at, "2026-12-22T07:00:00Z");
+  assert.match(got.reason, /week/);
+});
+
+test("when both hold, the card resumes at the later reset", () => {
+  assert.equal(decide(fuel(90, 90), NOW).resumes_at, "2026-12-22T07:00:00Z");
+});
+
+test("a window whose reset has passed has turned over and reads 0%", () => {
+  const turned = fuel(95, 10);
+  turned.session.resets_at = "2026-12-16T05:00:00Z";
+  assert.equal(decide(turned, NOW).verdict, "file");
+});
+
+test("a seat with no five-hour window is judged on the week alone", () => {
+  assert.equal(decide(fuel(null, 40), NOW).verdict, "file");
+  assert.equal(decide(fuel(null, 90), NOW).verdict, "hold");
+  assert.match(decide(fuel(null, 40), NOW).reason, /no five-hour window/);
+});
+
+test("a reading older than 30 minutes holds the card until the meter runs again", () => {
+  const got = decide(fuel(10, 10, { read_at: "2026-12-16T04:50:00Z" }), NOW);
+  assert.equal(got.verdict, "hold");
+  assert.equal(got.resumes_at, null);
+  assert.match(got.reason, /40 minutes old/);
+});
+
+test("a malformed reading holds the card", () => {
+  for (const bad of [{}, fuel(10, 10, { week: null }), fuel(10, "lots"), fuel(120, 10), fuel(10, 10, { read_at: "soon" })]) {
+    const got = decide(bad, NOW);
+    assert.equal(got.verdict, "hold", JSON.stringify(bad));
+    assert.equal(got.resumes_at, null);
+  }
+});
+
+// ── The dry run on a meter file ─────────────────────────────────────────────
+
+test("a meter at 86% makes the check hold the card and name when it resumes", () => {
+  const dir = scratch();
+  try {
+    const file = join(dir, "fuel.json");
+    writeFileSync(file, JSON.stringify(fuel(86, 40, { read_at: new Date().toISOString() })));
+    const got = run(GATE, ["--fuel", file]);
+    assert.equal(got.status, 1, got.stderr);
+    assert.match(got.stdout, /^HOLD · /);
+    assert.match(got.stdout, /86%/);
+    assert.match(got.stdout, /2026-12-16T09:00:00Z/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a meter below the line lets the check file the card", () => {
+  const dir = scratch();
+  try {
+    const file = join(dir, "fuel.json");
+    writeFileSync(file, JSON.stringify({ ...fuel(40, 40), read_at: new Date().toISOString(), session: { used_percent: 40, resets_at: null }, week: { used_percent: 40, resets_at: null } }));
+    const got = run(GATE, [], { CAPTAIN_PHIL_FUEL: file });
+    assert.equal(got.status, 0, got.stderr);
+    assert.match(got.stdout, /^FILE · /);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("no meter file holds the card and says the meter hasn't run", () => {
+  const dir = scratch();
+  try {
+    const got = run(GATE, ["--fuel", join(dir, "missing.json")]);
+    assert.equal(got.status, 1);
+    assert.match(got.stdout, /^HOLD · .*hasn't run/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the meter's own file passes the check that reads it", () => {
+  const dir = scratch();
+  try {
+    const out = join(dir, "fuel.json");
+    assert.equal(run(METER, ["--from-pane", WITH_SESSION, "--out", out]).status, 0);
+    const got = run(GATE, ["--fuel", out]);
+    assert.equal(got.status, 1);
+    assert.match(got.stdout, /^HOLD · .*86%/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
