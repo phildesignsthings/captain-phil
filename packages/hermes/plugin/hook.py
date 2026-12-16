@@ -18,11 +18,21 @@ import shutil
 import subprocess
 from pathlib import Path
 
-# The plugin sits at packages/hermes/plugin/; the script at packages/shared/. resolve()
+# The source tree keeps the script at packages/shared/, two folders above this plugin; the built
+# package (scripts/build-packages.mjs) carries a byte-identical copy inside plugin/. resolve()
 # follows the symlink a profile's plugins/ folder holds, back into the release.
-GUARD = Path(__file__).resolve().parents[2] / "shared" / "tool-guard.mjs"
+PLUGIN_DIR = Path(__file__).resolve().parent
 NODE_FALLBACKS = ["/opt/homebrew/bin/node", "/usr/local/bin/node"]
 GUARD_TIMEOUT_S = 10
+
+
+def guard_candidates(plugin_dir: Path | None = None) -> list[Path]:
+    here = Path(plugin_dir or PLUGIN_DIR)
+    return [here / "tool-guard.mjs", here.parents[1] / "shared" / "tool-guard.mjs"]
+
+
+def guard_script(plugin_dir: Path | None = None) -> Path | None:
+    return next((p for p in guard_candidates(plugin_dir) if p.is_file()), None)
 
 # Cheap prefilter, so most tool calls never start a Node process.
 MAYBE_PUBLISHING = re.compile(r"\bgit\b[\s\S]*?\bcommit\b|\bgh\b[\s\S]*?\bpr\b[\s\S]*?\bcreate\b")
@@ -50,11 +60,13 @@ def ask_guard(tool_name: str, args) -> dict:
     node = node_binary()
     if not node:
         return {"decision": "block", "reason": "Blocked: the tool guard needs Node, and none was found."}
-    if not GUARD.is_file():
-        return {"decision": "block", "reason": f"Blocked: the tool guard script is missing at {GUARD}."}
+    guard = guard_script()
+    if not guard:
+        tried = " or ".join(str(p) for p in guard_candidates())
+        return {"decision": "block", "reason": f"Blocked: the tool guard script is missing; looked for {tried}."}
     payload = json.dumps({"tool_name": tool_name, "args": args}, default=str)
     done = subprocess.run(
-        [node, str(GUARD)], input=payload, capture_output=True, text=True, timeout=GUARD_TIMEOUT_S
+        [node, str(guard)], input=payload, capture_output=True, text=True, timeout=GUARD_TIMEOUT_S
     )
     try:
         return json.loads(done.stdout.strip().splitlines()[-1])

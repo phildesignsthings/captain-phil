@@ -1,8 +1,9 @@
 # Captain Phil's Hermes plugin (docs: developer-guide/plugins, "Write the manifest").
 name: captain-phil
-version: 0.1.0
-description: Sets up and checks Captain Phil hand bots, and keeps pirate words out of commits and pull requests.
-author: Phil Davies
-provides_tools: []
+version: 0.2.0
+description: Sets up and checks Captain Phil hand bots, reads the fuel meter, and keeps pirate words out of commits and pull requests.
+author: Captain Phil
+provides_tools:
+  - fuel_left
 provides_hooks:
   - pre_tool_call

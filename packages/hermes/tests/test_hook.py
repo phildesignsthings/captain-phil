@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import shutil
+import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from support import REPO  # noqa: F401  (puts the plugin on the path)
@@ -13,7 +15,7 @@ from plugin import hook
 @unittest.skipUnless(hook.node_binary(), "needs Node on PATH")
 class Hook(unittest.TestCase):
     def test_the_guard_script_is_found(self):
-        self.assertTrue(hook.GUARD.is_file(), hook.GUARD)
+        self.assertTrue(hook.guard_script().is_file(), hook.guard_candidates())
 
     def test_pirate_commit_is_blocked(self):
         out = hook.pre_tool_call("terminal", {"command": 'git commit -m "Ahoy, fixed"'}, "t1")
@@ -132,6 +134,29 @@ class Hook(unittest.TestCase):
             out = hook.pre_tool_call("terminal", {"command": 'git commit -m "plain"'}, "t1")
         self.assertEqual(out["action"], "block")
         self.assertIn("boom", out["message"])
+
+
+class GuardScript(unittest.TestCase):
+    """The built package carries the guard inside plugin/; the source tree keeps it in packages/shared/."""
+
+    def test_the_source_tree_finds_the_shared_script(self):
+        self.assertEqual(hook.guard_script(), REPO / "packages" / "shared" / "tool-guard.mjs")
+
+    def test_a_built_plugin_finds_the_copy_beside_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            plugin_dir = Path(tmp) / "hermes" / "plugin"
+            plugin_dir.mkdir(parents=True)
+            (plugin_dir / "tool-guard.mjs").write_text("// copy\n", encoding="utf-8")
+            self.assertEqual(hook.guard_script(plugin_dir), plugin_dir / "tool-guard.mjs")
+
+    def test_no_script_anywhere_blocks_with_the_paths_it_tried(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            plugin_dir = Path(tmp) / "a" / "b" / "plugin"
+            plugin_dir.mkdir(parents=True)
+            with mock.patch.object(hook, "PLUGIN_DIR", plugin_dir):
+                out = hook.pre_tool_call("terminal", {"command": 'git commit -m "plain"'}, "t1")
+        self.assertEqual(out["action"], "block")
+        self.assertIn(str(plugin_dir / "tool-guard.mjs"), out["message"])
 
 
 if __name__ == "__main__":

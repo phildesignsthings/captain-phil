@@ -1,0 +1,16 @@
+{
+  "description": "Captain Phil's tool guard. scripts/build-packages.mjs adds the hooks it moves out of skill frontmatter.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/tool-guard.mjs\""
+          }
+        ]
+      }
+    ]
+  }
+}

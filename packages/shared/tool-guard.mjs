@@ -8,10 +8,13 @@
 // the locking.
 //
 // Input, on stdin, is one JSON object. Hermes' plugin hook sends
-// {"tool_name", "args"}; a Claude Code hook sends {"tool_name", "tool_input"}.
-// Both are read. The verdict is one JSON object on stdout:
+// {"tool_name", "args"}; a Claude Code hook sends {"tool_name", "tool_input", "cwd"}.
+// Both are read, and a relative message file is read from `cwd` when it's given.
+// The verdict is one JSON object on stdout:
 //   {"decision": "allow"}                        exit 0
 //   {"decision": "block", "reason": "..."}       exit 2, the reason also on stderr
+// A Claude Code hook (its input names `hook_event_name`) gets no stdout on an allow,
+// because Claude Code reads a top-level decision of only "approve" or "block".
 // Exit 2 with the reason on stderr is the block format Claude Code hooks use,
 // and Hermes shell hooks accept it too (docs: user-guide/features/hooks,
 // "Shell Hooks"). Unreadable input is a block, because a policy hook that
@@ -1040,7 +1043,11 @@ function main() {
     process.stderr.write(reason + "\n");
     process.exit(2);
   }
-  const result = verdict(input);
+  const result = verdict(input, typeof input?.cwd === "string" && input.cwd ? input.cwd : process.cwd());
+  // Claude Code reads a top-level `decision` of only `approve` or `block`, and a clean exit
+  // with no output as "go on", so its hooks get no stdout on an allow.
+  const claudeCode = typeof input?.hook_event_name === "string";
+  if (result.decision !== "block" && claudeCode) process.exit(0);
   process.stdout.write(JSON.stringify(result) + "\n");
   if (result.decision === "block") {
     process.stderr.write(result.reason + "\n");
