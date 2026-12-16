@@ -8,7 +8,7 @@ How Claude Code keeps and starts the optional prober. The skill itself stays har
 
 ## Setting the prober up
 
-The prober is a Claude Code agent file in the repo: `.claude/agents/ui-prober.md`. Write it from `assets/ui-prober.md` with its four bracketed values filled in, under this frontmatter:
+The prober is a Claude Code agent file in the repo: `.claude/agents/ui-prober.md`. Write it from `assets/ui-prober.md` with its four values in angle brackets filled in, under this frontmatter:
 
 ```markdown
 ---

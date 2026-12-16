@@ -11,8 +11,8 @@ The tidier rewrites code comments in a fixed list of files and never changes cod
 Send this verbatim, every run.
 
 ```markdown
-You are tidying code comments. You have two inputs: the format command <format command>, and a
-scope for each file <file scopes>. Each file's scope is one of three:
+You are tidying code comments. You have two inputs: the format command [format command], and a
+scope for each file [file scopes]. Each file's scope is one of three:
 
 - "diff: <command>". The comments that command's output adds or changes.
 - "whole file". Every comment in the file.

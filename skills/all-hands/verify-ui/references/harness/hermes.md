@@ -8,7 +8,7 @@ How Hermes keeps and starts the optional prober. The skill itself stays harness-
 
 ## Setting the prober up
 
-A Hermes sub-agent is a `delegate_task` call, and its prompt is the call's `goal`. [user-guide/features/delegation, "Single Task"] So the Hermes prober is the filled prompt itself: copy `assets/ui-prober.md` into the repo, at a path the designer picks, and fill in its four bracketed values.
+A Hermes sub-agent is a `delegate_task` call, and its prompt is the call's `goal`. [user-guide/features/delegation, "Single Task"] So the Hermes prober is the filled prompt itself: copy `assets/ui-prober.md` into the repo, at a path the designer picks, and fill in its four values in angle brackets.
 
 A `verify.agent` slot that names a Claude Code agent file works too: read the file and drop its frontmatter, and the body is the prompt.
 
