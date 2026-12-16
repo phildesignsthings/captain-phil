@@ -60,7 +60,7 @@ Resolve the `plans` slot and the product through `references/captain-lookup.md`.
 A review is worth something only where the build that made the change could not edit what judges it: the test plans and the checklist in `<plans>/tests/`, this skill's folder, and the reviewer's brief. How that holds depends on how the reviewer runs:
 
 - **The build and the review run in one person's harness.** A permission rule in that person's own settings stops every build session from editing those files. Ask before reading the settings, set the rule up wherever a part of it is missing, and say so in the report where the designer declined the read. The steps are in `references/harness/claude-code.md`.
-- **The reviewer runs as its own bot.** Its own lane and its locked skills give that independence: no build session runs as the reviewer, and nothing can write to the suite's skill folders. There is nothing to set up. What the lane and the lock cover, and what they don't, is in `references/harness/hermes.md`.
+- **The reviewer runs as its own bot.** Its own lane and its locked skills give that independence: no build session runs as the reviewer, and nothing can write to the suite's skill folders. There is nothing to set up, and step 4's check of `<plans>/tests/` catches a build that edited the one folder they don't cover. What the lane and the lock cover, and what they don't, is in `references/harness/hermes.md`.
 
 ### 3. Pin the commit and the round
 
