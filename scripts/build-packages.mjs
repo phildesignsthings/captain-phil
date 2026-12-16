@@ -311,9 +311,10 @@ export function onlyHooksRemoved(source, pkg) {
 }
 
 /*
-  Every hook a skill's frontmatter declares is in hooks.json, under the same event, running the
-  same script with the same arguments from the plugin's copy of the skill, and that copy
-  exists. The guard's own hook runs the plugin's copy of the guard on every tool.
+  Every hook a skill's frontmatter declares is in hooks.json as often as the skills declare it,
+  under the same event, running the same script with the same arguments from the plugin's copy
+  of the skill, and that copy exists. The guard's own hook runs the plugin's copy of the guard
+  on every tool.
 */
 function hooksMoved(out, root, skills) {
   const problems = [];
@@ -347,8 +348,16 @@ function hooksMoved(out, root, skills) {
     const m = runs(h);
     return `${h.event} ${m[1]}/scripts/${m[2]}${m[3]}`;
   });
-  for (const w of want) if (!got.includes(w)) problems.push(`claude-code/hooks/hooks.json lacks the moved hook "${w}"`);
-  for (const g of got) if (!want.includes(g)) problems.push(`claude-code/hooks/hooks.json runs "${g}", which no skill's frontmatter declares`);
+  // Counted, not looked up: a hook written twice runs twice.
+  const count = (list) => list.reduce((m, k) => m.set(k, (m.get(k) ?? 0) + 1), new Map());
+  const wanted = count(want);
+  const found = count(got);
+  for (const [w, n] of wanted)
+    if ((found.get(w) ?? 0) < n) problems.push(`claude-code/hooks/hooks.json lacks the moved hook "${w}"`);
+  for (const [g, n] of found) {
+    if (!wanted.has(g)) problems.push(`claude-code/hooks/hooks.json runs "${g}", which no skill's frontmatter declares`);
+    else if (n > wanted.get(g)) problems.push(`claude-code/hooks/hooks.json runs "${g}" ${n} times, and the skills declare it ${wanted.get(g)}`);
+  }
   for (const h of have.filter(runs)) {
     const m = runs(h);
     if (!existsSync(join(out, "claude-code", "skills", m[1], "scripts", m[2])))
@@ -394,6 +403,15 @@ const PLANTS = [
     },
   ],
   ["one word in the Claude Code guard", (o) => swapWord(join(o, `claude-code/hooks/${GUARD}`), "block", "allow")],
+  [
+    "a moved hook written twice in hooks.json",
+    (o) => {
+      const f = join(o, "claude-code/hooks/hooks.json");
+      const h = JSON.parse(readFileSync(f, "utf8"));
+      h.hooks.Stop = [...h.hooks.Stop, ...h.hooks.Stop];
+      writeFileSync(f, json(h));
+    },
+  ],
   ["one word in the Hermes guard", (o) => swapWord(join(o, `hermes/plugin/${GUARD}`), "block", "allow")],
   ["one word in the Hermes plugin", (o) => swapWord(join(o, "hermes/plugin/hook.py"), "block", "allow")],
   ["a skill missing from one package", (o) => rmSync(join(o, "claude-code/skills/motion"), { recursive: true })],
@@ -433,6 +451,17 @@ const BROKEN_MOVES = [
       hooks: (r, s) => {
         const h = pluginHooks(r, s);
         delete h.hooks.PreToolUse;
+        return h;
+      },
+    },
+  ],
+  [
+    "the build writes a moved hook twice",
+    {
+      ...MOVES,
+      hooks: (r, s) => {
+        const h = pluginHooks(r, s);
+        h.hooks.UserPromptSubmit = [...h.hooks.UserPromptSubmit, ...h.hooks.UserPromptSubmit];
         return h;
       },
     },
