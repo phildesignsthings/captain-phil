@@ -86,8 +86,9 @@ class Registration(unittest.TestCase):
 
         ctx = mock.Mock()
         plugin.register(ctx)
-        ctx.register_tool.assert_called_once()
-        kwargs = ctx.register_tool.call_args.kwargs
+        calls = {c.kwargs["name"]: c.kwargs for c in ctx.register_tool.call_args_list}
+        self.assertEqual(sorted(calls), ["claude_code", "fuel_left"])
+        kwargs = calls["fuel_left"]
         self.assertEqual(kwargs["name"], "fuel_left")
         self.assertEqual(kwargs["schema"]["name"], "fuel_left")
         self.assertTrue(kwargs["schema"]["description"])
