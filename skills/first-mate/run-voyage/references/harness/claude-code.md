@@ -20,6 +20,16 @@ node <suite checkout>/packages/shared/fuel-meter.mjs
 
 It starts `claude` in the folder it's run from, or in `--cwd <dir>`. It never answers a folder-trust question: where one appears it stops, and you open `claude` in that folder once yourself and trust it. A run takes a few seconds and spends no tokens, since `/usage` sends no prompt.
 
+### Feeding it a run's stream
+
+A `claude -p` run started with `--output-format stream-json --verbose` prints a `rate_limit_event` with the seat's windows, so a run keeps the reading fresh for free. Pipe the run through the meter, which writes each event as it arrives:
+
+```sh
+claude -p "<prompt>" --output-format stream-json --verbose | tee run.jsonl | node <suite checkout>/packages/shared/fuel-meter.mjs --events -
+```
+
+Or read a finished run's log with `--events run.jsonl`. Either way the file takes the event only when it's newer than the reading already there.
+
 ## Filing a card
 
 A card is one subagent per leg, started with the Agent tool. Its prompt is the leg's brief, whole, plus one line naming the hand's driver to load, `<hand>-mode`. Run it in the foreground and wait for its result before the next fuel read; that wait is what keeps the legs in order. A subagent starts in a fresh context and can't see this chat, so the brief carries everything it needs.

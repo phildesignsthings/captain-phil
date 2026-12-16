@@ -21,7 +21,12 @@ Where both windows hold a card, it resumes two minutes after the later of the tw
 
 ## The reading
 
-The fuel meter reads the seat's usage screen and writes one JSON file. The meter ships with the suite's packages, not with this skill, and runs on a schedule or by hand; `references/harness/<harness>.md` says how for each harness. The check reads the file at `CAPTAIN_PHIL_FUEL`, or at `~/.config/captain-phil/fuel.json`.
+The fuel meter writes one JSON file from either of two readings, and keeps whichever is newer:
+
+- **The usage screen**, read between runs: the meter opens the harness, types `/usage` and reads the screen.
+- **A run's `rate_limit_event`**, read live: a headless run that streams its output as JSON prints one, with the seat's windows as fractions used. Feed the meter a finished run's stream, or pipe a running one through it so the reading stays fresh while a voyage runs.
+
+The meter ships with the suite's packages, not with this skill, and runs on a schedule or by hand; `references/harness/<harness>.md` says how for each harness. The check reads the file at `CAPTAIN_PHIL_FUEL`, or at `~/.config/captain-phil/fuel.json`.
 
 ```json
 {
@@ -32,7 +37,7 @@ The fuel meter reads the seat's usage screen and writes one JSON file. The meter
 }
 ```
 
-`session` is the five-hour window, and is `null` on a plan that has none. `week` is the weekly window across all models. Each `resets_at` is a UTC time, or `null` where the screen showed none.
+`read_via` is `/usage` or `rate_limit_event`, and `read_at` is when that reading was taken: the screen's read, or the event's own time. `session` is the five-hour window, and is `null` on a plan that has none. `week` is the weekly window across all models. Each `resets_at` is a UTC time, or `null` where the reading showed none. A reading replaces the file only when it's newer than the one there, so an old run's stream never overwrites a fresh screen read, or the other way round.
 
 ## What the check prints
 

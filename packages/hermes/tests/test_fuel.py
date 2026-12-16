@@ -93,6 +93,23 @@ class FuelLeft(unittest.TestCase):
         out = self.ask(reading(extra_usage={"spent": 0}))
         self.assertEqual(out["extra_usage"], {"spent": 0})
 
+    def test_a_reading_from_a_runs_rate_limit_event_reads_like_one_from_usage(self):
+        # What the meter writes from the real week-only stream in packages/shared/fixtures.
+        event = {
+            "read_at": "2026-12-15T11:50:00.000Z",
+            "read_via": "rate_limit_event",
+            "session": None,
+            "week": {"used_percent": 11, "resets_at": "2026-12-22T07:00:00.000Z"},
+        }
+        out = self.ask(event)
+        self.assertNotIn("error", out)
+        self.assertEqual(out["read_via"], "rate_limit_event")
+        self.assertIsNone(out["session"])
+        self.assertEqual(out["week"], {"used_percent": 11, "left_percent": 89, "resets_at": "2026-12-22T07:00:00.000Z"})
+        self.assertEqual(out["age_minutes"], 10)
+        both = self.ask(dict(event, session={"used_percent": 59, "resets_at": "2026-12-15T14:10:00.000Z"}))
+        self.assertEqual(both["session"]["left_percent"], 41)
+
     def test_the_path_comes_from_the_environment_first(self):
         with mock.patch.dict(os.environ, {"CAPTAIN_PHIL_FUEL": str(self.path)}):
             self.assertEqual(fuel.fuel_path(), self.path)
