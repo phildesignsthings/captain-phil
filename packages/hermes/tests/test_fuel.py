@@ -4,14 +4,15 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
-from support import REPO  # noqa: F401  (puts the plugin on the path)
-from plugin import fuel
+from support import REPO  # puts the plugin on the path
+from plugin import fuel, hook
 
 NOW = datetime(2026, 12, 15, 12, 0, tzinfo=timezone.utc)
 
@@ -92,6 +93,38 @@ class FuelLeft(unittest.TestCase):
     def test_extra_fields_the_meter_adds_pass_through(self):
         out = self.ask(reading(extra_usage={"spent": 0}))
         self.assertEqual(out["extra_usage"], {"spent": 0})
+
+    def meter(self, stream: str) -> datetime:
+        """Runs the meter on a stream in packages/shared/fixtures into the test's file, and returns the reading's time."""
+        node = hook.node_binary()
+        if not node:
+            self.skipTest("needs Node on PATH")
+        fixture = REPO / "packages" / "shared" / "fixtures" / stream
+        run = subprocess.run(
+            [node, str(REPO / "packages" / "shared" / "fuel-meter.mjs"), "--events", str(fixture), "--out", str(self.path)],
+            capture_output=True, text=True, timeout=60,
+        )
+        self.assertEqual(run.returncode, 0, run.stderr)
+        return datetime.fromisoformat(json.loads(self.path.read_text(encoding="utf-8"))["read_at"].replace("Z", "+00:00"))
+
+    def test_a_reading_from_a_runs_rate_limit_event_reads_like_one_from_usage(self):
+        read_at = self.meter("stream-week-only.jsonl")
+        out = json.loads(fuel.fuel_left({}, path=self.path, now=read_at + timedelta(minutes=10)))
+        self.assertNotIn("error", out)
+        self.assertEqual(out["read_via"], "rate_limit_event")
+        self.assertEqual(out["read_at"], "2026-12-16T15:33:34.978Z")
+        self.assertIsNone(out["session"])
+        self.assertIn("note", out)
+        self.assertEqual(out["week"], {"used_percent": 11, "left_percent": 89, "resets_at": "2026-12-22T07:00:00.000Z"})
+        self.assertEqual(out["age_minutes"], 10)
+
+    def test_a_rate_limit_event_with_both_windows_reads_both(self):
+        read_at = self.meter("stream-two-windows.jsonl")
+        out = json.loads(fuel.fuel_left({}, path=self.path, now=read_at + timedelta(minutes=5)))
+        self.assertNotIn("error", out)
+        self.assertEqual(out["session"], {"used_percent": 59, "left_percent": 41, "resets_at": "2026-09-25T17:10:00.000Z"})
+        self.assertEqual(out["week"], {"used_percent": 14, "left_percent": 86, "resets_at": "2026-09-29T07:00:00.000Z"})
+        self.assertEqual(out["age_minutes"], 5)
 
     def test_the_path_comes_from_the_environment_first(self):
         with mock.patch.dict(os.environ, {"CAPTAIN_PHIL_FUEL": str(self.path)}):

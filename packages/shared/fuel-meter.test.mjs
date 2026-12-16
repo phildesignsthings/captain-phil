@@ -5,9 +5,9 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, writeFileSync, existsSync, rmSync, chmodSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { tmpdir } from "node:os";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { parseUsage, parseReset, reading } from "./fuel-meter.mjs";
+import { parseUsage, parseReset, reading, eventReading, streamReading, isNewer } from "./fuel-meter.mjs";
 import { decide } from "../../skills/first-mate/run-voyage/scripts/fuel-gate.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -131,6 +131,262 @@ test("the file goes where CAPTAIN_PHIL_FUEL says when --out isn't given", () => 
     const ok = run(METER, ["--from-pane", WEEK_ONLY], { CAPTAIN_PHIL_FUEL: out });
     assert.equal(ok.status, 0, ok.stderr);
     assert.equal(JSON.parse(readFileSync(out, "utf8")).session, null);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// ── Reading a run's rate_limit_event ────────────────────────────────────────
+
+// A real `claude -p --output-format stream-json --verbose` run on a seat with no five-hour window,
+// trimmed to four lines. The event carries its own `written_at`.
+const STREAM_WEEK_ONLY = join(HERE, "fixtures", "stream-week-only.jsonl");
+// A real stream from a seat with both windows, trimmed to three lines. It comes from an older
+// Claude Code whose event carried no time, so it's dated by the next line that has one.
+const STREAM_TWO_WINDOWS = join(HERE, "fixtures", "stream-two-windows.jsonl");
+const lines = (file) => screen(file).trim().split("\n").map((l) => JSON.parse(l));
+const rateEvent = (file) => lines(file).find((e) => e.type === "rate_limit_event");
+const withWindows = (unifiedWindows, extra = {}) => ({ type: "rate_limit_event", rate_limit_info: { status: "allowed", unifiedWindows }, ...extra });
+
+test("an event with both windows reads as the session and the week, in percent, with ISO resets", () => {
+  const got = streamReading(screen(STREAM_TWO_WINDOWS));
+  assert.deepEqual(got, {
+    read_at: "2026-09-25T17:03:58.712Z",
+    read_via: "rate_limit_event",
+    session: { used_percent: 59, resets_at: "2026-09-25T17:10:00.000Z" },
+    week: { used_percent: 14, resets_at: "2026-09-29T07:00:00.000Z" },
+  });
+});
+
+test("an event from a seat with no five-hour window reads as session null, dated by its written_at", () => {
+  const got = streamReading(screen(STREAM_WEEK_ONLY));
+  assert.deepEqual(got, {
+    read_at: "2026-12-16T15:33:34.978Z",
+    read_via: "rate_limit_event",
+    session: null,
+    week: { used_percent: 11, resets_at: "2026-12-22T07:00:00.000Z" },
+  });
+});
+
+test("an event's reading has the same keys as a usage screen's", () => {
+  const fromEvent = eventReading(rateEvent(STREAM_TWO_WINDOWS), "2026-09-25T17:03:58.712Z");
+  assert.deepEqual(Object.keys(fromEvent).sort(), Object.keys(reading(screen(WITH_SESSION), CAPTURED)).sort());
+  assert.deepEqual(Object.keys(fromEvent.session).sort(), ["resets_at", "used_percent"]);
+});
+
+test("a fraction that doesn't land on a whole percent keeps one decimal", () => {
+  const got = eventReading(withWindows({ seven_day: { utilization: 0.1149, resetsAt: 1797922800 } }), "2026-12-16T15:33:34.978Z");
+  assert.equal(got.week.used_percent, 11.5);
+});
+
+test("an event with no week window, or a window that can't be read, is an error", () => {
+  const at = "2026-12-16T15:33:34.978Z";
+  assert.throws(() => eventReading(withWindows({ five_hour: { utilization: 0.2, resetsAt: 1797922800 } }), at), /seven_day/);
+  assert.throws(() => eventReading(withWindows({ seven_day: { utilization: 1.4, resetsAt: 1797922800 } }), at), /seven_day.*0 to 1/);
+  assert.throws(() => eventReading(withWindows({ seven_day: { utilization: "lots", resetsAt: 1797922800 } }), at), /seven_day.*0 to 1/);
+  assert.throws(() => eventReading(withWindows({ seven_day: { utilization: 0.2 }, five_hour: { resetsAt: 1797922800 } }), at), /five_hour/);
+  assert.throws(() => eventReading(withWindows({ seven_day: { utilization: 0.2, resetsAt: "Friday" } }), at), /seven_day.*resetsAt/);
+  assert.throws(() => eventReading({ type: "rate_limit_event", rate_limit_info: { status: "allowed", resetsAt: 1797922800 } }, at), /unifiedWindows/);
+});
+
+test("a window with no reset reads with resets_at null", () => {
+  const got = eventReading(withWindows({ seven_day: { utilization: 0.2 } }), "2026-12-16T15:33:34.978Z");
+  assert.deepEqual(got.week, { used_percent: 20, resets_at: null });
+});
+
+test("in a finished stream the last readable event wins", () => {
+  const first = withWindows({ seven_day: { utilization: 0.1, resetsAt: 1797922800 } }, { written_at: "2026-12-16T15:00:00.000Z" });
+  const second = withWindows({ seven_day: { utilization: 0.12, resetsAt: 1797922800 } }, { written_at: "2026-12-16T15:20:00.000Z" });
+  const broken = withWindows({}, { written_at: "2026-12-16T15:30:00.000Z" });
+  const got = streamReading([first, second, broken].map((e) => JSON.stringify(e)).join("\n"));
+  assert.equal(got.week.used_percent, 12);
+  assert.equal(got.read_at, "2026-12-16T15:20:00.000Z");
+});
+
+test("a stream with no readable event, or one whose event can't be dated, is an error", () => {
+  assert.throws(() => streamReading('{"type":"system","subtype":"init"}\nnot json\n'), /no rate_limit_event/);
+  const undated = JSON.stringify(withWindows({ seven_day: { utilization: 0.1, resetsAt: 1797922800 } }));
+  assert.throws(() => streamReading(undated), /can't be dated/);
+});
+
+// ── Whichever reading is newer wins ─────────────────────────────────────────
+
+const usageRead = (read_at) => ({ read_at, read_via: "/usage", session: null, week: { used_percent: 9, resets_at: "2026-12-22T07:00:00.000Z" } });
+const eventRead = (read_at) => ({ read_at, read_via: "rate_limit_event", session: null, week: { used_percent: 11, resets_at: "2026-12-22T07:00:00.000Z" } });
+const T0 = new Date("2026-12-16T15:33:34.978Z");
+const plus = (minutes) => new Date(T0.getTime() + minutes * 60_000).toISOString();
+
+test("an older event never replaces a newer /usage read", () => {
+  assert.equal(isNewer(eventRead(plus(-5)), usageRead(plus(0)), T0), false);
+});
+
+test("a newer event replaces an older /usage read", () => {
+  assert.equal(isNewer(eventRead(plus(0)), usageRead(plus(-5)), T0), true);
+});
+
+test("an older /usage read never replaces a newer event, and a newer one does", () => {
+  assert.equal(isNewer(usageRead(plus(-5)), eventRead(plus(0)), T0), false);
+  assert.equal(isNewer(usageRead(plus(0)), eventRead(plus(-5)), T0), true);
+});
+
+test("a reading dated the same as the file's is not newer", () => {
+  assert.equal(isNewer(eventRead(plus(0)), usageRead(plus(0)), T0), false);
+});
+
+test("any reading replaces no file, a broken file, or one dated more than two minutes ahead of the clock", () => {
+  assert.equal(isNewer(eventRead(plus(0)), null, T0), true);
+  assert.equal(isNewer(eventRead(plus(0)), { read_at: "soon" }, T0), true);
+  assert.equal(isNewer(eventRead(plus(0)), usageRead(plus(3)), T0), true);
+  assert.equal(isNewer(eventRead(plus(0)), usageRead(plus(1)), T0), false);
+});
+
+// ── Feeding the meter a stream ──────────────────────────────────────────────
+
+const seed = (dir, value) => {
+  const out = join(dir, "fuel.json");
+  writeFileSync(out, JSON.stringify(value, null, 2) + "\n");
+  return out;
+};
+const NOW_CLOCK = (t) => ({ CAPTAIN_PHIL_FUEL_NOW: t });
+
+test("--events <file> keeps a newer /usage read, and replaces an older one", () => {
+  const dir = scratch();
+  try {
+    const newer = seed(dir, usageRead(plus(5)));
+    const before = readFileSync(newer, "utf8");
+    const kept = run(METER, ["--events", STREAM_WEEK_ONLY, "--out", newer], NOW_CLOCK(plus(6)));
+    assert.equal(kept.status, 0, kept.stderr);
+    assert.match(kept.stdout, /kept the newer \/usage reading/);
+    assert.equal(readFileSync(newer, "utf8"), before);
+
+    const older = seed(dir, usageRead(plus(-5)));
+    const wrote = run(METER, ["--events", STREAM_WEEK_ONLY, "--out", older], NOW_CLOCK(plus(1)));
+    assert.equal(wrote.status, 0, wrote.stderr);
+    assert.deepEqual(JSON.parse(readFileSync(older, "utf8")), streamReading(screen(STREAM_WEEK_ONLY)));
+    assert.match(wrote.stdout, /wrote .* from rate_limit_event/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a /usage read keeps a newer event reading, and replaces an older one", () => {
+  const dir = scratch();
+  try {
+    const out = seed(dir, eventRead(plus(0)));
+    const before = readFileSync(out, "utf8");
+    // The /usage clock runs a minute behind the event's: inside the two minutes a reading may be
+    // ahead, so the event stands. Past that it would count as future-dated and be replaced.
+    const kept = run(METER, ["--from-pane", WEEK_ONLY, "--out", out], NOW_CLOCK(plus(-1)));
+    assert.equal(kept.status, 0, kept.stderr);
+    assert.match(kept.stdout, /kept the newer rate_limit_event reading/);
+    assert.equal(readFileSync(out, "utf8"), before);
+
+    const wrote = run(METER, ["--from-pane", WEEK_ONLY, "--out", out], NOW_CLOCK(plus(5)));
+    assert.equal(wrote.status, 0, wrote.stderr);
+    const got = JSON.parse(readFileSync(out, "utf8"));
+    assert.equal(got.read_via, "/usage");
+    assert.equal(got.read_at, plus(5));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("--events <file> with no readable event writes nothing and exits 1", () => {
+  const dir = scratch();
+  try {
+    const bad = join(dir, "run.jsonl");
+    writeFileSync(bad, '{"type":"system","subtype":"init"}\n');
+    const out = join(dir, "fuel.json");
+    const no = run(METER, ["--events", bad, "--out", out]);
+    assert.equal(no.status, 1);
+    assert.match(no.stderr, /no rate_limit_event/);
+    assert.equal(existsSync(out), false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("--events with a usage-screen flag is bad usage", () => {
+  const no = run(METER, ["--events", STREAM_WEEK_ONLY, "--from-pane", WEEK_ONLY]);
+  assert.equal(no.status, 2);
+});
+
+test("--events - reads stdin to the end: each event is weighed as it comes, a bad one is skipped", () => {
+  const dir = scratch();
+  try {
+    const out = join(dir, "fuel.json");
+    const at = plus(1);
+    // The undated event is dated by the clock it arrives on, since stdin is a live stream.
+    const undated = withWindows({ five_hour: { utilization: 0.3, resetsAt: 1797440000 }, seven_day: { utilization: 0.12, resetsAt: 1797922800 } });
+    const input = [screen(STREAM_WEEK_ONLY).trim(), JSON.stringify(withWindows({})), "not json", JSON.stringify(undated)].join("\n") + "\n";
+    const got = spawnSync(process.execPath, [METER, "--events", "-", "--out", out], { input, encoding: "utf8", env: { ...process.env, ...NOW_CLOCK(at) } });
+    assert.equal(got.status, 0, got.stderr);
+    assert.match(got.stderr, /seven_day/);
+    const file = JSON.parse(readFileSync(out, "utf8"));
+    assert.equal(file.read_at, at);
+    assert.deepEqual(file.session, { used_percent: 30, resets_at: new Date(1797440000 * 1000).toISOString() });
+    assert.equal(file.week.used_percent, 12);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("--events - with no readable event exits 1 and writes nothing", () => {
+  const dir = scratch();
+  try {
+    const out = join(dir, "fuel.json");
+    const got = spawnSync(process.execPath, [METER, "--events", "-", "--out", out], { input: '{"type":"result"}\n', encoding: "utf8" });
+    assert.equal(got.status, 1);
+    assert.equal(existsSync(out), false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+const waitFor = async (check, ms = 10_000) => {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    const got = check();
+    if (got) return got;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  throw new Error("timed out");
+};
+const readJson = (file) => {
+  try {
+    return JSON.parse(readFileSync(file, "utf8"));
+  } catch {
+    return null;
+  }
+};
+
+test("a running stream keeps the file fresh: each new event is written before the stream ends", async () => {
+  const dir = scratch();
+  const out = join(dir, "fuel.json");
+  const child = spawn(process.execPath, [METER, "--events", "-", "--out", out], { stdio: ["pipe", "pipe", "pipe"] });
+  const exited = new Promise((r) => child.on("exit", r));
+  try {
+    const event = (used, written_at) => JSON.stringify(withWindows({ seven_day: { utilization: used, resetsAt: 1797922800 } }, { written_at })) + "\n";
+    child.stdin.write(event(0.2, new Date(Date.now() - 1000).toISOString()));
+    assert.equal((await waitFor(() => readJson(out))).week.used_percent, 20);
+    child.stdin.write(event(0.25, new Date().toISOString()));
+    assert.equal((await waitFor(() => readJson(out)?.week.used_percent === 25 && readJson(out))).week.used_percent, 25);
+    child.stdin.end();
+    assert.equal(await exited, 0);
+  } finally {
+    child.kill();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the check reads a file written from an event", () => {
+  const dir = scratch();
+  try {
+    const out = join(dir, "fuel.json");
+    assert.equal(run(METER, ["--events", STREAM_WEEK_ONLY, "--out", out]).status, 0);
+    const got = run(GATE, ["--fuel", out], NOW_CLOCK(plus(3)));
+    assert.equal(got.status, 0, got.stdout);
+    assert.match(got.stdout, /^FILE · .*no five-hour window.*week at 11%/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -356,6 +612,62 @@ test("the meter's own file passes the check that reads it", () => {
     const got = run(GATE, ["--fuel", out]);
     assert.equal(got.status, 1);
     assert.match(got.stdout, /^HOLD · .*86%/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// ── One limit for the meter and the check ───────────────────────────────────
+
+// The check holds a reading dated too far ahead of the clock until the meter reads again, and the
+// meter replaces a file dated too far ahead. If the two disagree on how far is too far, a reading
+// between their limits is held by the check and kept by the meter, every round, until the clock
+// catches up with it.
+const EVENT_AT = Date.parse("2026-12-16T15:33:34.978Z");
+const AFTER_EVENT = { CAPTAIN_PHIL_FUEL_NOW: new Date(EVENT_AT + 60_000).toISOString() };
+const ahead = (minutes) => new Date(EVENT_AT + 60_000 + minutes * 60_000).toISOString();
+
+test("a file dated ahead of the clock is never held by the check and kept by the meter", () => {
+  const now = new Date(EVENT_AT + 60_000);
+  for (const lead of [0.5, 1, 1.5, 1.99, 2, 2.01, 2.5, 3, 30, 24 * 60]) {
+    const file = usageRead(ahead(lead));
+    const held = /ahead of the clock/.test(decide(file, now).reason) && decide(file, now).verdict === "hold";
+    const replaced = isNewer(eventRead(new Date(EVENT_AT).toISOString()), file, now);
+    assert.equal(replaced, held, `a file ${lead} minutes ahead: the check ${held ? "holds" : "files"} it, and the meter ${replaced ? "replaces" : "keeps"} it`);
+  }
+});
+
+test("a file dated ahead of the clock files within two rounds of check then meter", () => {
+  for (const lead of [0.5, 1.5, 1.99, 2.01, 2.5, 30, 24 * 60]) {
+    const dir = scratch();
+    try {
+      const out = seed(dir, usageRead(ahead(lead)));
+      const rounds = [];
+      for (let round = 1; round <= 3; round++) {
+        const gate = run(GATE, ["--fuel", out], AFTER_EVENT);
+        rounds.push(gate.stdout.trim());
+        if (gate.status === 0) break;
+        const meter = run(METER, ["--events", STREAM_WEEK_ONLY, "--out", out], AFTER_EVENT);
+        assert.equal(meter.status, 0, meter.stderr);
+      }
+      assert.ok(rounds.length <= 2 && rounds.at(-1).startsWith("FILE · "), `a file ${lead} minutes ahead, round by round:\n  ${rounds.join("\n  ")}`);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
+
+test("the meter and the check refuse a clock that isn't a time with the same line", () => {
+  const dir = scratch();
+  try {
+    const file = seed(dir, usageRead(ahead(0)));
+    const bad = { CAPTAIN_PHIL_FUEL_NOW: 'noon "ish"' };
+    const gate = run(GATE, ["--fuel", file], bad);
+    const meter = run(METER, ["--events", STREAM_WEEK_ONLY, "--out", file], bad);
+    assert.equal(gate.status, 2);
+    assert.equal(meter.status, 2);
+    assert.match(gate.stderr, /CAPTAIN_PHIL_FUEL_NOW/);
+    assert.equal(meter.stderr, gate.stderr);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

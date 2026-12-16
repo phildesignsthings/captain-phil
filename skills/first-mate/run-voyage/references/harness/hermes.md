@@ -20,6 +20,8 @@ node <release checkout>/packages/shared/fuel-meter.mjs
 
 It needs tmux and a Claude Code login on the same seat as the bots, because the usage screen it reads is Claude Code's. It never answers a folder-trust question, and it stops with an error where one appears.
 
+Any runner on that seat that starts `claude -p --output-format stream-json --verbose` can keep the reading fresh between scheduled reads: pipe the run's output through `node <release checkout>/packages/shared/fuel-meter.mjs --events -`, or point `--events` at a finished run's log. The meter writes the run's `rate_limit_event` only when it's newer than the reading already in the file.
+
 ## Filing a card
 
 File each card with `kanban_create`: `title`, `assignee` set to the hand's bot, and the leg's brief as `body`. Leave `parents` out. A card with parents waits in `todo`, and the dispatcher promotes it to `ready` on its own once every parent is `done` [user-guide/features/kanban, "Core concepts" and "How workers interact with the board"], so a card filed to follow another goes out with no fuel read.

@@ -1,33 +1,53 @@
 #!/usr/bin/env node
-// The fuel meter: reads the seat's usage the only way a subscription shows it, on the usage screen
-// of an interactive harness session, and writes one JSON file the first mate reads before it files
-// a card. The fuel_left tool in packages/hermes/plugin/fuel.py reads the same file.
+// The fuel meter: reads the seat's usage and writes one JSON file the first mate reads before it
+// files a card. The fuel_left tool in packages/hermes/plugin/fuel.py reads the same file. It takes
+// two readings, and whichever is newer is the one in the file:
 //
 //   fuel-meter.mjs [--out <file>] [--harness <bin>] [--cwd <dir>]
 //   fuel-meter.mjs --from-pane <capture.txt> [--out <file>]
+//   fuel-meter.mjs --events <stream.jsonl | -> [--out <file>]
 //
-// It opens the harness in a private tmux server, closes any one-time notice with Escape, types
-// `/usage`, captures the pane once the screen has drawn, and kills the server. It never answers a
-// question that changes anything: a folder-trust prompt ends the read with an error. `--from-pane`
-// reads a saved capture instead, for tests and for checking a screen by hand.
+// The usage screen, between runs. It opens the harness in a private tmux server, closes any
+// one-time notice with Escape, types `/usage`, captures the pane once the screen has drawn, and
+// kills the server. It never answers a question that changes anything: a folder-trust prompt ends
+// the read with an error. `--from-pane` reads a saved capture instead, for tests and for checking a
+// screen by hand.
+//
+// A run's rate_limit_event, live. Every `claude -p --output-format stream-json` run prints one or
+// more `rate_limit_event` lines, each with the seat's windows as fractions used. `--events <file>`
+// reads a finished run's stream and takes its last readable event. `--events -` reads a stream on
+// stdin as it comes and weighs every event as it arrives, so a runner that pipes its run through the
+// meter keeps the file fresh while the run goes on. An event is dated by its own `written_at` (or
+// `timestamp`). An undated one is dated by the next dated line in a file, and by the clock it
+// arrives on from stdin.
 //
 // The file, at --out, else CAPTAIN_PHIL_FUEL, else ~/.config/captain-phil/fuel.json:
 //
-//   { "read_at": ISO, "read_via": "/usage",
+//   { "read_at": ISO, "read_via": "/usage" or "rate_limit_event",
 //     "session": { "used_percent": 40, "resets_at": ISO } or null,
 //     "week":    { "used_percent": 62, "resets_at": ISO or null } }
 //
-// `session` is the five-hour window. It is null when the screen has no "Current session" block,
-// which is how a plan with no five-hour window shows; a block that's there but can't be read is an
-// error. `week` is "Current week (all models)"; a per-model week is never read in its place.
+// `session` is the five-hour window. It is null when the screen has no "Current session" block, or
+// the event no `five_hour` window, which is how a plan with no five-hour window shows; a window
+// that's there but can't be read is an error. `week` is "Current week (all models)", or the event's
+// `seven_day`; a per-model week is never read in its place.
 //
-// Exits 0 once the file is written, 1 when the read fails (the old file, if any, is left as it
-// was), 2 on bad usage.
+// A reading replaces the file only when it is newer than the one there. A file that's missing,
+// unreadable or dated more than two minutes ahead of the clock is always replaced. The limit and
+// the clock come from the fuel check's fuel-clock.mjs, so a file the check holds as future-dated is
+// one the meter replaces. CAPTAIN_PHIL_FUEL_NOW, an ISO time, stands in for the clock. Only the
+// tests set it.
+//
+// Exits 0 once a reading is taken, written or kept behind a newer one; 1 when no reading can be
+// taken (the old file, if any, is left as it was); 2 on bad usage. From stdin, an event that can't
+// be read is reported and skipped, and the exit is 1 only when no event in the stream could be read.
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync, realpathSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { spawnSync } from "node:child_process";
+import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
+import { tooFarAhead, fuelNow } from "../../skills/first-mate/run-voyage/scripts/fuel-clock.mjs";
 
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const DAY_MS = 24 * 3600_000;
@@ -145,6 +165,91 @@ export function reading(text, now = new Date()) {
   return { read_at: now.toISOString(), read_via: "/usage", ...parseUsage(text, now) };
 }
 
+// ── Reading a run's rate_limit_event ────────────────────────────────────────
+
+// One of the event's windows: a fraction used, 0 to 1, and a reset in epoch seconds.
+function eventWindow(windows, key, { required }) {
+  const w = windows[key];
+  if (w === undefined || w === null) {
+    if (required) throw new Error(`The rate_limit_event has no \`${key}\` window`);
+    return null;
+  }
+  const used = w.utilization;
+  if (typeof used !== "number" || !(used >= 0 && used <= 1)) throw new Error(`\`${key}.utilization\` is ${JSON.stringify(used)}, not a fraction from 0 to 1`);
+  let resets_at = null;
+  if (w.resetsAt !== undefined && w.resetsAt !== null) {
+    if (typeof w.resetsAt !== "number" || !Number.isFinite(w.resetsAt) || w.resetsAt <= 0) throw new Error(`\`${key}.resetsAt\` is ${JSON.stringify(w.resetsAt)}, not a time in epoch seconds`);
+    resets_at = new Date(w.resetsAt * 1000).toISOString();
+  }
+  return { used_percent: Math.round(used * 1000) / 10, resets_at };
+}
+
+// A rate_limit_event as a reading, dated `readAt`. `five_hour` is the session window and
+// `seven_day` the week.
+export function eventReading(event, readAt) {
+  const windows = event?.rate_limit_info?.unifiedWindows;
+  if (!windows || typeof windows !== "object") throw new Error("The rate_limit_event has no `unifiedWindows`, so it carries no percent used");
+  return {
+    read_at: new Date(readAt).toISOString(),
+    read_via: "rate_limit_event",
+    session: eventWindow(windows, "five_hour", { required: false }),
+    week: eventWindow(windows, "seven_day", { required: true }),
+  };
+}
+
+// The time a line carries, if any.
+function lineTime(event) {
+  const t = Date.parse(event?.written_at ?? event?.timestamp ?? "");
+  return Number.isNaN(t) ? null : t;
+}
+
+const parseLine = (line) => {
+  try {
+    return JSON.parse(line);
+  } catch {
+    return null;
+  }
+};
+
+// The last readable rate_limit_event in a finished stream, as a reading. An event with no time of
+// its own takes the next dated line's.
+export function streamReading(text) {
+  const events = text.split("\n").map(parseLine);
+  let last = null;
+  let lastError = null;
+  for (let i = 0; i < events.length; i++) {
+    if (events[i]?.type !== "rate_limit_event") continue;
+    try {
+      let at = lineTime(events[i]);
+      for (let j = i + 1; at === null && j < events.length; j++) at = lineTime(events[j]);
+      if (at === null) throw new Error("The rate_limit_event can't be dated: it has no time of its own and no dated line follows it");
+      last = eventReading(events[i], at);
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  if (last) return last;
+  throw lastError ?? new Error("The stream has no rate_limit_event");
+}
+
+// ── Whichever reading is newer ──────────────────────────────────────────────
+
+// Whether `next` should replace `current`, the reading already in the file. A missing, unreadable
+// or future-dated current reading is always replaced, so a bad clock can't pin the file.
+export function isNewer(next, current, now = new Date()) {
+  const was = Date.parse(current?.read_at ?? "");
+  if (Number.isNaN(was) || tooFarAhead(was, now.getTime())) return true;
+  return Date.parse(next.read_at) > was;
+}
+
+function readCurrent(path) {
+  try {
+    return JSON.parse(readFileSync(path, "utf8"));
+  } catch {
+    return null;
+  }
+}
+
 // ── Reading a live pane ─────────────────────────────────────────────────────
 
 const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -209,31 +314,77 @@ export function writeFuel(path, value) {
   renameSync(tmp, path);
 }
 
-const pct = (w) => (w ? `${w.used_percent}% used, resets ${w.resets_at ?? "at a time the screen didn't show"}` : "no five-hour window on this seat");
+const pct = (w) => (w ? `${w.used_percent}% used, resets ${w.resets_at ?? "at a time the reading didn't show"}` : "no five-hour window on this seat");
 
-function main(argv) {
+// Writes `value` where it's newer than the file's reading, and says which reading the file holds.
+function weigh(out, value, now) {
+  const current = readCurrent(out);
+  if (!isNewer(value, current, now)) {
+    console.log(`fuel-meter: kept the newer ${current.read_via ?? "unlabelled"} reading from ${current.read_at} in ${out}; this ${value.read_via} reading is from ${value.read_at}`);
+    return;
+  }
+  writeFuel(out, value);
+  console.log(`fuel-meter: wrote ${out} from ${value.read_via}, read ${value.read_at}\n  five-hour: ${pct(value.session)}\n  week:      ${pct(value.week)}`);
+}
+
+// A stream on stdin, weighed one event at a time as each line arrives.
+async function followStdin(out, clock) {
+  let read = 0;
+  for await (const line of createInterface({ input: process.stdin, crlfDelay: Infinity })) {
+    const event = parseLine(line);
+    if (event?.type !== "rate_limit_event") continue;
+    try {
+      const value = eventReading(event, lineTime(event) ?? clock().getTime());
+      read++;
+      weigh(out, value, clock());
+    } catch (error) {
+      console.error(`fuel-meter: skipped a rate_limit_event. ${error.message}`);
+    }
+  }
+  if (read) return 0;
+  console.error("fuel-meter: no reading written. The stream on stdin had no rate_limit_event that could be read");
+  return 1;
+}
+
+const USAGE = "usage: fuel-meter.mjs [--out <file>] [--harness <bin>] [--cwd <dir>] | --from-pane <capture.txt> [--out <file>] | --events <stream.jsonl | -> [--out <file>]";
+
+async function main(argv) {
   const opts = {};
   for (let i = 0; i < argv.length; i++) {
     const key = argv[i];
-    if (!["--out", "--harness", "--cwd", "--from-pane"].includes(key) || argv[i + 1] === undefined) {
-      console.error("usage: fuel-meter.mjs [--out <file>] [--harness <bin>] [--cwd <dir>] | --from-pane <capture.txt> [--out <file>]");
+    if (!["--out", "--harness", "--cwd", "--from-pane", "--events"].includes(key) || argv[i + 1] === undefined) {
+      console.error(USAGE);
       return 2;
     }
     opts[key.slice(2)] = argv[++i];
   }
+  if (opts.events && (opts["from-pane"] || opts.harness || opts.cwd)) {
+    console.error(`--events reads a run's stream, so it takes no usage-screen flag.\n${USAGE}`);
+    return 2;
+  }
+  try {
+    fuelNow();
+  } catch (error) {
+    console.error(error.message);
+    return 2;
+  }
+  const clock = fuelNow;
   const out = opts.out ? resolve(opts.out) : fuelPath();
+  if (opts.events === "-") return followStdin(out, clock);
   let value;
   try {
-    const text = opts["from-pane"] ? readFileSync(opts["from-pane"], "utf8") : capturePane({ harness: opts.harness, cwd: opts.cwd ? resolve(opts.cwd) : undefined });
-    value = reading(text);
+    if (opts.events) value = streamReading(readFileSync(opts.events, "utf8"));
+    else {
+      const text = opts["from-pane"] ? readFileSync(opts["from-pane"], "utf8") : capturePane({ harness: opts.harness, cwd: opts.cwd ? resolve(opts.cwd) : undefined });
+      value = reading(text, clock());
+    }
   } catch (error) {
     console.error(`fuel-meter: no reading written. ${error.message}`);
     return 1;
   }
-  writeFuel(out, value);
-  console.log(`fuel-meter: wrote ${out}\n  five-hour: ${pct(value.session)}\n  week:      ${pct(value.week)}`);
+  weigh(out, value, clock());
   return 0;
 }
 
 const entry = process.argv[1] ? realpathSync(process.argv[1]) : null;
-if (entry && entry === realpathSync(fileURLToPath(import.meta.url))) process.exit(main(process.argv.slice(2)));
+if (entry && entry === realpathSync(fileURLToPath(import.meta.url))) process.exitCode = await main(process.argv.slice(2));
