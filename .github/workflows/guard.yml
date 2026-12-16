@@ -16,3 +16,9 @@ jobs:
           node-version: 22
       - run: npm run guard
       - run: npm run guard:selftest
+      # The built packages carry the skills' text word for word, and the check still catches a drift.
+      - run: npm run build:check
+      - run: npm run build:selftest
+      # test:packages runs the Hermes plugin's Python tests through uv.
+      - uses: astral-sh/setup-uv@v6
+      - run: npm run test:packages
