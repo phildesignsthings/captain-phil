@@ -22,9 +22,12 @@ The greeting is the first reply of the session, before `confirm-scope` reads the
 
 ## The hooks
 
-Claude Code registers the two hooks from this skill's frontmatter when the skill is invoked, and runs them for the rest of the session: `UserPromptSubmit` runs `phil-hooks.mjs prompt` before each reply, and `Stop` runs `phil-hooks.mjs stop` after it.
+When the two hooks run depends on how the suite was installed:
 
-The hook command finds the script in the installer's own layout: `.agents/skills/captain-phil-mode/` in the folder the hook runs from, which is the session's folder (an app's folder in a monorepo), then at the top of the project's git repo, then `~/.agents/skills/captain-phil-mode/`. A working copy linked only into `.claude/skills/`, as `npm run link-skills` does in the captain-phil repo, runs the hooks of the global install instead.
+- **Installed as skills,** Claude Code registers the two hooks from this skill's frontmatter when the skill is invoked, and runs them for the rest of the session: `UserPromptSubmit` runs `phil-hooks.mjs prompt` before each reply, and `Stop` runs `phil-hooks.mjs stop` after it.
+- **Installed as the plugin,** the same two hooks sit in the plugin's `hooks/hooks.json` instead of the frontmatter, so they run in every session, in every repo, whether or not this skill was invoked.
+
+Under the skills install, the hook command finds the script in the installer's own layout: `.agents/skills/captain-phil-mode/` in the folder the hook runs from, which is the session's folder (an app's folder in a monorepo), then at the top of the project's git repo, then `~/.agents/skills/captain-phil-mode/`. A working copy linked only into `.claude/skills/`, as `npm run link-skills` does in the captain-phil repo, runs the hooks of the global install instead. The plugin runs the script from its own copy of the skill, under `${CLAUDE_PLUGIN_ROOT}/skills/captain-phil-mode/`.
 
 ## Loading a driver
 
