@@ -64,6 +64,6 @@ A miss is a problem the review did not find, which turned up later in a revert, 
 
 1. Add a miss to the checklist only where it showed up in two or more reviews, and where a diff can show it. A miss no diff can show belongs in the test plan, as a flow.
 2. Give each item a trigger, a path or a pattern in the diff, so the review runs it only where it applies.
-3. Write the checklist from `assets/checklist.template.md` where none exists yet. Save every change to it as a draft beside the tests folder, `<plans>/checklist.md.draft`, and move it in once with `mv`. Where Claude Code refuses the move, print the `mv` command with both absolute paths for the designer to run in their own terminal, as `references/permission-rule.md` § The reviewer's own writes says.
+3. Write the checklist from `assets/checklist.template.md` where none exists yet. Save every change to it as a draft beside the tests folder, `<plans>/checklist.md.draft`, and move it in once with `mv`. Where the harness refuses the move, print the `mv` command with both absolute paths for the designer to run in their own terminal, as `references/harness/claude-code-permission-rule.md` § The reviewer's own writes says.
 4. List the checklist items that fired in each report, under Measured, so the reports in `<plans>/reviews/` hold each item's history and the checklist changes only when an item is added or dropped.
 5. Prune the list when you add an item: drop each item no report in the last two months names, and say which items went in the report.

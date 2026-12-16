@@ -14,9 +14,10 @@ when_to_use: >-
   audit, or to check a build against agreed scope, which is `drift-check`. Trigger phrases "how do
   I work with AI", "study my sessions", "write up my process", "retro on how I've been working",
   "what does my workflow look like", "read my transcripts", "where am I wasting tokens".
-argument-hint: "[project folder or glob under ~/.claude/projects]"
+argument-hint: "[transcript folder or glob]"
 compatibility: >-
-  Needs Node and the session transcripts Claude Code keeps under ~/.claude/projects. Reads
+  Needs Node and the person's session transcripts: the files the harness keeps, or an export of
+  them (references/harness/claude-code.md and references/harness/hermes.md). Reads
   docs.local and docs.root from the host file found through captain.json
   (references/captain-lookup.md), falling back to .agents/host.json. With docs.local set, the
   one-pager goes there. With docs.local null, it goes under docs.root. With docs.root null as well,
@@ -41,20 +42,21 @@ The short version: digest the transcripts, split them into date-ordered phases, 
 ## 1. Scope the study
 
 1. Ask the person four things in one message: their name and role, the project and its dates, any question they want a phase to answer, and their review budget.
-2. Read `cleanupPeriodDays` in `~/.claude/settings.json`. Claude Code deletes transcripts older than that many days, 30 where the key is absent.
-3. Tell the person how far back the transcripts reach. Offer to raise the setting, and edit it only on a yes.
-4. Find the project's transcript folders. `~/.claude/projects/` names each one after the working directory's path with every character other than a letter or a digit turned into `-`, and each worktree gets its own. Where `$1` names a folder or a glob, start from it.
+2. Find out how long the harness keeps transcripts. Where each harness keeps them, and the setting that deletes old ones, is in `references/harness/claude-code.md` and `references/harness/hermes.md`.
+3. Tell the person how far back the transcripts reach. Where a setting deletes them, offer to raise it, and edit it only on a yes.
+4. Find the project's transcripts as the harness file says. Each working directory gets its own folder, named after its path with every character other than a letter or a digit turned into `-`, so each worktree gets its own. Where `$1` names a folder or a glob, start from it.
 5. Run `git check-ignore -q .context/workflow-reflection` from the project root. Exit 1 means the folder is not ignored: append the line `.context/` to the file `git rev-parse --path-format=absolute --git-path info/exclude` prints, and run the check again. Where the append is refused or the check still exits 1, print `printf '.context/\n' >> <that path>` for the person to run in their own terminal, and wait. Write nothing in `<study>` until the check exits 0. Never add `.context/` to `.gitignore`, which is a tracked file.
 6. Create `<study>/STATE.md`, holding the goal, the person's answers and a gate table with one row per phase plus a closing row for the two reports.
 
 ## 2. Digest the transcripts
 
-1. Run the digest, labelling the person's turns with their first name in capitals:
+1. Run the digest on the transcript folders, labelling the person's turns with their first name in capitals:
 
    ```bash
-   node <skill dir>/scripts/digest.mjs <study>/digests "~/.claude/projects/<project folder>*" --user NAME
+   node <skill dir>/scripts/digest.mjs <study>/digests "<transcript folders>" --user NAME --harness <harness>
    ```
 
+   The harness file gives the folders, the `--harness` value, and any export to run first.
 2. Add `--since` and `--until` to bound the dates, and `--branch` to keep only sessions on one branch.
 3. Read `<study>/digests/index.tsv`, and report the session count per workspace and the date span.
 4. List the sessions whose titles name another client or project, and the session that opened this study. Ask which to leave out, and record the answer in `STATE.md`.
@@ -83,9 +85,9 @@ A phase is a stretch of dates where the work had one character: setup, a build, 
      --prompt <study>/sweep-prompt-1.txt --findings <study>/findings
    ```
 
-7. Spawn one agent with `model: "sonnet"` set on the call, told to read `<study>/batches/1-1.prompt.md` and follow it exactly. An agent with no model inherits the session's, which is the costly one.
+7. Start one reading agent on Sonnet, told to read `<study>/batches/1-1.prompt.md` and follow it exactly. An agent left on the session's own model costs the costly model's price. How each harness starts it and sets its model is in the harness files.
 8. Read its findings file. Check every section is present and every point cites a session stem, and fix the prompt before anything else spends tokens on it.
-9. Divide the agent's total tokens by the batch's characters to get a tokens-per-character ratio. Expect about one token per character. A ratio far above that means the agent read files twice or wandered outside its list.
+9. Divide the agent's total tokens by the batch's characters to get a tokens-per-character ratio. The harness file says where the total is. Expect about one token per character. A ratio far above that means the agent read files twice or wandered outside its list.
 10. Run `batch.mjs` once per phase with `--tokens-per-char <ratio>`, and add up the totals.
 11. Tell the person the total tokens, the agent count and the gate count, and wait for a go.
 
@@ -94,7 +96,7 @@ A phase is a stretch of dates where the work had one character: setup, a build, 
 1. Make the phase's prompt copy as step 4 does, filling `{{KNOWN}}` with the firsts the earlier phases found.
 2. Run `batch.mjs` for the phase with `--name <phase>`, `--prompt` and `--findings`. Skip this in the trial's phase, which already has its batches.
 3. Leave out the batch the trial already read.
-4. Spawn one agent per remaining batch in a single message, each with `model: "sonnet"`, each told to read its prompt file and follow it exactly.
+4. Start one reading agent per remaining batch, all at once, each on Sonnet, each told to read its prompt file and follow it exactly.
 5. Check every findings file exists and holds every section. Rerun a batch whose agent failed.
 6. Tally the models, with the same `--exclude` the batches used:
 
@@ -112,7 +114,7 @@ A phase is a stretch of dates where the work had one character: setup, a build, 
 The closing gate reads the evidence files and nothing under `findings/`.
 
 1. Read every evidence file, oldest phase first.
-2. Read `~/.claude/usage-data/report.html` where it exists, and note the dates it spans.
+2. Read the harness's own usage report where it exists, and note the dates it spans. The harness file says where it is.
 3. Write the one-pager to `references/one-pager-template.md`, into the folder the compatibility line names.
 4. Write `<study>/private-report.md` to `references/private-report-template.md`.
 5. Run `unslop` over both where it is installed.
@@ -123,7 +125,7 @@ The closing gate reads the evidence files and nothing under `findings/`.
 | Never | Why |
 |---|---|
 | Start a sweep the person has not priced and agreed | a few hundred sessions cost millions of tokens |
-| Spawn a reading agent without `model: "sonnet"` | it inherits the costly model, and the sweep costs several times the trial's price |
+| Start a reading agent on anything but Sonnet | left on the costly model, the sweep costs several times the trial's price |
 | Commit `<study>` | the digests hold everything the person typed, including anything pasted by mistake |
 | Put a habit, a gap or a cost in the one-pager | those are the private report's, and the person decides who sees them |
 | Keep a point no session stem supports | the reports are worth reading only because every claim traces to a session |

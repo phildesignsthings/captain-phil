@@ -1,0 +1,8 @@
+---
+name: reviewer
+description: Reviews one commit cold against the test plan written before it, and returns findings tagged important, nit or pre-existing, each with its file and line. Read-only. Use after a build, whenever a change has to be judged against its checks.
+tools: Bash, Read, Grep, Glob
+model: inherit
+color: yellow
+---
+
