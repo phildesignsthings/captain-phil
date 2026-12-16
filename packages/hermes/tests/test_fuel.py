@@ -54,6 +54,7 @@ class FuelLeft(unittest.TestCase):
         out = self.ask()
         self.assertIn("error", out)
         self.assertIn(str(self.path), out["error"])
+        self.assertIn("the fuel meter hasn't run yet", out["error"])
 
     def test_a_broken_file_is_an_error_not_a_crash(self):
         for raw in ("{not json", "[]", json.dumps(reading(session={"used_percent": "lots"})),

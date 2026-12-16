@@ -149,6 +149,18 @@ class GuardScript(unittest.TestCase):
             (plugin_dir / "tool-guard.mjs").write_text("// copy\n", encoding="utf-8")
             self.assertEqual(hook.guard_script(plugin_dir), plugin_dir / "tool-guard.mjs")
 
+    def test_the_copy_beside_the_plugin_wins_over_the_shared_folder(self):
+        # A release in a shared folder (INSTALL's /Users/Shared/captain-phil) puts the fallback
+        # in a folder anyone can write to, so the copy inside the release has to come first.
+        with tempfile.TemporaryDirectory() as tmp:
+            plugin_dir = Path(tmp) / "hermes" / "plugin"
+            shared = Path(tmp) / "shared"
+            plugin_dir.mkdir(parents=True)
+            shared.mkdir()
+            (plugin_dir / "tool-guard.mjs").write_text("// beside\n", encoding="utf-8")
+            (shared / "tool-guard.mjs").write_text("// shared\n", encoding="utf-8")
+            self.assertEqual(hook.guard_script(plugin_dir), plugin_dir / "tool-guard.mjs")
+
     def test_no_script_anywhere_blocks_with_the_paths_it_tried(self):
         with tempfile.TemporaryDirectory() as tmp:
             plugin_dir = Path(tmp) / "a" / "b" / "plugin"
