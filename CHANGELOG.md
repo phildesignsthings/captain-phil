@@ -46,3 +46,15 @@ Each hand has a driver, and `captain-phil-mode` is the index that routes work to
 - **[CONTRIBUTING.md](CONTRIBUTING.md)** says how to change a hand: add or move a skill, borrow another hand's skill, and keep a driver's shape.
 
 **Run the install command again, not only `update`.** This adds five skills, the drivers other than `reviewer-mode`, and a full install holds 51 skills.
+
+## Portable paths
+
+Ten skills say what to do in plain words, and keep how Claude Code and Hermes each do it in their own `references/harness/claude-code.md` and `references/harness/hermes.md`: `audit-design`, `crewman`, `drift-check`, `review-build`, `run-spike`, `start-project`, `tidy-comments`, `verify-ui`, `workflow-reflection` and `wrap-gate`. Nothing changes in a Claude Code session.
+
+- **`review-build`'s reviewer is built from two files.** The brief is `assets/reviewer.md`, and the agent file's frontmatter is `references/harness/reviewer-frontmatter.txt`. Your `~/.claude/agents/reviewer.md` is the two joined, so the first review after the update finds it differs and offers to reinstall it. With the permission rule on, it prints the two commands for you to run in your own terminal. In Hermes the reviewer bot's own lane and lock keep the build out of its files, and no rule is set up.
+- **`workflow-reflection` reads Hermes sessions.** A new `scripts/read-hermes-export.mjs` turns a `hermes sessions export` file into transcripts, and `digest.mjs --harness hermes` digests them. Claude Code digests are the same as before.
+- **`verify-ui`'s prober prompt is `assets/ui-prober.md`.** It was `ui-prober.agent.md`. A prober already written into your repo's `.claude/agents/` keeps working.
+- **`crewman`'s off-switch hook finds its script from the session's folder first,** then the repo's top folder, then your home folder, so it works from an app in a subfolder of a monorepo.
+- **Sub-agent calls wait for their answer.** Claude Code skills that start a sub-agent set `run_in_background: false`, because Claude Code 2.1.341 ran one in the background when it was left unset.
+
+**`update` is enough.** No skill is added or removed.
