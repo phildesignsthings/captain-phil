@@ -8,7 +8,8 @@ setup-bot writes") and writes them into the profile's own config.yaml.
 It never writes the managed-scope file, the LaunchDaemon or the default profile's config.
 The first two belong to the admin user, so the bots' user couldn't write them, and a bot
 that could would unlock itself. The third holds the host gateway's dispatcher keys, shared
-by every bot on the host. It prints all three, in order, for the admin to install.
+by every bot on the host. It prints all three, in order, for the admin to install, and then
+Paper's MCP server entry for the bots' user to add to the profile.
 
 Every Hermes key and command used here is in the Hermes 1.0 docs; the page is named
 beside each one.
@@ -428,6 +429,31 @@ def skills_folder_steps(hand: str, user: str, home: Path, expected: dict) -> lis
     return lines
 
 
+# Paper's MCP server, for every hand (docs: user-guide/features/mcp, "Stdio servers"). A bot's
+# Claude Code runs already get it from the Claude user config; this entry gives the bot itself
+# Paper's tools. Paper Desktop installs the command at ~/.paper/bin/paper.
+PAPER_MCP_NAME = "paper"
+
+
+def paper_mcp_server(user: str) -> dict:
+    return {"command": f"/Users/{user}/.paper/bin/paper", "args": ["mcp"]}
+
+
+def paper_mcp_steps(hand: str, user: str, home: Path) -> list[str]:
+    entry = safe_dump({"mcp_servers": {PAPER_MCP_NAME: paper_mcp_server(user)}}, sort_keys=False, default_flow_style=False)
+    return [
+        "5. Paper's MCP server, for every hand. As the bots' user, add this entry to",
+        f"   {Path(home) / 'config.yaml'}, beside the keys setup-bot wrote. setup-bot only prints it.",
+        "   Paper Desktop must be installed for the bots' user, and open when a bot draws",
+        "   (docs: user-guide/features/mcp, \"Stdio servers\"):",
+        "",
+        *[f"     {line}" for line in entry.rstrip().splitlines()],
+        "",
+        "   Then check it, as the bots' user (docs: reference/cli-commands, \"hermes mcp\"):",
+        f"     hermes -p {hand} mcp test {PAPER_MCP_NAME}",
+    ]
+
+
 def admin_sheet(hand: str, user: str, release: str, managed_dir: str, expected: dict, home: Path) -> str:
     """Everything the admin user installs by hand, as one printable sheet, in order."""
     plist_path = launcher_path()
@@ -463,6 +489,8 @@ def admin_sheet(hand: str, user: str, release: str, managed_dir: str, expected: 
             "",
             launch_daemon(user, managed_dir).decode("utf-8"),
             *skills_folder_steps(hand, user, home, expected),
+            "",
+            *paper_mcp_steps(hand, user, home),
         ]
     )
 

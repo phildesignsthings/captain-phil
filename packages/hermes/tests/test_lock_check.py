@@ -37,9 +37,10 @@ class World:
         self.user = getpass.getuser()
 
         write_skill(self.release, "all-hands", "captain-phil-mode")
+        write_skill(self.release, "all-hands", "paper")
         write_skill(self.release, HAND, f"{HAND}-mode", {"borrows": "[design-process, design-start]", "model": "strong"})
         write_skill(self.release, HAND, "review-build")
-        for name in ("design-process", "design-start", "motion", "paper"):
+        for name in ("design-process", "design-start", "motion"):
             write_skill(self.release, "designer", name)
         write_skill(self.release, "builder", "new-screen")
         subprocess.run(["sh", "-c", setup_bot.MANIFEST_COMMAND], cwd=self.release, check=True)
@@ -297,7 +298,7 @@ class LockCheck(unittest.TestCase):
         self.assertOnlyMiss("lock_record")
 
     def test_release_readonly(self):
-        (self.w.release / "skills" / "designer" / "paper").chmod(0o755)
+        (self.w.release / "skills" / "all-hands" / "paper").chmod(0o755)
         self.assertOnlyMiss("release_readonly")
 
     def test_suite_locked(self):
