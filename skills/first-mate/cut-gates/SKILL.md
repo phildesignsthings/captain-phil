@@ -32,7 +32,7 @@ Find the `## Gate <id>` heading in the plan and read its goal, the files it name
 
 ## 2. List the work
 
-Write each piece of work as a verb and what it acts on: "build the settings screen", "review the settings commit against its test plan", "record the design decision". One line per piece, nothing merged yet.
+Write each piece of work as a verb and what it acts on: "build the settings screen", "record the design decision". One line per piece, nothing merged yet. A review of a piece isn't a line of its own: mark the line it reviews with the hand that reviews it, as step 5 says.
 
 ## 3. Give each piece one hand
 
@@ -42,16 +42,16 @@ Give each line to the hand the first mate's driver names for that moment in its 
 
 A leg is the right size when all of these hold:
 
-- **One hand, one outcome.** It ends in one thing a person can look at: a commit, a board, a verdict, a doc.
+- **One hand, one outcome.** It ends in one thing a person can look at: a commit, a board, a verdict, a doc. Its reviewer, where it has one, is the only other hand on it.
 - **Its own files.** The files it may change fit in a short list, and no leg running beside it touches them.
 - **No decision halfway.** Where the work needs the designer's call partway through, cut the leg at the call, so the call comes back as the first leg's result.
 - **It fits its budget.** Where the hand couldn't finish it in the budget the brief sets, cut it in two.
 
-Merge two lines only where the same hand does both on the same files and neither is a review of the other.
+Merge two lines only where the same hand does both on the same files.
 
 ## 5. Order the legs
 
-Put each leg after the legs whose results it needs. A review leg comes after the leg it reviews, and goes to a different hand: no hand reviews its own work. Two legs may run side by side only where neither needs the other and their files don't overlap, and only one leg that drives a browser runs at a time.
+Put each leg after the legs whose results it needs. A leg whose work needs review carries its review: it names the reviewing hand, which is never the hand that does the work, and it goes build, then review, then done as one card. A leg is done only when its review passed. Two legs may run side by side only where neither needs the other and their files don't overlap, and only one leg that drives a browser runs at a time.
 
 ## 6. Check the pass lines
 
@@ -64,7 +64,7 @@ Print the legs as one table, in order, then hand them to `run-voyage`, which wri
 ```markdown
 **Gate:** <id and title>
 
-| Leg | Hand | Outcome | Files | Pass lines | Needs |
-|:---|:---|:---|:---|:---|:---|
-| 1 | <hand> | <the one thing it ends in> | <files> | <gate lines it proves, or its own> | <earlier legs, or none> |
+| Leg | Hand | Review | Outcome | Files | Pass lines | Needs |
+|:---|:---|:---|:---|:---|:---|:---|
+| 1 | <hand> | <the reviewing hand and its test plan, or none> | <the one thing it ends in> | <files> | <gate lines it proves, or its own> | <earlier legs, or none> |
 ```

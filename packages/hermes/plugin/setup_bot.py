@@ -227,8 +227,12 @@ def expected_config(release, hand: str, tiers: dict | None = None) -> dict:
             # keys, which the admin sheet sets. True here says the same thing to `hermes kanban`
             # run as this bot (docs: user-guide/features/kanban-multi-gateway, "Configuration").
             "dispatch_in_gateway": True,
-            # docs: user-guide/features/kanban-worker-lanes ("kanban.review_dispatch")
-            "review_dispatch": False,
+            # On: a hand ends a card that needs review with kanban_request_review(reviewer=...),
+            # and the dispatcher spawns the reviewer on that same card, so nobody has to file a
+            # review card. The reviewer's lane carries the suite's own sdlc-review, which the
+            # dispatcher force-loads on every review run (docs: user-guide/features/kanban,
+            # "kanban.review_dispatch"; Hermes 1.0.5 hermes_cli/kanban_db_dispatch.py:1966).
+            "review_dispatch": True,
         },
         # docs: user-guide/features/plugins ("plugins.enabled")
         "plugins": {"enabled": [PLUGIN_NAME]},

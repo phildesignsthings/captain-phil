@@ -58,7 +58,7 @@ class RealDriver(unittest.TestCase):
             "curator.enabled": False,
             "agent.disabled_toolsets": ["cronjob", "a2a"],
             "kanban.dispatch_in_gateway": True,
-            "kanban.review_dispatch": False,
+            "kanban.review_dispatch": True,
             "plugins.enabled": ["captain-phil"],
             "compression.threshold_tokens": 400000,
         }
@@ -68,6 +68,19 @@ class RealDriver(unittest.TestCase):
 
     def test_code_execution_stays_on(self):
         self.assertNotIn("code_execution", self.flat["agent.disabled_toolsets"])
+
+    def test_the_review_lane_skill_loads_for_the_reviewer_only(self):
+        # Hermes force-loads `sdlc-review` on every review-lane run, and a worker whose card
+        # skills all fail to load refuses to start, so the reviewer's lane must carry it.
+        self.assertTrue((REPO / "skills" / "reviewer" / "sdlc-review" / "SKILL.md").is_file())
+        self.assertIn(str(REPO / "skills" / "reviewer"), self.cfg["skills"]["external_dirs"])
+        self.assertNotIn("sdlc-review", self.cfg["skills"]["disabled"])
+        for hand in ("builder", "designer", "scribe", "first-mate", "navigator"):
+            with self.subTest(hand=hand):
+                cfg = setup_bot.expected_config(REPO, hand)
+                lane = cfg["skills"]["external_dirs"]
+                if str(REPO / "skills" / "reviewer") in lane:
+                    self.assertIn("sdlc-review", cfg["skills"]["disabled"])
 
     def test_strong_tier_maps_to_a_model(self):
         tiers = setup_bot.load_tiers()

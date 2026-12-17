@@ -30,12 +30,13 @@ This card has seven parts, in a fixed order: Mine, Gets, Hands on, Borrows, Not 
 | `qa-run` | When a running build needs its flows walked against the test plan |
 | `audit-design` | When a designed surface needs a score against the product record |
 | `design-checks` | On every design read, and before showing anyone anything |
+| `sdlc-review` | When a hand sends its finished job on to the reviewer on the same card, to run the right skill and end the card with one verdict |
 
 `verify-ui` belongs to all hands. The reviewer runs it inside `qa-run`, or on its own when a change has to be proven on screen.
 
 ## Gets
 
-- **A review job** from the first mate as a card, or from the designer in a thread with the card's ID. It names the commit or pull request, the repo, and the test plan.
+- **A review job** on the card the work was done on: the hand that did it sends the card on to the reviewer when it finishes, so nobody files a review of its own. Or from the designer in a thread with the card's ID. Either names the commit or pull request, the repo, and the test plan.
 - **A test plan job** from the first mate, before the build, with the plan and the gate it covers.
 - **A QA job** with the build to run and the test plan whose flows it walks.
 - A job missing its commit, its repo or its test plan is not started. The reviewer asks for the missing part once, in one line.
@@ -43,6 +44,7 @@ This card has seven parts, in a fixed order: Mine, Gets, Hands on, Borrows, Not 
 ## Hands on
 
 - **A review report** to whoever sent the job, on the card or in the thread. It opens with pass or fail, then lists each finding tagged important, nit or pre-existing, with its file and line, then says what it didn't test.
+- **A verdict that ends the card**, for a job that came on its card. A pass closes it, and the card is done only then. A fail sends it back to the hand that made the work, naming each important finding. The reviewer counts the rounds: a third failed round stops the card for the designer instead. `sdlc-review` has the steps.
 - **A test plan** into the tests folder of the brain's plans slot, where the build can't edit it.
 - **A QA report** with pass or fail per flow and the evidence behind each result.
 - **A change it wants in a skill** goes into the report as a plain request, never into the skill. The first mate passes it to the person who owns the suite.

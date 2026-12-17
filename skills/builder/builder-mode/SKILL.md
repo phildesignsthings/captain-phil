@@ -38,15 +38,15 @@ This card has seven parts, in a fixed order: Mine, Gets, Hands on, Borrows, Not 
 
 - **A build job** from the first mate as a card: the goal, the files, the pass lines, what not to touch, the budget and the harness to use.
 - **A design-intent contract** from the designer for a new surface or screen, agreed before code.
-- **A fix job** with the reviewer's findings, each with its file and line.
+- **A fix job**: a card the reviewer sent back, with each finding's file and line.
 - A job missing its pass lines or its files is not started. The builder asks for the missing part once, in one line.
 
 ## Hands on
 
 - **Commits** on the job's branch, with the checks run.
-- **A pull request** through `open-pr` when the work is raised, with its verification table.
+- **A pull request** through `open-pr` only where the job asks for one. On a voyage the first mate raises it once the review passes.
 - **A build report** to whoever sent the job: what changed, what was verified on screen, what wasn't, and which harness ran the build.
-- **The commit to review** goes to the reviewer through the first mate. The builder never reviews its own work.
+- **The commit to review** goes to the reviewer on the same card: when a job's work needs review, the builder sends the card on to the reviewer instead of closing it, and a card the reviewer sends back comes back to the builder with the findings. The builder never reviews its own work, and never closes a card whose work needs review. A bot does this as `references/harness/hermes.md` says; a hand run as a sub-agent just reports back, and the first mate starts the review.
 
 ## Borrows
 

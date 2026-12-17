@@ -427,8 +427,8 @@ def run_checks(bot: Bot, status=None, owner=None) -> list[Result]:
         host = overlay(default_cfg, managed)
         if get_leaf(host, "kanban.dispatch_in_gateway", "<unset>") is not True:
             problems.append(f"kanban.dispatch_in_gateway is {get_leaf(host, 'kanban.dispatch_in_gateway', '<unset>')!r} in {dfile}, want True")
-        if get_leaf(host, "kanban.review_dispatch", "<unset>") is not False:
-            problems.append(f"kanban.review_dispatch is {get_leaf(host, 'kanban.review_dispatch', '<unset>')!r} for the host, want False")
+        if get_leaf(host, "kanban.review_dispatch", "<unset>") is not True:
+            problems.append(f"kanban.review_dispatch is {get_leaf(host, 'kanban.review_dispatch', '<unset>')!r} for the host, want True")
         names = dispatch_list(get_leaf(host, "kanban.dispatch_profiles"))
         if not hand or hand not in names:
             problems.append(f"kanban.dispatch_profiles is {names!r} in {dfile}, want it to name {hand!r}")

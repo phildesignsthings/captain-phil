@@ -28,9 +28,15 @@ File each card with `kanban_create`: `title`, `assignee` set to the hand's bot, 
 
 A parent link is also how a finished card's summary reaches the next one [user-guide/features/kanban, "Handing context to follow-up cards (the parent link)"]. With no link, nothing carries it, which is why the brief's goal copies in what the leg starts from.
 
+### The review lane
+
+A leg with a review is still one `kanban_create` call to the hand that does the work; the brief's Review line names the reviewer. The hand ends the card with `kanban_request_review(reviewer="reviewer")`, and with `kanban.review_dispatch: true`, which `setup-bot` pins in the managed scope, the dispatcher spawns the reviewer on the same card. The reviewer ends it with `kanban_complete` on a pass, `kanban_request_changes` on a fail (the card goes back to the hand, and its next review comes back to the same reviewer), or `kanban_block` after the third failed round. [user-guide/features/kanban, the `kanban_request_review` and `kanban_request_changes` tools, "kanban.review_dispatch"]
+
+So the first mate files no review card, links no review card to a build card, and completes no card for a hand or the reviewer. A card in the `review` column with no reviewer running is the dispatcher's to pick up; where one sits there past a dispatcher tick, check `hermes kanban show <id>` for a `skipped_nonspawnable` event, which means the reviewer bot isn't in `kanban.dispatch_profiles`, and tell the designer.
+
 ## Hearing back
 
-A gateway agent that files a card from a chat is subscribed to that card's completion and block notifications in the same thread [user-guide/features/kanban, "Enabling tools for a chat agent"]. Read the result with `kanban_show` before checking it against the pass lines.
+A gateway agent that files a card from a chat is subscribed to that card's completion and block notifications in the same thread [user-guide/features/kanban, "Enabling tools for a chat agent"]. Read the result with `kanban_show` before checking it against the pass lines. A card with a review notifies only when the reviewer completes or blocks it, so a completion means the review passed: the reviewer's summary and the hand's handoff are both in `kanban_show`. Raise the pull request then, with `open-pr`.
 
 ## Holding a card
 

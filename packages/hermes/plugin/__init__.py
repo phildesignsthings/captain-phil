@@ -1,10 +1,13 @@
 """Captain Phil's Hermes plugin for the hand bots.
 
-It adds two terminal commands, two tools and one hook (docs: user-guide/features/plugins,
+It adds three terminal commands, two tools and one hook (docs: user-guide/features/plugins,
 "What plugins can do"; developer-guide/plugins, "Register CLI commands"):
 
   hermes captain-phil setup-bot <hand>   write a hand bot's config from its driver
   hermes captain-phil lock-check         prove the bot is locked; non-zero on any miss
+  hermes captain-phil review-lane-selftest
+                                         walk one planted card through the review lane on a
+                                         throwaway board; non-zero on any miss
   fuel_left                              a tool: how much of the seat is left, from the fuel meter
   claude_code                            a tool: a headless Claude Code run, in the crew's tmux
                                          session where there is one, so the connectors load
@@ -21,7 +24,7 @@ from __future__ import annotations
 
 import sys
 
-from . import claude_run, fuel, hook, lock_check, setup_bot
+from . import claude_run, fuel, hook, lock_check, review_lane, setup_bot
 
 
 def _hermes_home():
@@ -35,6 +38,8 @@ def _setup_argparse(subparser) -> None:
     subs = subparser.add_subparsers(dest="captain_phil_command")
     setup_bot.add_arguments(subs.add_parser("setup-bot", help="write a hand bot's config from its driver"))
     lock_check.add_arguments(subs.add_parser("lock-check", help="check the bot is locked; exits non-zero on any miss"))
+    review_lane.add_arguments(subs.add_parser(
+        "review-lane-selftest", help="walk one planted card through the review lane on a throwaway board"))
     subparser.set_defaults(func=_run)
 
 
@@ -44,7 +49,9 @@ def _run(args) -> None:
         sys.exit(setup_bot.run(args, _hermes_home()))
     if command == "lock-check":
         sys.exit(lock_check.run(args, _hermes_home()))
-    print("usage: hermes captain-phil <setup-bot <hand> | lock-check>")
+    if command == "review-lane-selftest":
+        sys.exit(review_lane.run(args))
+    print("usage: hermes captain-phil <setup-bot <hand> | lock-check | review-lane-selftest>")
     sys.exit(2)
 
 
