@@ -2,12 +2,14 @@
 // Guards the suite's own invariants. Run it with `npm run guard`; CI runs the
 // same command on every push, and a branch cannot merge to main without it.
 //
-// Each check reads one of three things:
+// Each check reads one of four things:
 //
 //   the skill folders:   checkLayout, checkFrontmatter, checkSkillIndex,
 //                        checkHandIndex, checkSkillReferences, checkHostSlots,
-//                        checkNoHostPaths
+//                        checkNoHostPaths, checkCaptainSlots, checkLookupCopies,
+//                        checkOverridesCopies, checkScratchCopies
 //   the host schema:     checkHostSlots, checkTemplates
+//   the captain schema:  checkCaptainSlots, checkCaptainTemplates
 //   every markdown file: checkHouseStyle, which imports the only copy of the
 //                        rules from skills/scribe/write-doc/scripts/house-style.mjs
 //
@@ -22,10 +24,25 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SKILLS = join(root, "skills");
 const SCHEMA_PATH = join(root, "host", "host.schema.json");
 const TEMPLATES = join(root, "host", "templates");
+const CAPTAIN_SCHEMA_PATH = join(root, "captain", "captain.schema.json");
+const CAPTAIN_TEMPLATES = join(root, "captain", "templates");
+// The lookup every skill that reads a slot runs. An installed skill reads nothing outside its own
+// folder, so each one ships a copy under this name, and the copy has to match the canonical file.
+const LOOKUP = join(root, "captain", "lookup.md");
+const LOOKUP_COPY = join("references", "captain-lookup.md");
+// The overrides format the taste pieces lay on their rules. Each skill that reads the `taste` slot
+// ships a copy under this name, and the copy has to match the canonical file.
+const OVERRIDES = join(root, "captain", "overrides-format.md");
+const OVERRIDES_COPY = join("references", "overrides-format.md");
+// Where a skill makes a worktree of the product repo, and how it removes it. Each skill that makes
+// one ships a copy under this name, and the copy has to match the canonical file.
+const SCRATCH = join(root, "captain", "scratch-worktrees.md");
+const SCRATCH_COPY = join("references", "scratch-worktrees.md");
+const SCRATCH_READERS = ["qa-run", "review-build"];
 // The suite's manual, and the index of its skills. It lives inside a skill so it installs into
 // every consuming repo, where the README never reaches.
-const INDEX = join(SKILLS, "whole-sloop", "articles", "references", "articles.md");
-const INDEX_REL = "skills/whole-sloop/articles/references/articles.md";
+const INDEX = join(SKILLS, "all-hands", "articles", "references", "articles.md");
+const INDEX_REL = "skills/all-hands/articles/references/articles.md";
 // A house-style finding cites this file as the written rule. A path gives the reader a file to
 // open, where the name of a standard leaves them searching for it.
 const STANDARD = "skills/scribe/write-doc/references/house-style.md";
@@ -608,6 +625,8 @@ function validate(value, schema, path, schemaRoot, out) {
       if (!child) {
         if (schema.additionalProperties === false)
           out.push(`${path}.${key} is not a slot the schema defines`);
+        else if (schema.additionalProperties && typeof schema.additionalProperties === "object")
+          validate(sub, schema.additionalProperties, `${path}.${key}`, schemaRoot, out);
         continue;
       }
       validate(sub, child, `${path}.${key}`, schemaRoot, out);
@@ -664,13 +683,222 @@ function checkTemplates() {
   }
 }
 
-// ── 8. House style ──────────────────────────────────────────────────────────
+// ── 8. captain.json ─────────────────────────────────────────────────────────
+
+// The slots a skill can list in `metadata.captain`: the schema's top-level keys, minus `$schema`.
+function captainSlots() {
+  const schema = JSON.parse(readFileSync(CAPTAIN_SCHEMA_PATH, "utf8"));
+  return {
+    schema,
+    slots: new Set(Object.keys(schema.properties).filter((k) => k !== "$schema")),
+  };
+}
+
+/*
+  A template is the filled index a designer fetches into their brain, so it
+  validates against the schema and answers every slot, with `null` where the
+  example brain has none. A template that leaves a slot out teaches the
+  designer that slot does not exist.
+*/
+function checkCaptainTemplates() {
+  const { schema, slots } = captainSlots();
+  const names = existsSync(CAPTAIN_TEMPLATES)
+    ? readdirSync(CAPTAIN_TEMPLATES).filter((n) => n.endsWith(".json"))
+    : [];
+  if (!names.length)
+    fail(
+      `captain/templates/ holds no template, so a designer has no filled \`captain.json\` to ` +
+        `start from. Step 2 of INSTALL.md fetches it by name.`,
+    );
+  for (const name of names) {
+    const path = join(CAPTAIN_TEMPLATES, name);
+    const rel = relative(root, path);
+    let parsed;
+    try {
+      parsed = JSON.parse(readFileSync(path, "utf8"));
+    } catch (error) {
+      fail(`${rel} is not valid JSON: ${error.message}`);
+      continue;
+    }
+    const errors = [];
+    validate(parsed, schema, name.replace(/\.json$/, ""), schema, errors);
+    if (errors.length)
+      fail(`${rel} does not validate against captain/captain.schema.json:\n  ${errors.join("\n  ")}`);
+    const missing = [...slots].filter((s) => !(s in parsed));
+    if (missing.length)
+      fail(
+        `${rel} answers no ${missing.join(", ")}. A template is a filled index, so every slot ` +
+          `appears, with \`null\` where the example brain has none. An absent slot means "nobody ` +
+          `answered", which sends every skill into its fallback.`,
+      );
+  }
+}
+
+/*
+  `metadata.captain` lists the `captain.json` slots a skill reads, as
+  `metadata.host` lists the host slots. A slot the schema does not know is
+  absent in every brain. The lookup is the only way an installed skill reaches
+  a slot, so declaring a slot and shipping the lookup go together, and a skill
+  that ships the lookup reads the host file through `products`.
+*/
+function checkCaptainSlots() {
+  const { slots } = captainSlots();
+  for (const { dir } of skillFolders()) {
+    const path = join(dir, "SKILL.md");
+    if (!existsSync(path)) continue;
+    const rel = relative(root, path);
+    const raw = frontmatter(readFileSync(path, "utf8"))?.metadata?.captain;
+    const shipsLookup = existsSync(join(dir, LOOKUP_COPY));
+    if (raw !== undefined && !Array.isArray(raw)) {
+      fail(
+        `${rel} writes \`metadata.captain: ${raw}\`. Write it as a list, such as ` +
+          `\`captain: [products]\`.`,
+      );
+      continue;
+    }
+    const declared = raw ?? [];
+    for (const slot of declared)
+      if (!slots.has(slot))
+        fail(
+          `${rel} declares \`metadata.captain: ${slot}\`, which captain/captain.schema.json does ` +
+            `not define. The slots are ${[...slots].join(", ")}. Fix the name, or add the slot to ` +
+            `the schema.`,
+        );
+    if (declared.length && !shipsLookup)
+      fail(
+        `${rel} declares \`metadata.captain: [${declared.join(", ")}]\` and ships no ` +
+          `${LOOKUP_COPY}. An installed skill reads nothing outside its folder, so without the ` +
+          `copy it has no way to find the brain. Copy captain/lookup.md there.`,
+      );
+    if (shipsLookup && !declared.includes("products"))
+      fail(
+        `${rel} ships ${LOOKUP_COPY} and its \`metadata.captain\` does not list \`products\`. ` +
+          `The lookup reads the host file through the \`products\` entry, so declare it.`,
+      );
+  }
+}
+
+/*
+  captain/lookup.md is the one canonical lookup, and each skill carries a copy
+  because an installed skill reads nothing outside its folder. A copy that
+  drifts is a skill that finds the brain differently from every other skill,
+  so the copies match the canonical file byte for byte.
+*/
+function checkLookupCopies() {
+  if (!existsSync(LOOKUP)) {
+    fail(`No captain/lookup.md, so no skill has a canonical lookup to copy.`);
+    return;
+  }
+  const canonical = readFileSync(LOOKUP, "utf8");
+  for (const { dir, rel: folderRel } of skillFolders()) {
+    const copy = join(dir, LOOKUP_COPY);
+    if (!existsSync(copy)) continue;
+    if (readFileSync(copy, "utf8") !== canonical)
+      fail(
+        `${folderRel}/${LOOKUP_COPY} differs from captain/lookup.md. Edit the canonical file, ` +
+          `then copy it over every skill's copy, so every skill finds the brain the same way.`,
+      );
+  }
+}
+
+/*
+  captain/overrides-format.md is the one canonical overrides format. The
+  default taste is an index and its pieces, and each one lays the designer's
+  overrides on its own rules when it loads, so each carries a copy. A copy that
+  drifts is a piece merging the overrides differently from the others, so the
+  copies match the canonical file byte for byte. A skill that reads the
+  `taste` slot carries a copy, because the slot names a file in this format.
+*/
+function checkOverridesCopies() {
+  if (!existsSync(OVERRIDES)) {
+    fail(`No captain/overrides-format.md, so no taste piece has a canonical overrides format to copy.`);
+    return;
+  }
+  const canonical = readFileSync(OVERRIDES, "utf8");
+  for (const { dir, rel: folderRel } of skillFolders()) {
+    const path = join(dir, "SKILL.md");
+    if (!existsSync(path)) continue;
+    const copy = join(dir, OVERRIDES_COPY);
+    const captain = frontmatter(readFileSync(path, "utf8"))?.metadata?.captain;
+    const readsTaste = Array.isArray(captain) && captain.includes("taste");
+    if (!existsSync(copy)) {
+      if (readsTaste)
+        fail(
+          `${folderRel}/SKILL.md declares \`metadata.captain: taste\` and ships no ${OVERRIDES_COPY}. ` +
+            `The slot names a file in that format, so copy captain/overrides-format.md there.`,
+        );
+      continue;
+    }
+    if (readFileSync(copy, "utf8") !== canonical)
+      fail(
+        `${folderRel}/${OVERRIDES_COPY} differs from captain/overrides-format.md. Edit the canonical ` +
+          `file, then copy it over every skill's copy, so every piece lays the overrides the same way.`,
+      );
+  }
+}
+
+/*
+  captain/scratch-worktrees.md is the one canonical rule for where a skill
+  makes a worktree of the product repo, and how it removes it. qa-run and
+  review-build each carry a copy, so both leave the same nothing behind, and
+  the copies match the canonical file byte for byte.
+*/
+function checkScratchCopies() {
+  if (!existsSync(SCRATCH)) {
+    fail(`No captain/scratch-worktrees.md, so no skill has a canonical worktree rule to copy.`);
+    return;
+  }
+  const canonical = readFileSync(SCRATCH, "utf8");
+  for (const { dir, rel: folderRel } of skillFolders()) {
+    const copy = join(dir, SCRATCH_COPY);
+    const required = SCRATCH_READERS.includes(basename(dir));
+    if (!existsSync(copy)) {
+      if (required)
+        fail(
+          `${folderRel} makes worktrees and ships no ${SCRATCH_COPY}. Copy ` +
+            `captain/scratch-worktrees.md there.`,
+        );
+      continue;
+    }
+    if (readFileSync(copy, "utf8") !== canonical)
+      fail(
+        `${folderRel}/${SCRATCH_COPY} differs from captain/scratch-worktrees.md. Edit the canonical ` +
+          `file, then copy it over every skill's copy, so every run makes and removes worktrees the same way.`,
+      );
+  }
+}
+
+/*
+  INSTALL.md is the install command's home. README.md carries one copy, step
+  1's default global command, for people who type it themselves. A copy that keeps
+  old flags is how `--all` survived its own removal, so the two must match.
+*/
+function checkInstallCopy() {
+  const install = join(root, "INSTALL.md");
+  const readme = join(root, "README.md");
+  if (!existsSync(install) || !existsSync(readme)) return;
+  const commands = (text) =>
+    text
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line.startsWith("npx skills add "));
+  const home = commands(readFileSync(install, "utf8"));
+  for (const line of commands(readFileSync(readme, "utf8")))
+    if (!home.includes(line))
+      fail(
+        `README.md runs \`${line}\`, which INSTALL.md does not. INSTALL.md is the install ` +
+          `command's home: change it there, then copy step 1's command into README.md.`,
+      );
+}
+
+// ── 9. House style ──────────────────────────────────────────────────────────
 
 function styleReport() {
   const files = [
     ...markdownUnder(SKILLS),
     ...markdownUnder(join(root, "host")),
-    ...["README.md", "AGENTS.md"]
+    ...markdownUnder(join(root, "captain")),
+    ...["README.md", "INSTALL.md", "CHANGELOG.md", "AGENTS.md"]
       .map((n) => join(root, n))
       .filter((p) => existsSync(p)),
   ];
@@ -690,6 +918,12 @@ checkSkillReferences();
 checkHostSlots();
 checkNoHostPaths();
 checkTemplates();
+checkCaptainTemplates();
+checkCaptainSlots();
+checkLookupCopies();
+checkOverridesCopies();
+checkScratchCopies();
+checkInstallCopy();
 const style = styleReport();
 findings.push(...style.findings);
 

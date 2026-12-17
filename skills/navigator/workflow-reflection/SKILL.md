@@ -17,14 +17,17 @@ when_to_use: >-
 argument-hint: "[project folder or glob under ~/.claude/projects]"
 compatibility: >-
   Needs Node and the session transcripts Claude Code keeps under ~/.claude/projects. Reads
-  docs.local and docs.root from .agents/host.json. With docs.local set, the one-pager goes there.
-  With docs.local null, it goes under docs.root. With docs.root null as well, it goes in the study
-  folder beside the private report, and the hand-back says so. With docs.local absent, ask once
-  where branch-local docs live and offer to record the answer.
+  docs.local and docs.root from the host file found through captain.json
+  (references/captain-lookup.md), falling back to .agents/host.json. With docs.local set, the
+  one-pager goes there. With docs.local null, it goes under docs.root. With docs.root null as well,
+  it goes in the study folder beside the private report, and the hand-back says so. With docs.local
+  absent, ask once where branch-local docs live and offer to record the answer in the brain's host
+  file (references/captain-lookup.md, step 6).
 metadata:
   suite: captain-phil
   hand: navigator
   host: [docs.local, docs.root]
+  captain: [products]
 ---
 
 # Workflow reflection
@@ -41,7 +44,7 @@ The short version: digest the transcripts, split them into date-ordered phases, 
 2. Read `cleanupPeriodDays` in `~/.claude/settings.json`. Claude Code deletes transcripts older than that many days, 30 where the key is absent.
 3. Tell the person how far back the transcripts reach. Offer to raise the setting, and edit it only on a yes.
 4. Find the project's transcript folders. `~/.claude/projects/` names each one after the working directory's path with every character other than a letter or a digit turned into `-`, and each worktree gets its own. Where `$1` names a folder or a glob, start from it.
-5. Run `git check-ignore -q .context/workflow-reflection` from the project root. Exit 1 means the folder is not ignored, so add `.context/` to `.gitignore` before writing anything.
+5. Run `git check-ignore -q .context/workflow-reflection` from the project root. Exit 1 means the folder is not ignored: append the line `.context/` to the file `git rev-parse --path-format=absolute --git-path info/exclude` prints, and run the check again. Where the append is refused or the check still exits 1, print `printf '.context/\n' >> <that path>` for the person to run in their own terminal, and wait. Write nothing in `<study>` until the check exits 0. Never add `.context/` to `.gitignore`, which is a tracked file.
 6. Create `<study>/STATE.md`, holding the goal, the person's answers and a gate table with one row per phase plus a closing row for the two reports.
 
 ## 2. Digest the transcripts
