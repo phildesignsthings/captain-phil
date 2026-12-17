@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import fnmatch
 import io
 import plistlib
 import subprocess
@@ -61,6 +62,8 @@ class RealDriver(unittest.TestCase):
             "kanban.review_dispatch": True,
             "plugins.enabled": ["captain-phil"],
             "compression.threshold_tokens": 400000,
+            "command_allowlist": ["git force push (rewrites remote history)"],
+            "approvals.deny": setup_bot.FORCE_PUSH_DENY,
         }
         for key, value in want.items():
             with self.subTest(key=key):
@@ -209,6 +212,72 @@ class Writing(unittest.TestCase):
     def test_dry_run_writes_nothing(self):
         self.run_setup(dry_run=True)
         self.assertEqual(list(self.home.iterdir()), [])
+
+    def test_the_printed_scope_lets_a_hand_force_push(self):
+        # Kanban workers run unattended, so a rebased branch's push stops unless the scope allows it.
+        printed = self.run_setup(dry_run=True)
+        scope = printed[printed.index(f"# {self.managed}/config.yaml"):printed.index("3. The host gateway")]
+        self.assertEqual(safe_load(scope)["command_allowlist"], ["git force push (rewrites remote history)"])
+
+    def test_the_scope_allows_force_push_and_nothing_else(self):
+        # Pushes to main, merges and `gh api` writes keep their own rule keys, and stay gated.
+        pinned = setup_bot.flatten(safe_load(setup_bot.managed_scope_text(setup_bot.expected_config(REPO, "reviewer"),
+                                                                            str(self.managed))))
+        self.assertEqual(pinned["command_allowlist"], [setup_bot.FORCE_PUSH_RULE])
+
+    def test_the_printed_scope_refuses_a_forced_push_to_a_protected_branch(self):
+        # The allowlist key can't tell branches apart, and the remote-write guard skips a turn a
+        # person started, so these deny rules are what stops a forced push to main there.
+        printed = self.run_setup(dry_run=True)
+        scope = printed[printed.index(f"# {self.managed}/config.yaml"):printed.index("3. The host gateway")]
+        self.assertEqual(safe_load(scope)["approvals"]["deny"], setup_bot.FORCE_PUSH_DENY)
+
+    def test_the_deny_rules_tell_a_protected_branch_from_a_work_branch(self):
+        # Hermes matches each glob case-insensitively against the whole command, among other
+        # reads (docs: user-guide/security, "User-Defined Deny Rules"), so a hit here is a refusal.
+        def refused(command):
+            return any(fnmatch.fnmatchcase(command.lower(), rule.lower()) for rule in setup_bot.FORCE_PUSH_DENY)
+
+        for command in (
+            "git push --force origin main",
+            "git push --Force origin MAIN",
+            "git push origin main --force",
+            "git push --force-with-lease=main:abc1234 origin main",
+            "git push --force-with-lease origin HEAD:main",
+            "git push --force origin HEAD:refs/heads/master",
+            "git -C /tmp/repo push --force-if-includes --force-with-lease origin staging",
+            "git push origin +master",
+            "git push origin +master:master",
+            "git push origin +HEAD:staging",
+            "git push origin +refs/heads/fix-x:refs/heads/main",
+            "git push --force --all origin",
+            "git push --mirror --force origin",
+            "git push --force origin main>/dev/null",
+            "git push --force origin main>>push.log",
+            "git push --force origin main&>/dev/null",
+            "git push --force origin main>&2",
+            "git push --force origin main</dev/null",
+            "git push --force origin HEAD:main>/dev/null",
+            "git push --force origin main>/dev/null 2>&1",
+            "git push origin +main>/dev/null",
+            "git push origin +HEAD:staging>/dev/null",
+            "git push --force-with-lease origin staging>/dev/null",
+            "git push --force-with-lease origin fix/main",
+            "git push --force-with-lease -o merge_request.target=main origin fix-x",
+        ):
+            with self.subTest(refused=command):
+                self.assertTrue(refused(command))
+        for command in (
+            "git push --force-with-lease=fix-x:abc1234 origin fix-x",
+            "git push --force-with-lease=work/main-nav:abc1234 origin work/main-nav",
+            "git push --force-with-lease=staging-copy:abc1234 origin staging-copy",
+            "git push origin +fix-x",
+            "git push --force-with-lease origin fix-x>/dev/null 2>&1",
+            "git push origin main",
+            "git push -u origin fix-x",
+        ):
+            with self.subTest(pushes=command):
+                self.assertFalse(refused(command))
 
     def test_the_sheet_prints_one_host_launcher_and_no_per_bot_one(self):
         printed = self.run_setup()

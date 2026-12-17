@@ -143,6 +143,15 @@ Route the correction by what it is, and write a memory only for the last row.
 3. Invoke `unslop` on the commit message.
 4. Invoke `open-pr` (builder) where the work is being raised, and `unslop` the body before `gh pr create`.
 
+### Before pushing a rewritten branch
+
+After a rebase, an amend or a squash, the push has to replace what the remote holds.
+
+1. Push it only with a lease that names the branch and the commit you expect there: `git push --force-with-lease=<branch>:<sha> origin <branch>`, where `<sha>` is the remote head you last fetched (`git rev-parse origin/<branch>` before the rebase). A bare `--force`, `-f` or a `+<branch>` refspec overwrites whatever landed since you fetched, so never use one.
+2. Rewrite only your own work branch: the one the job gave you, or the head of the pull request you are fixing. Never the branch a pull request merges into, the trunk or the release branch, whatever the repo calls them, even where nothing stops the push.
+3. Run the push as a command of its own, never chained to another one. A rule that guards the trunk reads the whole command, so a branch named later in the chain can get the push refused.
+4. Where the push is refused, because the lease no longer matches or the harness stops it, fetch, say what you found and stop. Never retry it by another route.
+
 ## The hooks
 
 Two hooks hold the asking rules for the rest of the session. Both run `scripts/phil-hooks.mjs`, and `node scripts/phil-hooks.mjs test` runs its sample messages. Which harness runs them, and how, is in its file under `references/harness/`.
