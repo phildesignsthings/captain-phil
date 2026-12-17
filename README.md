@@ -54,11 +54,11 @@ Every skill belongs to one hand on deck who'd run it. One agent can run the whol
 |:---|:---|
 | first mate | Starting a product, opening and closing gates, cutting gates into legs and sending them out |
 | navigator | Plans, spikes, scope drift and workflow reviews |
-| designer | Taste, Paper boards, themes, creative directions |
+| designer | Taste, screen boards, themes, creative directions |
 | builder | Screens, components, comments and pull requests |
 | reviewer | Test plans, reviews, QA runs and design checks |
 | scribe | Docs, design records and retiring old notes |
-| all-hands | What every hand needs: the index, questions, reports, plain writing and proving a screen rendered |
+| all-hands | What every hand needs: the index, questions, reports, plain writing, drawing in Paper and proving a screen rendered |
 
 ## Install
 

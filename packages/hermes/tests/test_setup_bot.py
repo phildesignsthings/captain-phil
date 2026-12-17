@@ -88,6 +88,15 @@ class RealDriver(unittest.TestCase):
                 self.assertEqual(cfg["model"]["default"], tiers[tier])
                 self.assertEqual(cfg["skills"]["auto_load"], ["captain-phil-mode", f"{hand}-mode"])
 
+    def test_paper_is_never_disabled(self):
+        # Every hand draws plans and flows in Paper, so paper sits in all-hands and no bot disables it.
+        self.assertEqual(setup_bot.skill_hands(REPO)["paper"], "all-hands")
+        for hand in ("first-mate", "navigator", "designer", "builder", "reviewer", "scribe"):
+            with self.subTest(hand=hand):
+                cfg = setup_bot.expected_config(REPO, hand)
+                self.assertNotIn("paper", cfg["skills"]["disabled"])
+                self.assertIn(str(REPO / "skills" / "all-hands"), cfg["skills"]["external_dirs"])
+
 
 class DriverErrors(unittest.TestCase):
     def setUp(self):
@@ -165,8 +174,8 @@ class Writing(unittest.TestCase):
         self.assertEqual(plist["Label"], "com.captain-phil.gateway")
         self.assertEqual(setup_bot.launcher_path(), "/Library/LaunchDaemons/com.captain-phil.gateway.plist")
 
-    def run_setup(self, dry_run=False):
-        args = Namespace(hand="reviewer", release=str(REPO), managed_dir=str(self.managed), bots_user="cpbots",
+    def run_setup(self, dry_run=False, hand="reviewer"):
+        args = Namespace(hand=hand, release=str(REPO), managed_dir=str(self.managed), bots_user="cpbots",
                          dry_run=dry_run)
         out = io.StringIO()
         with redirect_stdout(out):
@@ -255,6 +264,25 @@ class Writing(unittest.TestCase):
         printed = self.run_setup()
         self.assertNotIn("sudo mv", printed)
         self.assertIn("nothing to move", printed)
+
+    def test_the_sheet_prints_papers_mcp_server_and_never_writes_it(self):
+        # The designer and reviewer drive no harness, so Paper reaches them only as the bot's own
+        # MCP server: stdio `paper mcp`, as Claude Code runs it (docs: user-guide/features/mcp).
+        for hand in ("builder", "reviewer"):
+            with self.subTest(hand=hand):
+                printed = self.run_setup(hand=hand)
+                at = printed.index("Paper's MCP server")
+                entry = printed[at:]
+                entry = entry[entry.index("mcp_servers:"): entry.index("Then check it")]
+                self.assertEqual(
+                    safe_load(entry)["mcp_servers"]["paper"],
+                    {"command": "/Users/cpbots/.paper/bin/paper", "args": ["mcp"]},
+                )
+                self.assertIn(f"hermes -p {hand} mcp test paper", printed)
+                disabled = next(l for l in printed.splitlines() if l.startswith("  skills.disabled = "))
+                self.assertNotIn("paper", disabled)
+                written = safe_load((self.home / "config.yaml").read_text(encoding="utf-8"))
+                self.assertNotIn("mcp_servers", written)
 
     def test_the_manifest_command_runs_and_lock_check_reads_it(self):
         root = Path(self.tmp.name) / "release"
