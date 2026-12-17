@@ -26,6 +26,25 @@ A voyage is a gate's work carried out by the crew. The first mate hands each leg
 
 In short: brief the leg, read the fuel, file or hold, take the result, then the next leg.
 
+## Who does what
+
+Every voyage uses the whole crew. Each leg goes to the hand whose lane it's in.
+
+| Hand | Lane |
+|:---|:---|
+| Navigator | Co-writes every plan with the first mate, from the brief to the gated plan: the plan, the legs, the gaps and the questions |
+| Designer | Anything visual, and the review boards in Paper through `show-me` |
+| Builder | Code and repo changes |
+| Reviewer | The review, on the card it reviews |
+| Scribe | The writing others read and keep: skills; docs, meaning the README's `Now` and `Decisions` sections, wiki pages, pull request bodies, changelogs and recorded decisions; and UX writing, the copy on screens |
+| First mate | Routes and gates. Writes no docs and merges nothing |
+
+Every hand still writes its own notes, with no handoff: card summaries and comments, review reports, working notes and board pins.
+
+- **Every gate ends with a scribe leg.** It updates the README, records the decisions and writes the pull request body or the changelog entry. Where those words ship, as a pull request body or a changelog, the reviewer reviews them on the same card.
+- **Hands keep to their lanes.** When a hand finishes work outside its lane, say so in the gate report and file that lane's leg the next time. No hand writes another lane's deliverable.
+- **Name the idle hands.** When you plan the voyage, before the first leg goes out, tell the designer which hands have no leg in this gate and why. An idle hand with no reason usually means the first mate is about to do its work.
+
 ## Requirements
 
 - **The legs**, from `cut-gates`. Where the gate hasn't been cut, run it first.
@@ -70,11 +89,11 @@ Don't file it. Tell the designer in one line which leg is held, the fuel line, a
 
 ## 5. Take the result
 
-When the card comes back, read the result against the leg's pass lines. A card with a review comes back done only once its review passed; one the reviewer stopped after its third failed round comes back stopped, and that stops the voyage: bring the designer the blocker and the one change you'd try. A leg that passes is done; write down what the next leg needs from it, and go to step 1 for the next leg. Where the leg made a commit for a pull request, raise it through `open-pr` once the review has passed; merging stays with the person.
+When the card comes back, read the result against the leg's pass lines. A card with a review comes back done only once its review passed; one the reviewer stopped after its third failed round comes back stopped, and that stops the voyage: bring the designer the blocker and the one change you'd try. A leg that passes is done; write down what the next leg needs from it, and go to step 1 for the next leg. A leg's commit waits on its branch; no pull request goes up mid-gate.
 
 A leg with no review that fails goes back to its hand once, with the failing lines. The same failure twice stops the voyage the same way.
 
-When the last leg is done, the gate goes to `wrap-gate`.
+The last leg is the scribe's. Once its review has passed, raise the gate's pull request through `open-pr` with the body the scribe wrote, then send the gate to `wrap-gate`. Merging stays with the person.
 
 ## Fuel questions
 
@@ -84,4 +103,4 @@ When the designer asks how much fuel is left, read it and answer with the number
 
 - Never files a card at or past 85% of the five-hour window, or into the week's last 15%.
 - Never files a card that follows another on its own.
-- Never does a leg's work itself, never files a separate review card, and never merges.
+- Never does a leg's work itself, never writes a doc, a pull request body or a changelog entry, never files a separate review card, and never merges.
