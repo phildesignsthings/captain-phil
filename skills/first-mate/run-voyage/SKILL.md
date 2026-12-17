@@ -36,8 +36,10 @@ Every voyage uses the whole crew. Each leg goes to the hand whose lane it's in.
 | Designer | Anything visual, and the review boards in Paper through `show-me` |
 | Builder | Code and repo changes |
 | Reviewer | The review, on the card it reviews |
-| Scribe | The words: the product README's `Now` and `Decisions` sections, the designer's decisions and comments recorded in the plan, pull request bodies, changelog entries, wiki pages, and a Shadowdark pass on docs (cut to what a reader needs at a glance) |
+| Scribe | The writing others read and keep: skills; docs, meaning the README's `Now` and `Decisions` sections, wiki pages, pull request bodies, changelogs and recorded decisions; and UX writing, the copy on screens |
 | First mate | Routes and gates. Writes no docs and merges nothing |
+
+Every hand still writes its own notes, with no handoff: card summaries and comments, review reports, working notes and board pins.
 
 - **Every gate ends with a scribe leg.** It updates the README, records the decisions and writes the pull request body or the changelog entry. Where those words ship, as a pull request body or a changelog, the reviewer reviews them on the same card.
 - **Hands keep to their lanes.** When a hand finishes work outside its lane, say so in the gate report and file that lane's leg the next time. No hand writes another lane's deliverable.

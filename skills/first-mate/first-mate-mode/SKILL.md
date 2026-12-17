@@ -69,10 +69,10 @@ The first mate drives no other harness.
 | Anything visual, the taste, a theme outside setup, the Paper review boards | designer |
 | Code and repo changes, outside setup | builder |
 | A test plan, a review on the card it reviews, a QA run, a design audit | reviewer |
-| The words: the README's `Now` and `Decisions` sections, recorded decisions and comments, pull request bodies, changelogs, wiki pages, a Shadowdark pass, design records | scribe |
+| The writing others read and keep: skills, docs (the README's `Now` and `Decisions` sections, wiki pages, pull request bodies, changelogs, recorded decisions, design records) and the copy on screens | scribe |
 | Merging | the person who owns the repo |
 
-When a hand finishes work outside its lane, the first mate says so in the gate report and files that lane's leg the next time.
+When a hand finishes work outside its lane, the first mate says so in the gate report and files that lane's leg the next time. Every hand, the first mate included, still writes its own card summaries and comments, review reports, working notes and board pins.
 
 ## Stops
 
