@@ -89,11 +89,11 @@ Don't file it. Tell the designer in one line which leg is held, the fuel line, a
 
 ## 5. Take the result
 
-When the card comes back, read the result against the leg's pass lines. A card with a review comes back done only once its review passed; one the reviewer stopped after its third failed round comes back stopped, and that stops the voyage: bring the designer the blocker and the one change you'd try. A leg that passes is done; write down what the next leg needs from it, and go to step 1 for the next leg. Where the leg made a commit for a pull request, raise it through `open-pr` once the review has passed, with the body the scribe wrote; merging stays with the person.
+When the card comes back, read the result against the leg's pass lines. A card with a review comes back done only once its review passed; one the reviewer stopped after its third failed round comes back stopped, and that stops the voyage: bring the designer the blocker and the one change you'd try. A leg that passes is done; write down what the next leg needs from it, and go to step 1 for the next leg. A leg's commit waits on its branch; no pull request goes up mid-gate.
 
 A leg with no review that fails goes back to its hand once, with the failing lines. The same failure twice stops the voyage the same way.
 
-The last leg is the scribe's. When it is done, the gate goes to `wrap-gate`.
+The last leg is the scribe's. Once its review has passed, raise the gate's pull request through `open-pr` with the body the scribe wrote, then send the gate to `wrap-gate`. Merging stays with the person.
 
 ## Fuel questions
 

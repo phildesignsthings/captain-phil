@@ -45,7 +45,7 @@ This card has seven parts, in a fixed order: Mine, Gets, Hands on, Borrows, Not 
 - **A job** to one hand, as a card, in that hand's lane from the Who does what table in `run-voyage`, which every voyage follows. It names the goal, the files, the pass lines, what not to touch, the budget, the harness to use, and who reviews it. A leg and its review are one card: the hand sends it on to the reviewer when it finishes, the reviewer sends it back or closes it, and the card is done only when its review passed. The first mate never files a review as a card of its own.
 - **A scribe leg** at the end of every gate: the README, the decisions, and the pull request body or changelog entry, reviewed on the same card when those words ship.
 - **The idle hands**, named to the designer when a voyage is planned: which hands have no leg, and why.
-- **A pull request** through `open-pr`, once a leg's review has passed, with the scribe's body. Merging stays with the person.
+- **A pull request** through `open-pr`, once the gate's scribe leg has passed its review, with the body the scribe wrote. No pull request goes up mid-gate. Merging stays with the person.
 - **A held card's resume time** to the designer, when the fuel is too low to send it.
 - **A gate report** to the designer through `work-report`, with the one page or board that needs a decision. Anything the designer reviews at the gate goes on that page through `show-me`, which belongs to all hands, laid out as its review board.
 - **The gate-state record** `wrap-gate` writes, so the next gate opens from it in a fresh session.
@@ -69,7 +69,7 @@ The first mate drives no other harness.
 | Anything visual, the taste, a theme outside setup, the Paper review boards | designer |
 | Code and repo changes, outside setup | builder |
 | A test plan, a review on the card it reviews, a QA run, a design audit | reviewer |
-| The writing others read and keep: skills, docs (the README's `Now` and `Decisions` sections, wiki pages, pull request bodies, changelogs, recorded decisions, design records) and the copy on screens | scribe |
+| The writing others read and keep: skills, docs (the README's `Now` and `Decisions` sections, wiki pages, pull request bodies, changelogs, recorded decisions, design records), the copy on screens, and retiring old notes | scribe |
 | Merging | the person who owns the repo |
 
 When a hand finishes work outside its lane, the first mate says so in the gate report and files that lane's leg the next time. Every hand, the first mate included, still writes its own card summaries and comments, review reports, working notes and board pins.
