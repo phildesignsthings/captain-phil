@@ -215,7 +215,7 @@ This part is for the admin who sets up hand bots. The release folder belongs to 
 Done when:
 
 - `ls "$RELEASE"` lists `plugin`, `skills` and `skills.sha256`.
-- The doctor prints `OK` and `registrations: 1 tool(s), 1 hook(s)`.
+- The doctor prints `OK` and `registrations: 2 tool(s), 1 hook(s)`.
 - `setup-bot` prints the bot's config, starting `setup-bot: <hand>, from` the driver in `$RELEASE`.
 
 ## Updating
