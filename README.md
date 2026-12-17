@@ -54,11 +54,11 @@ Every skill belongs to one hand on deck who'd run it. One agent can run the whol
 |:---|:---|
 | first mate | Starting a product, opening and closing gates, cutting gates into legs and sending them out |
 | navigator | Plans, spikes, scope drift and workflow reviews |
-| designer | Taste, Paper boards, themes, creative directions |
+| designer | Taste, screen boards, themes, creative directions |
 | builder | Screens, components, comments and pull requests |
 | reviewer | Test plans, reviews, QA runs and design checks |
 | scribe | Docs, design records and retiring old notes |
-| all-hands | What every hand needs: the index, questions, reports, plain writing and proving a screen rendered |
+| all-hands | What every hand needs: the index, questions, reports, plain writing, drawing in Paper and proving a screen rendered |
 
 ## Install
 
@@ -105,6 +105,7 @@ Each row is a moment in a session and the skill that runs then. For more detail,
 | | `review-build` | Reviews one commit against its test plan through a fresh reviewer agent |
 | | `qa-run` | Runs a test plan against a live build and reports pass or fail with evidence |
 | | `design-checks` | Holds the default taste's checks, run before anybody sees a design |
+| | `sdlc-review` | Takes a finished job on its own card, runs the right review, and closes the card or sends it back |
 | Starting a product | `start-project` | Sets up a new product: a branch, the connectors, project notes, the product record and the first surface |
 | | `new-surface` | Scaffolds a prototype or flow once you agree the design intent |
 | | `receive-prototype` | Moves a prototype into a real application, with real data and the demo code stripped |

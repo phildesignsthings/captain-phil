@@ -1,18 +1,22 @@
 ---
 name: paper
 description: >-
-  Design in Paper Desktop through the paper MCP — orient in the file, read the components the
-  code already ships, gate a from-scratch direction behind a written brief, build section by
-  section with small writes, screenshot to review, and work the designer's comment threads.
+  Draw in Paper Desktop through the paper MCP, from any hand: plans, flows, diagrams and boards of
+  options as well as screens. Orient in the file, read what the code already ships before drawing
+  a screen, gate a fresh design direction behind a written brief, build in small writes,
+  screenshot to review, and work the comment threads.
 when_to_use: >-
-  Use when designing or iterating on a board in Paper, reproducing coded screens on the canvas,
-  reading exact values out of a Paper file into code, or answering comments a designer left on a
-  board. Trigger phrases "design this in Paper", "put this on the board", "mock some
-  directions", "read this off the board", "work my Paper comments", "make a Paper file for
+  Use when any hand would rather draw something out than describe it: a plan, a user flow, a
+  diagram, a board of options or a screen. For screens, also use when iterating on a board,
+  reproducing coded screens on the canvas, reading exact values out of a Paper file into code, or
+  answering comments left on a board. Trigger phrases "draw this in Paper", "map the flow in
+  Paper", "sketch the plan on a board", "design this in Paper", "put this on the board", "mock
+  some directions", "read this off the board", "work my Paper comments", "make a Paper file for
   this".
 compatibility: >-
   Requires Paper Desktop running with the paper MCP server connected. Without it no step here can
-  run, so say so rather than describing a board from memory. Reads records.design, surfaces.root,
+  run, so say so rather than describing a board from memory. Any hand can connect it: a hand bot's
+  setup prints the server entry for its config. Reads records.design, surfaces.root,
   theme.dir, theme.registry, components.dir, components.registry, components.showcase, docs.local
   and dev.platform from the host file found through captain.json (references/captain-lookup.md),
   falling back to .agents/host.json. Every one of those is read in step 2 alone, and a null or
@@ -22,7 +26,7 @@ compatibility: >-
   because a simulator has no DOM to read them off.
 metadata:
   suite: captain-phil
-  hand: designer
+  hand: all-hands
   host: [records.design, surfaces.root, theme.dir, theme.registry, components.dir, components.registry, components.showcase, docs.local, dev.platform]
   captain: [products]
 ---
@@ -31,7 +35,9 @@ metadata:
 
 `references/paper.md` holds the precedence ladder, the gotcha index and the token reference. This file is the procedure. Go to the reference the moment Paper behaves oddly, and go to it before believing any note here over the shipped tool schemas.
 
-The short version: orient with `get_basic_info`, read what the code already built, post a brief and wait where the work is a fresh direction, then build one visual group per `write_html` call and screenshot after each.
+Any hand uses Paper to draw something out rather than describe it: a plan, a flow, a diagram, a board of options, or a screen. Screens are the designer's main use, and steps 2 and 3 apply only to them.
+
+The short version: orient with `get_basic_info`, read what the code already built when the board is a screen, post a brief and wait where the work is a fresh design direction, then build one visual group per `write_html` call and screenshot after each.
 
 ## 1. Open every session this way
 
@@ -51,7 +57,7 @@ The short version: orient with `get_basic_info`, read what the code already buil
 
 Read the codebase before the brief, never after. A board drawn against the Paper file's tokens alone specifies components that do not exist and variants a primitive cannot do, and nothing catches that until build time, after the designer has approved the board.
 
-Skip this step only where the surface is not in this repo.
+Skip this step where the surface is not in this repo, or where the board is a plan, a flow or a diagram rather than a screen.
 
 1. Read the surface's design record, found through `records.design`. The section holding its named rules is the list of designs the surface has already rejected.
 2. Read the theme the surface pins, out of `theme.registry` and the file it names in `theme.dir`, for the values behind the tokens the board spends.
@@ -66,7 +72,7 @@ Drop the line for any slot that is `null` or absent, and say in the brief which 
 
 ## 3. Gate a fresh direction behind a brief
 
-Skip this step only where the task is reproduction or a read: that work makes no design call, so it loads no taste and posts no brief. Otherwise, load the `design-process` skill before writing the brief, and the pieces its recipe names for the work the board does.
+Skip this step where the task is reproduction, a read, or a plan, flow or diagram: that work makes no design call on a screen, so it loads no taste and posts no brief. Otherwise, load the `design-process` skill before writing the brief, and the pieces its recipe names for the work the board does. A hand that can't load it hands the fresh direction to the designer.
 
 Post a design brief **before any mutation call**, and wait for the answer. This is a hard gate rather than a suggestion, because a board built against an unstated direction gets rejected whole.
 
@@ -76,7 +82,7 @@ The brief carries six things, in this order: mood candidates, the chosen mood, t
 
 1. Write small and often — one visual group per `write_html` call, with `targetNodeId` and `mode: "insert-children"`. A card with a header, four rows and a footer is six calls, so the designer watches it build.
 2. Style with real CSS: flex layouts and containers, `var(--token)` inline, and no utility classes. Units are `px` for font size, `em` for tracking, `px` for line height.
-3. Reuse rather than re-author — `duplicate_nodes` plus `set_text_content`, `update_styles` or `delete_nodes`, or an `<x-paper-clone node-id="…">` inside `write_html`. Paper has no component or instance system, and tokens alone are live-linked.
+3. Reuse rather than re-author — `duplicate_nodes` plus `set_text_content`, `update_styles` or `delete_nodes`, or an `<x-paper-clone node-id="…">` inside `write_html`. Paper also has components, in public beta: an instance follows its main component and keeps its own overrides. The paper MCP works them through `write_jsx_component`, `get_jsx_component`, `export_jsx_component`, `set_component_link`, `update_props` and `reset_overrides`. Read https://paper.design/docs/components and the shipped tool schemas before making or editing one, because this skill holds no components workflow yet.
 4. Reorder and reparent with `move_nodes`, which preserves node IDs and keeps existing references valid. Never delete and rewrite a subtree to change its structure.
 5. Screenshot after each meaningful group and review it: spacing, typography, contrast, alignment, artboard fit, repetition. Shoot at 1x, and use `scale: 2` only to read small text.
 6. Call `finish_working_on_nodes` when you pause or finish.
@@ -85,7 +91,7 @@ Consume tokens the file already holds rather than recreating them, per `referenc
 
 ## 5. Lay the page out
 
-A page reads **left to right for the flow and top to bottom for a screen's states**. Clone a board the page already holds with `<x-paper-clone>` rather than re-deriving the numbers.
+A page reads **left to right for the flow and top to bottom for a screen's states**. Clone a board the page already holds with `<x-paper-clone>` rather than re-deriving the numbers. The board sizes below are for screens. A plan, flow or diagram keeps the same reading order, the band headers and the note rules, and sizes its boxes to what they hold.
 
 | What | Value |
 |---|---|
@@ -119,6 +125,7 @@ The rules the numbers do not carry:
 
 ## 6. Pick the mode
 
+- **A plan, a flow or a diagram** — skip steps 2 and 3, give it its own page, and build it a group at a time, left to right in the order it happens. One box holds one step or one idea, and an arrow or a note says what links two boxes.
 - **From scratch** — run the step 3 gate, then build section by section.
 - **Iterating on coded screens** — run step 2 against the screen, mock variations on the canvas, and screenshot-compare. Touch no code until the designer picks a direction.
 - **Reproducing coded UI** — build it 1:1 as labelled cards, with no invented variants, grouped by screen, in gated passes the designer reviews between.
@@ -128,16 +135,16 @@ The rules the numbers do not carry:
 
 ## 7. Work the comment threads
 
-A designer's comments are the review channel: `list_comment_threads` → `get_comment_thread` → fix → `set_comment_thread_status`. Resolve each thread as you land it.
+The comments a person leaves on the board are the review channel: `list_comment_threads` → `get_comment_thread` → fix → `set_comment_thread_status`. Resolve each thread as you land it.
 
 1. Convert and record every pin in a frame **before** editing that frame. Offsets are frozen against the layout at comment time, so one deletion or resize throws every later conversion off by the reflow.
 2. Resolve "this" and "and here" from the pin rather than from the screenshot. Add the pinned node's `worldX` and `worldY` to the thread's `xOffset` and `yOffset`, then match the result against `get_node_info` bounds.
 3. Treat two nearby pins with different wording as two complaints until you have read both.
-4. Leave a thread **open** where the designer still has to decide something. Paper ships no reply tool, so anything awaiting an answer goes in your report.
+4. Leave a thread **open** where the person still has to decide something. Paper ships no reply tool, so anything awaiting an answer goes in your report.
 
 ## Before handing back
 
-1. Give the designer a handoff link — `https://app.paper.design/file/<fileId>/<pageId>` — paired with the file and page **names**. Node IDs re-key and names do not.
+1. Give the person a handoff link — `https://app.paper.design/file/<fileId>/<pageId>` — paired with the file and page **names**. Node IDs re-key and names do not.
 2. List the threads you resolved and the ones left open with the question each is waiting on.
 3. Name every component the boards invented, so the build knows what it owes before it starts.
 4. Send any fresh trap to the skill suite as a change to `references/paper.md`, generalized into a rule, and record it in this repo's own notes meanwhile.

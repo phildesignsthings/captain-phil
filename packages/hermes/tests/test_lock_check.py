@@ -37,9 +37,10 @@ class World:
         self.user = getpass.getuser()
 
         write_skill(self.release, "all-hands", "captain-phil-mode")
+        write_skill(self.release, "all-hands", "paper")
         write_skill(self.release, HAND, f"{HAND}-mode", {"borrows": "[design-process, design-start]", "model": "strong"})
         write_skill(self.release, HAND, "review-build")
-        for name in ("design-process", "design-start", "motion", "paper"):
+        for name in ("design-process", "design-start", "motion"):
             write_skill(self.release, "designer", name)
         write_skill(self.release, "builder", "new-screen")
         subprocess.run(["sh", "-c", setup_bot.MANIFEST_COMMAND], cwd=self.release, check=True)
@@ -314,7 +315,7 @@ class LockCheck(unittest.TestCase):
         self.assertOnlyMiss("lock_record")
 
     def test_release_readonly(self):
-        (self.w.release / "skills" / "designer" / "paper").chmod(0o755)
+        (self.w.release / "skills" / "all-hands" / "paper").chmod(0o755)
         self.assertOnlyMiss("release_readonly")
 
     def test_suite_locked(self):
@@ -411,7 +412,7 @@ class LockCheck(unittest.TestCase):
 
     def test_dispatcher_review_dispatch_is_held_by_the_managed_scope(self):
         # The managed scope covers the whole gateway process, the default profile included.
-        self.w.edit_default("kanban.review_dispatch", True)
+        self.w.edit_default("kanban.review_dispatch", False)
         self.assertEqual(self.w.misses(), [])
 
     def test_dispatcher_review_dispatch_where_the_managed_scope_doesnt_pin_it(self):
@@ -422,9 +423,21 @@ class LockCheck(unittest.TestCase):
         del cfg["kanban"]["review_dispatch"]
         path.write_text(safe_dump(cfg, sort_keys=False), encoding="utf-8")
         make_readonly(self.w.managed)
-        self.w.edit_default("kanban.review_dispatch", True)
+        self.w.edit_default("kanban.review_dispatch", False)
         self.assertOnlyMiss("dispatcher", also=("managed_dir",))
-        self.assertIn("kanban.review_dispatch is True for the host", self.w.run()["dispatcher"].detail)
+        self.assertIn("kanban.review_dispatch is False for the host, want True", self.w.run()["dispatcher"].detail)
+
+    def test_dispatcher_review_dispatch_pinned_off_in_an_old_managed_scope(self):
+        # The managed scope a release before the review lane printed pins it False. The pin also
+        # overrides the bot's own config, so config_keys misses along with it.
+        path = self.w.managed / "config.yaml"
+        make_writable(self.w.managed)
+        cfg = safe_load(path.read_text(encoding="utf-8"))
+        cfg["kanban"]["review_dispatch"] = False
+        path.write_text(safe_dump(cfg, sort_keys=False), encoding="utf-8")
+        make_readonly(self.w.managed)
+        self.assertOnlyMiss("dispatcher", also=("managed_dir", "config_keys"))
+        self.assertIn("kanban.review_dispatch is False for the host, want True", self.w.run()["dispatcher"].detail)
 
     def test_the_default_profile_is_the_profiles_folders_parent(self):
         self.assertEqual(setup_bot.default_home(self.w.home), self.w.root)

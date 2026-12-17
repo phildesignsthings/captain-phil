@@ -18,7 +18,11 @@ The bot is a Hermes profile made with `hermes profile create reviewer --no-skill
 
 ## Where jobs arrive
 
-A review job is a kanban card assigned to `reviewer`. One gateway per host, run from the default profile, serves every hand bot and dispatches their cards; the bot has no gateway of its own. The worker is a `hermes -p reviewer chat -q` run, so the auto-loaded card applies. The report goes back with `kanban_complete`: the summary opens with pass or fail, and the findings carry file and line.
+A review job is a kanban card assigned to `reviewer`. One gateway per host, run from the default profile, serves every hand bot and dispatches their cards; the bot has no gateway of its own. The worker is a `hermes -p reviewer chat -q` run, so the auto-loaded card applies.
+
+Most review jobs come in the review lane: the hand that did the work ends its card with `kanban_request_review(reviewer="reviewer")`, and with `kanban.review_dispatch: true` (pinned by the managed scope) the dispatcher spawns the reviewer on that same card, with `sdlc-review` loaded. The reviewer ends the card with `kanban_complete` on a pass, `kanban_request_changes` naming each important finding on a fail, or `kanban_block` after the third failed round. The reviewer never files a review card and never completes a card it didn't review. The calls, the round count and why the skill carries Hermes's name are in the `sdlc-review` skill's `references/harness/hermes.md`.
+
+A card filed straight to `reviewer` (a test plan, a QA pass the first mate asked for) ends with `kanban_complete`: the summary opens with pass or fail, and the findings carry file and line.
 
 ## The lock
 

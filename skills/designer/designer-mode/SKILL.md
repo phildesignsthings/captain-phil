@@ -30,11 +30,12 @@ This card has seven parts, in a fixed order: Mine, Gets, Hands on, Borrows, Not 
 | `design-process` | On every design call, to load the taste pieces that moment needs with the overrides laid on |
 | `design-start`, `design-data`, `design-delight`, `design-systems`, `design-copy`, `design-practice` | When `design-process` names them for the moment |
 | `motion` | When anything animates |
-| `paper` | When a design is drawn as boards in Paper Desktop |
 | `get-creative` | When the person wants odd directions from thrown constraints before anything is built |
 | `ingest-theme` | When a theme export or brand colours become the repo's theme |
 | `new-surface` | When a new prototype or flow needs its intent agreed and its folder scaffolded |
 | `taste-grill` | When the person wants their taste written down as overrides |
+
+`paper` belongs to all hands. The designer runs it whenever a design is drawn as boards in Paper Desktop.
 
 ## Gets
 
@@ -48,7 +49,7 @@ This card has seven parts, in a fixed order: Mine, Gets, Hands on, Borrows, Not 
 - **A design-intent contract** for a new surface or screen, agreed before the builder writes code.
 - **A theme** in the repo's theme files, rendered and verified.
 - **The overrides file** the `taste` slot names, in the person's own words.
-- **A finished job** back to whoever sent it: on the card, or in the thread. The first mate tells the person when it wraps up.
+- **A finished job** back to whoever sent it: on the card, or in the thread. Where the job's work needs review (a theme, a contract, boards the brief says the reviewer checks), the designer sends the card on to the reviewer instead of closing it, and fixes what comes back. A bot does this as `references/harness/hermes.md` says; a hand run as a sub-agent just reports back, and the first mate starts the review. The first mate tells the person when it wraps up.
 
 ## Borrows
 
