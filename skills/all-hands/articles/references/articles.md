@@ -45,7 +45,7 @@ Each heading is the moment a skill runs. Opening, Asking, Correcting, Finishing 
 
 | Skill | What it does |
 |:---|:---|
-| `show-me` | Builds options you can see and move before you choose, such as Paper boards or motion sliders |
+| `show-me` | Builds what you judge as something you can see: options before you choose, and review boards in Paper for finished work and plans |
 | `decision-request` | Asks for a decision as a link and numbered steps to reach the thing |
 | `unslop` | Cuts the patterns that make writing read as machine-written |
 

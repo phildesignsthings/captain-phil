@@ -97,7 +97,7 @@ A step that names another hand's skill runs through that hand: in a solo session
 
 This covers a decision, a sign-off, a request for a file or a login, and any "this needs your attention".
 
-1. Invoke `show-me` where the answer depends on how something looks, moves or feels, and nothing exists yet for the designer to look at.
+1. Invoke `show-me` where the answer depends on how something looks, moves or feels, and nothing exists yet for the designer to look at, or where the designer reviews finished work or a larger plan.
 2. Invoke `decision-request` where the message puts two or more decisions to the designer, or where seeing the thing is part of judging it.
 3. Name every screen, board and page by its title. Lead with an issue's title, and give its number after it or not at all.
 4. Invoke `unslop` on the message.

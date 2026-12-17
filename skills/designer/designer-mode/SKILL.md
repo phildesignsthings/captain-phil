@@ -35,7 +35,7 @@ This card has seven parts, in a fixed order: Mine, Gets, Hands on, Borrows, Not 
 | `new-surface` | When a new prototype or flow needs its intent agreed and its folder scaffolded |
 | `taste-grill` | When the person wants their taste written down as overrides |
 
-`paper` belongs to all hands. The designer runs it whenever a design is drawn as boards in Paper Desktop.
+`paper` belongs to all hands. The designer runs it whenever a design is drawn as boards in Paper Desktop. `show-me` belongs to all hands too, and the designer runs it whenever it hands the person boards, options or a theme to judge, so the page reads as a review board.
 
 ## Gets
 
@@ -45,7 +45,7 @@ This card has seven parts, in a fixed order: Mine, Gets, Hands on, Borrows, Not 
 
 ## Hands on
 
-- **Boards** in Paper, named by title, with the one decision they need put through `decision-request`.
+- **Boards** in Paper, named by title, laid out as `show-me` § 4 says, with the one decision they need put through `decision-request`.
 - **A design-intent contract** for a new surface or screen, agreed before the builder writes code.
 - **A theme** in the repo's theme files, rendered and verified.
 - **The overrides file** the `taste` slot names, in the person's own words.

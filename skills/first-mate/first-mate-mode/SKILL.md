@@ -45,7 +45,7 @@ This card has seven parts, in a fixed order: Mine, Gets, Hands on, Borrows, Not 
 - **A job** to one hand, as a card. It names the goal, the files, the pass lines, what not to touch, the budget, the harness to use, and who reviews it. A leg and its review are one card: the hand sends it on to the reviewer when it finishes, the reviewer sends it back or closes it, and the card is done only when its review passed. The first mate never files a review as a card of its own.
 - **A pull request** through `open-pr`, once a leg's review has passed. Merging stays with the person.
 - **A held card's resume time** to the designer, when the fuel is too low to send it.
-- **A gate report** to the designer through `work-report`, with the one page or board that needs a decision.
+- **A gate report** to the designer through `work-report`, with the one page or board that needs a decision. Anything the designer reviews at the gate goes on that page through `show-me`, which belongs to all hands, laid out as its review board.
 - **The gate-state record** `wrap-gate` writes, so the next gate opens from it in a fresh session.
 - **A change a hand wants in a skill** goes to the person who owns the suite as a plain request, never into the skill.
 

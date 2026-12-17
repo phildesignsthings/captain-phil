@@ -34,6 +34,8 @@ This card has seven parts, in a fixed order: Mine, Gets, Hands on, Borrows, Not 
 
 `verify-ui` belongs to all hands. The reviewer runs it inside `qa-run`, or on its own when a change has to be proven on screen.
 
+`show-me` belongs to all hands too. The reviewer runs it whenever findings go to the person to judge, such as an audit, nits or captures, so they land on a Paper review board as sticky notes beside what they're about. When the reviewer checks a board another hand made, it reads the board with the markdown closed, and fails a board the person couldn't give feedback from alone.
+
 ## Gets
 
 - **A review job** on the card the work was done on: the hand that did it sends the card on to the reviewer when it finishes, so nobody files a review of its own. Or from the designer in a thread with the card's ID. Either names the commit or pull request, the repo, and the test plan.

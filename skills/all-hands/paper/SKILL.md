@@ -12,7 +12,8 @@ when_to_use: >-
   answering comments left on a board. Trigger phrases "draw this in Paper", "map the flow in
   Paper", "sketch the plan on a board", "design this in Paper", "put this on the board", "mock
   some directions", "read this off the board", "work my Paper comments", "make a Paper file for
-  this".
+  this". Where the board is something the user will review or judge, start at show-me, which
+  says how the page reads, and draw it here.
 compatibility: >-
   Requires Paper Desktop running with the paper MCP server connected. Without it no step here can
   run, so say so rather than describing a board from memory. Any hand can connect it: a hand bot's
@@ -91,6 +92,8 @@ Consume tokens the file already holds rather than recreating them, per `referenc
 
 ## 5. Lay the page out
 
+A page the person reviews (a board of options, finished work or a plan) follows `show-me` § 4 for how it reads: sticky notes, the summary, rows. Where its rules and this section's differ, `show-me` wins.
+
 A page reads **left to right for the flow and top to bottom for a screen's states**. Clone a board the page already holds with `<x-paper-clone>` rather than re-deriving the numbers. The board sizes below are for screens. A plan, flow or diagram keeps the same reading order, the band headers and the note rules, and sizes its boxes to what they hold.
 
 | What | Value |
@@ -125,7 +128,7 @@ The rules the numbers do not carry:
 
 ## 6. Pick the mode
 
-- **A plan, a flow or a diagram** — skip steps 2 and 3, give it its own page, and build it a group at a time, left to right in the order it happens. One box holds one step or one idea, and an arrow or a note says what links two boxes.
+- **A plan, a flow or a diagram** — skip steps 2 and 3, give it its own page, and build it a group at a time, left to right in the order it happens. One box holds one step or one idea, and an arrow or a note says what links two boxes. Lay the page out as `show-me` § 4 says.
 - **From scratch** — run the step 3 gate, then build section by section.
 - **Iterating on coded screens** — run step 2 against the screen, mock variations on the canvas, and screenshot-compare. Touch no code until the designer picks a direction.
 - **Reproducing coded UI** — build it 1:1 as labelled cards, with no invented variants, grouped by screen, in gated passes the designer reviews between.
