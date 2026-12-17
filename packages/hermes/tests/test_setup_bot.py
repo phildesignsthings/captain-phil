@@ -262,7 +262,7 @@ class Writing(unittest.TestCase):
             "git push origin +main>/dev/null",
             "git push origin +HEAD:staging>/dev/null",
             "git push --force-with-lease origin staging>/dev/null",
-            "git push --force-with-lease origin jas/main",
+            "git push --force-with-lease origin fix/main",
             "git push --force-with-lease -o merge_request.target=main origin fix-x",
         ):
             with self.subTest(refused=command):

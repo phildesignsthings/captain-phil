@@ -70,7 +70,7 @@ def force_push_deny_rules(branches=PROTECTED_BRANCHES) -> list[str]:
     only contains one (main-nav) still pushes. Hermes splits a command at `;`, `&&`, `|` and
     newlines before matching, but a glued redirect stays in the word. A glob reads the whole
     command, so a compound command that mentions a protected branch anywhere after a forced push
-    is refused too, and so is a work branch whose last segment is protected (jas/main) or a push
+    is refused too, and so is a work branch whose last segment is protected (fix/main) or a push
     option that names one (-o target=main): both err toward refusing. A forced push that names no
     branch, from a checkout of a protected one, isn't caught; the push checklist in
     captain-phil-mode covers it.
