@@ -1,6 +1,7 @@
 # Leg <n> of <total>: <title>
 
 **Hand:** <the hand that takes it: navigator, designer, builder, reviewer or scribe>
+**Review:** <the hand that reviews the work and the test plan it reviews against, or "none" and why>
 
 ## Goal
 

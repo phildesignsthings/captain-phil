@@ -41,7 +41,7 @@ This card has seven parts, in a fixed order: Mine, Gets, Hands on, Borrows, Not 
 - **A doc or a note** in the home `write-doc` picks, with one home per fact.
 - **A design record** for the surface, and the rules it found, filed into the lessons file or the record.
 - **A frozen note**, moved to the archive with a pointer to what replaced it.
-- **A finished job** back to whoever sent it, through `work-report` in the docs shape.
+- **A finished job** back to whoever sent it, through `work-report` in the docs shape. Where the job's work needs review, the scribe sends the card on to the reviewer instead of closing it, and fixes what comes back. A bot does this as `references/harness/hermes.md` says; a hand run as a sub-agent just reports back, and the first mate starts the review.
 
 ## Borrows
 

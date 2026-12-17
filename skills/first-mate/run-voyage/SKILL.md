@@ -60,6 +60,8 @@ On a dry run, print this block and stop:
 
 File the card yourself, right after the fuel read, with the brief as its body. Never link it to an earlier card or set it to start when another finishes: a card set to follow another goes out on its own when that one is done, and that skips the fuel read. The order of the legs comes from filing each one only after the last one's result is back.
 
+A leg and its review are one card. The hand sends the card on to the reviewer the brief's Review line names when it finishes, the reviewer sends it back with findings or closes it, and the card is done only when its review passed. Never file a review as a card of its own, and never close a card for a hand or a reviewer.
+
 Two legs that change the same files never run at once, and only one leg that drives a browser runs at a time.
 
 ## 4. Hold the card
@@ -68,7 +70,9 @@ Don't file it. Tell the designer in one line which leg is held, the fuel line, a
 
 ## 5. Take the result
 
-When the hand reports back, read the result against the leg's pass lines. A leg that passes is done; write down what the next leg needs from it, and go to step 1 for the next leg. A leg that fails goes back to its hand once, with the failing lines. The same failure twice stops the voyage: bring the designer the blocker and the one change you'd try.
+When the card comes back, read the result against the leg's pass lines. A card with a review comes back done only once its review passed; one the reviewer stopped after its third failed round comes back stopped, and that stops the voyage: bring the designer the blocker and the one change you'd try. A leg that passes is done; write down what the next leg needs from it, and go to step 1 for the next leg. Where the leg made a commit for a pull request, raise it through `open-pr` once the review has passed; merging stays with the person.
+
+A leg with no review that fails goes back to its hand once, with the failing lines. The same failure twice stops the voyage the same way.
 
 When the last leg is done, the gate goes to `wrap-gate`.
 
@@ -80,4 +84,4 @@ When the designer asks how much fuel is left, read it and answer with the number
 
 - Never files a card at or past 85% of the five-hour window, or into the week's last 15%.
 - Never files a card that follows another on its own.
-- Never does a leg's work itself, and never merges.
+- Never does a leg's work itself, never files a separate review card, and never merges.

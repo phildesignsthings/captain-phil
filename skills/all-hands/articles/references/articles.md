@@ -92,6 +92,7 @@ Each heading is the moment a skill runs. Opening, Asking, Correcting, Finishing 
 | `review-build` | Reviews one commit against its test plan through a fresh reviewer agent |
 | `qa-run` | Runs a test plan against a live build and reports pass or fail with evidence |
 | `design-checks` | Holds the default taste's checks, run before anybody sees a design |
+| `sdlc-review` | Takes a finished job on its own card, runs the right review, and closes the card or sends it back |
 
 ### Starting a product
 
@@ -171,7 +172,7 @@ Each hand has a driver, `<hand>-mode`: a role card in seven parts, always in thi
 - **navigator**: navigator-mode, run-spike, drift-check, workflow-reflection, plan-it
 - **designer**: designer-mode, get-creative, ingest-theme, new-surface, taste-grill, design-process, design-start, design-data, design-delight, design-systems, design-copy, design-practice, motion
 - **builder**: builder-mode, new-screen, add-primitive, receive-prototype, tidy-comments, open-pr, house-style
-- **reviewer**: reviewer-mode, audit-design, test-plan, review-build, qa-run, design-checks
+- **reviewer**: reviewer-mode, audit-design, test-plan, review-build, qa-run, design-checks, sdlc-review
 - **scribe**: scribe-mode, write-doc, record-design, freeze-memory
 
 ## Keeping the suite current

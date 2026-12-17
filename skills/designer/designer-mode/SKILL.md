@@ -49,7 +49,7 @@ This card has seven parts, in a fixed order: Mine, Gets, Hands on, Borrows, Not 
 - **A design-intent contract** for a new surface or screen, agreed before the builder writes code.
 - **A theme** in the repo's theme files, rendered and verified.
 - **The overrides file** the `taste` slot names, in the person's own words.
-- **A finished job** back to whoever sent it: on the card, or in the thread. The first mate tells the person when it wraps up.
+- **A finished job** back to whoever sent it: on the card, or in the thread. Where the job's work needs review (a theme, a contract, boards the brief says the reviewer checks), the designer sends the card on to the reviewer instead of closing it, and fixes what comes back. A bot does this as `references/harness/hermes.md` says; a hand run as a sub-agent just reports back, and the first mate starts the review. The first mate tells the person when it wraps up.
 
 ## Borrows
 

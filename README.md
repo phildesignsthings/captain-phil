@@ -105,6 +105,7 @@ Each row is a moment in a session and the skill that runs then. For more detail,
 | | `review-build` | Reviews one commit against its test plan through a fresh reviewer agent |
 | | `qa-run` | Runs a test plan against a live build and reports pass or fail with evidence |
 | | `design-checks` | Holds the default taste's checks, run before anybody sees a design |
+| | `sdlc-review` | Takes a finished job on its own card, runs the right review, and closes the card or sends it back |
 | Starting a product | `start-project` | Sets up a new product: a branch, the connectors, project notes, the product record and the first surface |
 | | `new-surface` | Scaffolds a prototype or flow once you agree the design intent |
 | | `receive-prototype` | Moves a prototype into a real application, with real data and the demo code stripped |
