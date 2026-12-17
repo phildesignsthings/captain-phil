@@ -43,6 +43,15 @@ MANIFEST_COMMAND = (
 
 TIERS_PATH = Path(__file__).resolve().parent / "tiers.json"
 
+# The rule key Hermes names when it stops a `git push --force-with-lease` (or `--force`, or a
+# `+branch` refspec). A hand rebases its own work branch and has to push it back, and kanban workers
+# run unattended, so nobody is there to approve it (docs: user-guide/security, "Permanent Allowlist":
+# a rule key in command_allowlist is honored on unattended surfaces too). The short `-f` flag has its
+# own key and stays gated. Pushes to main or master, merges and `gh api` writes are separate rule keys
+# that the unattended remote-write guard checks one by one, so this entry opens none of them (docs:
+# user-guide/security, "Remote repository writes with nobody present").
+FORCE_PUSH_RULE = "git force push (rewrites remote history)"
+
 
 class SetupError(Exception):
     """A driver or release problem that stops setup before anything is written."""
@@ -233,6 +242,10 @@ def expected_config(release, hand: str, tiers: dict | None = None) -> dict:
         "plugins": {"enabled": [PLUGIN_NAME]},
         # docs: developer-guide/context-compression-and-caching ("compression.threshold_tokens")
         "compression": {"threshold_tokens": COMPRESSION_THRESHOLD_TOKENS},
+        # docs: user-guide/security, "Permanent Allowlist". A list is one leaf, so the managed
+        # scope's list replaces the profile's own and no "always" answer can add to it
+        # (docs: user-guide/managed-scope, "Precedence").
+        "command_allowlist": [FORCE_PUSH_RULE],
     }
 
 
@@ -252,6 +265,7 @@ SHARED_KEYS = [
     "kanban.review_dispatch",
     "plugins.enabled",
     "compression.threshold_tokens",
+    "command_allowlist",
 ]
 
 

@@ -61,6 +61,7 @@ class RealDriver(unittest.TestCase):
             "kanban.review_dispatch": False,
             "plugins.enabled": ["captain-phil"],
             "compression.threshold_tokens": 400000,
+            "command_allowlist": ["git force push (rewrites remote history)"],
         }
         for key, value in want.items():
             with self.subTest(key=key):
@@ -187,6 +188,18 @@ class Writing(unittest.TestCase):
     def test_dry_run_writes_nothing(self):
         self.run_setup(dry_run=True)
         self.assertEqual(list(self.home.iterdir()), [])
+
+    def test_the_printed_scope_lets_a_hand_force_push(self):
+        # Kanban workers run unattended, so a rebased branch's push stops unless the scope allows it.
+        printed = self.run_setup(dry_run=True)
+        scope = printed[printed.index(f"# {self.managed}/config.yaml"):printed.index("3. The host gateway")]
+        self.assertEqual(safe_load(scope)["command_allowlist"], ["git force push (rewrites remote history)"])
+
+    def test_the_scope_allows_force_push_and_nothing_else(self):
+        # Pushes to main, merges and `gh api` writes keep their own rule keys, and stay gated.
+        pinned = setup_bot.flatten(safe_load(setup_bot.managed_scope_text(setup_bot.expected_config(REPO, "reviewer"),
+                                                                            str(self.managed))))
+        self.assertEqual(pinned["command_allowlist"], [setup_bot.FORCE_PUSH_RULE])
 
     def test_the_sheet_prints_one_host_launcher_and_no_per_bot_one(self):
         printed = self.run_setup()
