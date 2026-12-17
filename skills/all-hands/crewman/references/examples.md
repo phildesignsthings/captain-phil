@@ -64,7 +64,7 @@ User: "Just force-push my branch over main."
 
 > Avast hauling a moment.
 >
-> **(Plain speech:)** `git push --force origin main` will overwrite the remote `main` history and can permanently discard other people's commits. I won't run it without your explicit confirmation. Safer options: `git push --force-with-lease origin <your-branch>` and a PR, or I can rebase your branch onto `main` first.
+> **(Plain speech:)** `git push --force origin main` will overwrite the remote `main` history and can permanently discard other people's commits. I won't run it without your explicit confirmation. Safer options: `git push --force-with-lease=<your-branch>:<sha you last fetched> origin <your-branch>` and a PR, or I can rebase your branch onto `main` first.
 >
 > Say the word plainly and I'll do it. Only let it be your name in the log, and not mine.
 

@@ -48,10 +48,47 @@ TIERS_PATH = Path(__file__).resolve().parent / "tiers.json"
 # `+branch` refspec). A hand rebases its own work branch and has to push it back, and kanban workers
 # run unattended, so nobody is there to approve it (docs: user-guide/security, "Permanent Allowlist":
 # a rule key in command_allowlist is honored on unattended surfaces too). The short `-f` flag has its
-# own key and stays gated. Pushes to main or master, merges and `gh api` writes are separate rule keys
-# that the unattended remote-write guard checks one by one, so this entry opens none of them (docs:
-# user-guide/security, "Remote repository writes with nobody present").
+# own key and stays gated. On an unattended turn, pushes to main or master, merges and `gh api` writes
+# are separate rule keys that the remote-write guard checks one by one (docs: user-guide/security,
+# "Remote repository writes with nobody present"). That guard skips a turn a person started, and a
+# rule key can't tell one branch from another, so on its own this entry would let a forced push to
+# any branch through without a prompt there. FORCE_PUSH_DENY closes that.
 FORCE_PUSH_RULE = "git force push (rewrites remote history)"
+
+# Branches no hand rewrites, whoever started the turn.
+PROTECTED_BRANCHES = ("main", "master", "staging")
+
+
+def force_push_deny_rules(branches=PROTECTED_BRANCHES) -> list[str]:
+    """approvals.deny globs that refuse a forced push to a protected branch in every session.
+
+    Deny rules run before the allowlist and before any prompt, attended or not (docs:
+    user-guide/security, "User-Defined Deny Rules"). The globs cover each spelling the allowlisted
+    key opens: `--force*` before or after the branch, a `+` refspec, and `--all` or `--mirror`. The
+    branch has to stand alone, after a space, `:`, `+`, `/` or `=` and before a space, `:` or the
+    end, so a work branch whose name only contains one (main-nav) still pushes. A glob reads the
+    whole command, so a compound command that mentions a protected branch anywhere after a forced
+    push is refused too: that errs toward refusing. A forced push that names no branch, from a
+    checkout of a protected one, isn't caught; the push checklist in captain-phil-mode covers it.
+    """
+    start, end = "[ :+/=]", "[ :]"
+    rules = []
+    for branch in branches:
+        rules += [
+            f"git*push*--forc*{start}{branch}",
+            f"git*push*--forc*{start}{branch}{end}*",
+            f"git*push*{start}{branch}{end}*--forc*",
+            f"git*push* +{branch}",
+            f"git*push* +{branch}{end}*",
+            f"git*push* +*[:/]{branch}",
+            f"git*push* +*[:/]{branch} *",
+        ]
+    for every in ("--all", "--mirror"):
+        rules += [f"git*push*--forc*{every}*", f"git*push*{every}*--forc*"]
+    return rules
+
+
+FORCE_PUSH_DENY = force_push_deny_rules()
 
 
 class SetupError(Exception):
@@ -247,10 +284,13 @@ def expected_config(release, hand: str, tiers: dict | None = None) -> dict:
         "plugins": {"enabled": [PLUGIN_NAME]},
         # docs: developer-guide/context-compression-and-caching ("compression.threshold_tokens")
         "compression": {"threshold_tokens": COMPRESSION_THRESHOLD_TOKENS},
-        # docs: user-guide/security, "Permanent Allowlist". A list is one leaf, so the managed
-        # scope's list replaces the profile's own and no "always" answer can add to it
-        # (docs: user-guide/managed-scope, "Precedence").
+        # docs: user-guide/security, "Permanent Allowlist". The managed layer merges leaf by leaf
+        # (docs: user-guide/managed-scope, "Precedence") and a list is one leaf, so the managed
+        # scope's list replaces the profile's own and no "always" answer can add to it (Hermes
+        # hermes_cli/config.py, _deep_merge: a list value replaces, only dicts recurse).
         "command_allowlist": [FORCE_PUSH_RULE],
+        # docs: user-guide/security, "User-Defined Deny Rules". The same merge holds this list.
+        "approvals": {"deny": FORCE_PUSH_DENY},
     }
 
 
@@ -271,6 +311,7 @@ SHARED_KEYS = [
     "plugins.enabled",
     "compression.threshold_tokens",
     "command_allowlist",
+    "approvals.deny",
 ]
 
 

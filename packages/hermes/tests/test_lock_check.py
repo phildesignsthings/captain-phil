@@ -182,6 +182,18 @@ class LockCheck(unittest.TestCase):
         self.assertOnlyMiss("managed_dir")
         self.assertIn("command_allowlist", self.w.run()["managed_dir"].detail)
 
+    def test_managed_dir_from_a_scope_without_the_force_push_deny_rules(self):
+        # A scope from the first cut of the force-push entry: a forced push to main would then run
+        # unasked in a session a person started.
+        path = self.w.managed / "config.yaml"
+        make_writable(self.w.managed)
+        cfg = safe_load(path.read_text(encoding="utf-8"))
+        del cfg["approvals"]
+        path.write_text(safe_dump(cfg, sort_keys=False), encoding="utf-8")
+        make_readonly(self.w.managed)
+        self.assertOnlyMiss("managed_dir")
+        self.assertIn("approvals.deny", self.w.run()["managed_dir"].detail)
+
     def test_skills_hash(self):
         skill = self.w.release / "skills" / HAND / "review-build" / "SKILL.md"
         make_writable(skill.parent)
