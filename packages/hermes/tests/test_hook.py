@@ -165,6 +165,67 @@ class BareClaude(unittest.TestCase):
                 self.assertIn("claude_code tool", out["message"])
                 self.assertIn("crew tmux session missing: the captain reopens it", out["message"])
 
+    def assert_blocked(self, commands):
+        for command in commands:
+            with self.subTest(command=command):
+                out = self.blocked("terminal", {"command": command})
+                self.assertIsNotNone(out, command)
+                self.assertEqual(out["action"], "block")
+                self.assertIn("claude_code tool", out["message"])
+
+    def test_a_shell_started_with_c_and_a_quoted_run_is_blocked(self):
+        self.assert_blocked((
+            'bash -c "claude -p hi"',
+            "zsh -lc 'claude -p hi'",
+            "sh -c 'claude -p hi'",
+            "/bin/bash -l -c 'claude --print hi'",
+        ))
+
+    def test_a_run_behind_a_shell_keyword_is_blocked(self):
+        self.assert_blocked((
+            "if true; then claude -p hi; fi",
+            "for f in a b; do claude -p hi; done",
+            "if false; then :; else claude -p hi; fi",
+            "{ claude -p hi; }",
+        ))
+
+    def test_a_run_behind_sudo_xargs_or_caffeinate_is_blocked(self):
+        self.assert_blocked((
+            "sudo claude -p hi",
+            "sudo -u bot claude -p hi",
+            "cat brief | xargs -0 claude -p",
+            "ls | xargs -n 1 claude -p",
+            "caffeinate -i claude -p hi",
+            "caffeinate -t 3600 claude -p hi",
+        ))
+
+    def test_the_npx_package_is_blocked(self):
+        self.assert_blocked((
+            "npx @anthropic-ai/claude-code -p hi",
+            "npx -y @anthropic-ai/claude-code@latest --print hi",
+        ))
+
+    def test_print_with_a_value_is_blocked(self):
+        self.assert_blocked(("claude --print=true", "claude --print=1 'hi'"))
+
+    def test_a_p_after_double_dash_belongs_to_the_inner_command(self):
+        self.assertIsNone(hook.pre_tool_call("terminal", {"command": "claude mcp add figma -- npx -y figma-mcp -p 3845"}, "t1"))
+
+    def test_a_heredoc_body_is_text_not_a_command(self):
+        for command in (
+            "cat > notes.md <<EOF\nclaude -p hi\nEOF",
+            "cat > notes.md <<'EOF'\nclaude -p hi\nEOF\necho done",
+            "cat <<-END > notes.md\n\tclaude -p hi\n\tEND",
+        ):
+            with self.subTest(command=command):
+                self.assertIsNone(hook.pre_tool_call("terminal", {"command": command}, "t1"))
+
+    def test_a_run_after_a_heredoc_ends_is_still_blocked(self):
+        self.assert_blocked((
+            "cat > notes.md <<EOF\nhello\nEOF\nclaude -p hi",
+            "cat <<< word\nclaude -p hi\nword",
+        ))
+
     def test_typing_it_into_a_running_shell_is_blocked_too(self):
         out = self.blocked("process_manage", {"action": "submit", "session_id": "p1", "data": "claude -p hi"})
         self.assertEqual(out["action"], "block")

@@ -42,16 +42,40 @@ def guard_script(plugin_dir: Path | None = None) -> Path | None:
 # Tools whose arguments a shell runs: the terminal, and input typed into a process it started.
 SHELL_TOOLS = {"terminal", "process_manage"}
 
-# `claude -p` or `claude --print` where `claude` is the command: at the start, or after a
-# separator or `$(`, behind any `VAR=value`, `env` (with its flags), `exec`, `command`, `nohup`,
-# `time` or `timeout <n>`, by name or by path. Its flags may come before -p. Text that only
-# names it, inside quotes or after `grep`, isn't a command and passes.
+# `claude -p`, `claude --print` or `claude --print=<x>` where `claude` is the command: at the
+# start, after a separator or `$(`, or as the script of `bash -c` / `zsh -lc` / `sh -c`. It may
+# sit behind any `VAR=value`, `env` (with its flags), `exec`, `command`, `nohup`, `time`,
+# `timeout <n>`, `sudo [-u <user>]`, `xargs [flags]`, `caffeinate [flags]`, `npx [flags]` or the
+# shell words `then`, `do`, `else` and `{`, and be named, given by path, or be the npx package
+# `@anthropic-ai/claude-code`. Its flags may come before -p, up to a `--`, after which the words
+# belong to the command it starts. This catches a bot sliding back into the habit, not one set on
+# getting round it: text that only names the command, inside quotes or after `grep`, passes.
+FLAGS = r"(?:\s+-[^\s;&|]+(?:\s+\d+)?)*"
 BARE_CLAUDE = re.compile(
-    r"(?:^|[;&|(`\n]|\$\()\s*"
+    r"(?:^|[;&|(`\n]|\$\(|\b(?:ba|z|da)?sh(?:\s+-[A-Za-z]+)*?\s+-[A-Za-z]*c[A-Za-z]*\s+['\"]?)\s*"
     r"(?:(?:[A-Za-z_][A-Za-z0-9_]*=\S*|env(?:\s+-u\s+\S+|\s+-[A-Za-z-]+)*|exec|command|nohup|time"
-    r"|timeout\s+\S+)\s+)*"
-    r"(?:\S*/)?claude(?:\s+[^\s;&|]+)*?\s+(?:-p|--print)(?=\s|$|[;&|)])"
+    r"|timeout\s+\S+|sudo(?:\s+-u\s+\S+|\s+-[A-Za-z]+)*|xargs" + FLAGS + r"|caffeinate" + FLAGS
+    + r"|npx" + FLAGS + r"|then|do|else|\{)\s+)*"
+    r"(?:\S*/)?claude(?:-code(?:@[^\s;&|]+)?)?(?:\s+(?!--(?:\s|$))[^\s;&|]+)*?"
+    r"\s+(?:-p|--print(?:=[^\s;&|)]*)?)(?=\s|$|[;&|)'\"])"
 )
+
+# A heredoc's body is text for the command it feeds, so its lines are dropped before the search.
+# `<<EOF`, `<<'EOF'`, `<<"EOF"` and `<<-EOF` (whose closing line may be indented with tabs).
+HEREDOC = re.compile(r"(?<!<)<<(?!<)(-?)\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\2")
+
+
+def without_heredoc_bodies(text: str) -> str:
+    kept, closing = [], []
+    for line in text.split("\n"):
+        if closing:
+            dash, word = closing[0]
+            if (line.lstrip("\t") if dash else line) == word:
+                closing.pop(0)
+            continue
+        kept.append(line)
+        closing = [(m.group(1), m.group(3)) for m in HEREDOC.finditer(line)]
+    return "\n".join(kept)
 
 CLAUDE_MESSAGE = (
     "Blocked: run Claude Code with the claude_code tool, never `claude -p` from the terminal. A hand "
@@ -64,7 +88,7 @@ CLAUDE_MESSAGE = (
 
 def bare_claude(tool_name: str, args) -> bool:
     """True when a shell tool's arguments start `claude -p` themselves."""
-    return tool_name in SHELL_TOOLS and bool(BARE_CLAUDE.search(text_of(args)))
+    return tool_name in SHELL_TOOLS and bool(BARE_CLAUDE.search(without_heredoc_bodies(text_of(args))))
 
 # Cheap prefilter, so most tool calls never start a Node process.
 MAYBE_PUBLISHING = re.compile(r"\bgit\b[\s\S]*?\bcommit\b|\bgh\b[\s\S]*?\bpr\b[\s\S]*?\bcreate\b")
