@@ -8,7 +8,25 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The smoke reminder diffs against the base branch, which a shallow clone doesn't have.
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm run guard
+      - run: npm run guard:selftest
+      # The built packages carry the skills' text word for word, and the check still catches a drift.
+      - run: npm run build:check
+      - run: npm run build:selftest
+      # test:packages runs the Hermes plugin's Python tests through uv. The plugin reads YAML
+      # with Hermes' own hermes_yaml, so CI reads it from a pinned Hermes release.
+      - uses: actions/checkout@v4
+        with:
+          repository: NousResearch/hermes-agent
+          ref: v1.0.3
+          path: .context/hermes-agent
+      - uses: astral-sh/setup-uv@v6
+      - run: npm run test:packages
+        env:
+          HERMES_AGENT_DIR: ${{ github.workspace }}/.context/hermes-agent

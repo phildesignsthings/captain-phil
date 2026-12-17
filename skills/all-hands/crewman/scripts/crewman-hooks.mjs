@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /*
-  crewman's hook. Claude Code registers it when the skill is invoked and runs it for the rest of the
-  session.
+  crewman's hook. A harness that runs a skill's frontmatter hooks registers it when the skill is
+  invoked and runs it for the rest of the session; references/harness/ says which harnesses do.
 
     node crewman-hooks.mjs prompt   UserPromptSubmit: flags a message that may be rule 6's off switch.
     node crewman-hooks.mjs test     Runs the sample messages below and exits 1 on any mismatch.

@@ -12,7 +12,7 @@ captain-phil is a set of agent skills for product designers who build with codin
 ## Where to start
 
 1. Install the skills, the host file and `captain.json` by [INSTALL.md](https://github.com/phildesignsthings/captain-phil/blob/main/INSTALL.md).
-2. Invoke `captain-phil-mode` at the start of a session. Its checklists call the right skill at each moment.
+2. Invoke `captain-phil-mode` at the start of a session. Its checklists call the right skill at each moment, and its map loads each hand's driver when the work reaches that hand.
 3. Without the mode, invoke `confirm-scope` with your request, or name a skill, such as `open-pr` or `verify-ui`.
 
 ## Skills
@@ -23,7 +23,13 @@ Each heading is the moment a skill runs. Opening, Asking, Correcting, Finishing 
 
 | Skill | What it does |
 |:---|:---|
-| `captain-phil-mode` | Turns on the checklists that call the right skill at each moment of a session |
+| `captain-phil-mode` | Indexes the suite: the shared rules, the map from each moment to its hand, and the checklists that call the right skill |
+| `first-mate-mode` | The first mate's role card: what it owns, what it gets and hands on, what it borrows, and where it stops |
+| `navigator-mode` | The navigator's role card: what it owns, what it gets and hands on, what it borrows, and where it stops |
+| `designer-mode` | The designer's role card: what it owns, what it gets and hands on, what it borrows, and where it stops |
+| `builder-mode` | The builder's role card: what it owns, what it gets and hands on, what it borrows, the harness it may drive, and where it stops |
+| `reviewer-mode` | The reviewer's role card: what it owns, what it gets and hands on, what it borrows, and where it stops |
+| `scribe-mode` | The scribe's role card: what it owns, what it gets and hands on, and where it stops |
 | `taste-grill` | Asks where your taste differs from the default, one question at a time, and writes your overrides |
 | `articles` | Answers what the suite is, what a skill does, and where to start |
 | `crewman` | Talks to you as Rodger, a pirate of the crew in 1716. Code and commands stay plain |
@@ -70,6 +76,13 @@ Each heading is the moment a skill runs. Opening, Asking, Correcting, Finishing 
 | Skill | What it does |
 |:---|:---|
 | `plan-it` | Turns an idea into a written plan split into gates, one decision at a time |
+
+### Running the crew
+
+| Skill | What it does |
+|:---|:---|
+| `cut-gates` | Cuts a scoped gate into legs, each one small enough for one hand to finish in a fresh context |
+| `run-voyage` | Sends each leg to its hand as a card, after a fuel read, and holds the card when the seat is low |
 
 ### Reviewing
 
@@ -151,13 +164,15 @@ A repo's own `.agents/host.json` still works, with a warning, until a future rel
 
 Each skill belongs to one hand, the member of the crew who runs it, tagged as `metadata.hand`. The suite's source files each skill under its hand's folder, and an install drops that folder, so in your repo the tag is the only place the hand shows. Every hand loads the all-hands skills.
 
-- **all-hands**: captain-phil-mode, articles, crewman, unslop, confirm-scope, grill-me, show-me, decision-request, clean-done, work-report
-- **first-mate**: start-project, gate, wrap-gate
-- **navigator**: run-spike, drift-check, workflow-reflection, plan-it
-- **designer**: paper, get-creative, ingest-theme, new-surface, taste-grill, design-process, design-start, design-data, design-delight, design-systems, design-copy, design-practice, motion
-- **builder**: new-screen, add-primitive, receive-prototype, tidy-comments, open-pr, house-style
-- **reviewer**: verify-ui, audit-design, test-plan, review-build, qa-run, design-checks
-- **scribe**: write-doc, record-design, freeze-memory
+Each hand has a driver, `<hand>-mode`: a role card in seven parts, always in this order. Mine is the skills it owns and when each runs. Gets is the work that reaches it, and Hands on is what it passes on. Borrows is the other hands' skills it may load, listed in `metadata.borrows`, with any harness it may drive. Not mine is each outside moment and the hand that takes it. Stops is its hard stops, and Model is its tier, strong or fast. `captain-phil-mode` is the index: it maps each moment to its hand, and in a solo session it loads a hand's driver when the work reaches that hand.
+
+- **all-hands**: captain-phil-mode, articles, crewman, unslop, confirm-scope, grill-me, show-me, decision-request, clean-done, work-report, verify-ui
+- **first-mate**: first-mate-mode, start-project, gate, wrap-gate, cut-gates, run-voyage
+- **navigator**: navigator-mode, run-spike, drift-check, workflow-reflection, plan-it
+- **designer**: designer-mode, paper, get-creative, ingest-theme, new-surface, taste-grill, design-process, design-start, design-data, design-delight, design-systems, design-copy, design-practice, motion
+- **builder**: builder-mode, new-screen, add-primitive, receive-prototype, tidy-comments, open-pr, house-style
+- **reviewer**: reviewer-mode, audit-design, test-plan, review-build, qa-run, design-checks
+- **scribe**: scribe-mode, write-doc, record-design, freeze-memory
 
 ## Keeping the suite current
 

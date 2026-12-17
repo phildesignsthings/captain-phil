@@ -40,7 +40,7 @@ Where `$1` names the gate, use it verbatim in the record's heading and in the re
 
 ## 1. Run the checks
 
-1. Run `node <this skill's dir>/scripts/check-baseline.mjs` from anywhere inside the project. It looks for the repo's answers — `checks.typecheck` and its siblings in the host file first, found through `captain.json` as `references/captain-lookup.md` describes and falling back to the repo's `.agents/host.json`, then a legacy baseline file, then the package manifest's own scripts — runs every check in parallel, and prints one plain-language line per check. Its output is written for the designer; paste it, never restate it.
+1. Run `node <this skill's dir>/scripts/check-baseline.mjs` from anywhere inside the project. It looks for the repo's answers — `checks.typecheck` and its siblings in the host file first, found through `captain.json` as `references/captain-lookup.md` describes and falling back to the repo's `.agents/host.json`, then a legacy baseline file, then the package manifest's own scripts — runs every check in parallel, and prints one plain-language line per check. Its output is written for the designer; paste it, never restate it. Where each harness keeps the brain's pointer file and the legacy baseline file is in `references/harness/claude-code.md` and `references/harness/hermes.md`; the script reads both from `references/harness/paths.json`.
 2. Read exit code 1 as "at least one line needs action". A count under its baseline means the check did not run fully, and a line naming missing packages means `npm ci`, then rerun.
 3. Run it with `--record` only when the designer has agreed a known failure stays.
 

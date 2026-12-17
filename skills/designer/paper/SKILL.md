@@ -58,7 +58,7 @@ Skip this step only where the surface is not in this repo.
 3. Read `components.registry` for which primitives are installed, and open `components.showcase` where a variant's real range matters. Where `components.registry` is `null`, list `components.dir` instead. Where `dev.platform` is `native`, the showcase is a deep link, opened on the simulator through `verify-ui`.
 4. Open the screens that ship under `surfaces.root`, and read the components the new board sits beside.
 5. Check `docs.local` for the repo's own reference board before drawing the first one from scratch.
-6. Name in the brief every component the board reuses, and every one it invents. An invented component is a decision the designer makes knowingly, and `add-primitive` is what answers it.
+6. Name in the brief every component the board reuses, and every one it invents. An invented component is a decision the designer makes knowingly, and the builder adds it to the app.
 
 Drop the line for any slot that is `null` or absent, and say in the brief which of these you could not check. A board built against an unread design record reproposes something the surface already rejected.
 

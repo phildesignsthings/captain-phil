@@ -1,0 +1,14 @@
+{
+  "name": "captain-phil",
+  "description": "Captain Phil's agent-skill suite, as one Claude Code plugin.",
+  "owner": {
+    "name": "Captain Phil"
+  },
+  "plugins": [
+    {
+      "name": "captain-phil",
+      "source": "./",
+      "description": "Captain Phil's agent-skill suite for product designers."
+    }
+  ]
+}

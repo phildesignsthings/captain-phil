@@ -13,6 +13,7 @@ Setup happens once per designer, in two steps: install the skills, then set up t
 | Step 1 | The skills | Globally (default), or the product repo if the team asked |
 | Step 2 | `captain.json`, the brain's index, and the pointer file to it | The brain's root, and `~/.claude/captain.json` |
 | Add a product repo | One host file per product repo, `hosts/<repo>.json`, and the repo's entry in `captain.json` | The brain |
+| The packages | The skills as a Claude Code plugin, or as a Hermes package for hand bots, in place of step 1 | A clone of this repo |
 
 ## Setup, once per designer
 
@@ -35,7 +36,7 @@ Run the global form unless the team asked for a project install (item 4). Never 
   npx skills add phildesignsthings/captain-phil -g --skill '*' --agent universal --agent claude-code -y
   ```
 
-- Only if the team asked for it (item 4), the project form, from the product repo's root. It isn't the default because it puts 45 skills into someone else's repo, often committed, where teammates and clients see them.
+- Only if the team asked for it (item 4), the project form, from the folder the designer starts sessions in: the product repo's root, or the app's folder in a monorepo. It isn't the default because it puts every skill in the suite into someone else's repo, often committed, where teammates and clients see them.
 
   ```bash
   npx skills add phildesignsthings/captain-phil --skill '*' --agent universal --agent claude-code -y
@@ -151,6 +152,71 @@ Done when:
 - `node -e 'JSON.parse(require("fs").readFileSync("captain.json", "utf8"))'` still exits 0 in the brain.
 - The repo's `products` entry has `path` set to the product repo, and its `host` file exists in the brain.
 - A fresh session in the product repo runs `/articles`, and it reports the host file found in the brain.
+
+## The packages
+
+The skills also ship as two packages, built from this repo: a Claude Code plugin, and a Hermes package for hand bots. Step 1's `npx skills add` keeps working, and stays the default for a designer. Pick one form per machine: with both, every skill loads twice.
+
+### Build the packages
+
+From any folder, with Node 22 or later:
+
+```bash
+git clone https://github.com/phildesignsthings/captain-phil.git && cd captain-phil && npm run build:check
+```
+
+It writes `dist/claude-code/` and `dist/hermes/`, then checks that both packages carry the source's skill text word for word.
+
+Done when: the last line reads `build:check: ok`.
+
+### The Claude Code plugin
+
+From the clone's root:
+
+```bash
+claude plugin marketplace add ./dist/claude-code
+claude plugin install captain-phil@captain-phil
+```
+
+The plugin reads its files from `dist/claude-code/` where they sit, so keep the clone. To update, run `git pull` and `npm run build:check` in it, then start a fresh session. Each skill's name takes the plugin's prefix, as in `/captain-phil:captain-phil-mode`.
+
+**Warning:** the plugin runs three hooks in every session, not only after a skill loads: `captain-phil-mode`'s asking rules, `crewman`'s off switch, and a guard that blocks pirate words in a commit message or a pull request.
+
+Done when:
+
+- `claude plugin list` shows `captain-phil@captain-phil` with `Status: ✔ enabled`.
+- `claude plugin details captain-phil` lists the skills and `Hooks (3)  PreToolUse, UserPromptSubmit, Stop`.
+
+### The Hermes package
+
+This part is for the admin who sets up hand bots. The release folder belongs to the admin and is read-only to the bots, so file permissions keep any bot from changing a skill.
+
+1. From the clone's root, set `RELEASE` to a folder that doesn't exist yet, such as `export RELEASE=/Users/Shared/captain-phil`. Copy the package in and write its manifest:
+
+   ```bash
+   mkdir "$RELEASE" && cp -R dist/hermes/. "$RELEASE" && cd "$RELEASE" && find skills -type f ! -name .DS_Store -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256 > skills.sha256
+   ```
+
+2. Check the plugin loads:
+
+   ```bash
+   hermes plugins doctor "$RELEASE/plugin" --ci
+   ```
+
+3. For each bot, as the bots' user, with `HERMES_HOME` set to that bot's home, link the plugin in, enable it, and write the bot's config. The example writes the reviewer's:
+
+   ```bash
+   mkdir -p "$HERMES_HOME/plugins" && ln -s "$RELEASE/plugin" "$HERMES_HOME/plugins/captain-phil" && hermes plugins enable captain-phil
+   hermes captain-phil setup-bot reviewer --release "$RELEASE"
+   ```
+
+   `setup-bot` prints the config it wrote, then the steps the admin runs to lock the bot. Restart the gateway afterwards, because it loads plugins only when it starts.
+
+Done when:
+
+- `ls "$RELEASE"` lists `plugin`, `skills` and `skills.sha256`.
+- The doctor prints `OK` and `registrations: 1 tool(s), 1 hook(s)`.
+- `setup-bot` prints the bot's config, starting `setup-bot: <hand>, from` the driver in `$RELEASE`.
 
 ## Updating
 

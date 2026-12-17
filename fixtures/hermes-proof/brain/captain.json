@@ -1,0 +1,12 @@
+{
+  "taste": null,
+  "plans": "plans",
+  "tools": null,
+  "products": [
+    {
+      "name": "shop",
+      "path": "../shop",
+      "host": null
+    }
+  ]
+}

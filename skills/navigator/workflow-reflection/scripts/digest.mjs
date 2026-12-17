@@ -1,7 +1,13 @@
 #!/usr/bin/env node
-// Cuts Claude Code session transcripts down to digests a reading agent can get
-// through: what the person typed, the last thing Claude said before each of
-// their messages, and a header of dates, models, tokens, skills and sub-agents.
+// Cuts session transcripts down to digests a reading agent can get through:
+// what the person typed, the last thing the agent said before each of their
+// messages, and a header of dates, models, tokens, skills and sub-agents.
+//
+// Reads transcripts in the shape Claude Code keeps them. For Hermes, run
+// read-hermes-export.mjs on an export first, and pass --harness hermes. Which
+// tool loads a skill and which starts a sub-agent differs per harness, and so
+// does how much of a transcript's file name names its session, so those live
+// in ../references/harness/transcripts.json.
 //
 // Writes one <workspace>__<date>__<session>.md per main session, plus:
 //   index.tsv  one row per session, with its digest size and token totals
@@ -14,12 +20,12 @@
 // Exits 0 once the digests are written, 2 on bad usage.
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
-import { basename, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 
 const USAGE = `usage: digest.mjs <out dir> <project dir or glob>... [--user LABEL] [--branch NAME]
-                  [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--strip PREFIX]`;
+                  [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--strip PREFIX] [--harness NAME]`;
 const HUMAN_MAX = 2500;
 const REPLY_MAX = 900;
 const TOKEN_KEYS = ["input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens"];
@@ -93,7 +99,27 @@ function top(counts, n) {
   return Object.fromEntries(Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, n));
 }
 
-function digest(path, branchFilter) {
+// Which tool loads a skill and which starts a sub-agent, and how many of a
+// transcript file name's characters name its session (null for all of them),
+// for one harness, from
+// ../references/harness/transcripts.json. import.meta.url is the resolved path,
+// so this finds the file through an installer's link too. Null for a harness
+// the file doesn't name.
+function harnessTools(name) {
+  const file = join(dirname(fileURLToPath(import.meta.url)), "..", "references", "harness", "transcripts.json");
+  return JSON.parse(readFileSync(file, "utf8"))[name] ?? null;
+}
+
+// One entry per sub-agent a tool call started: a call that carries a batch
+// starts one per item in it.
+function agentLabels(input, agent) {
+  const batch = agent.batch ? input?.[agent.batch] : null;
+  return (Array.isArray(batch) ? batch : [input]).map(
+    (a) => `${(agent.type && a?.[agent.type]) ?? "general"}/${(agent.model && a?.[agent.model]) ?? "inherit"}`,
+  );
+}
+
+function digest(path, branchFilter, harness) {
   const rows = readRows(path);
   const branches = count(rows.map((r) => r.gitBranch));
   if (branchFilter && !branches[branchFilter]) return null;
@@ -126,8 +152,8 @@ function digest(path, branchFilter) {
         if (b.type === "text" && b.text?.trim()) lastReply = b.text;
         if (b.type !== "tool_use") continue;
         tools.push(b.name);
-        if (b.name === "Skill") skills.push(b.input?.skill);
-        if (b.name === "Agent") agents.push(`${b.input?.subagent_type ?? "general"}/${b.input?.model ?? "inherit"}`);
+        if (b.name === harness.skill.tool) skills.push(b.input?.[harness.skill.name]);
+        if (b.name === harness.agent.tool) agents.push(...agentLabels(b.input, harness.agent));
       }
     }
   }
@@ -212,7 +238,7 @@ function sharedPrefix(names) {
 }
 
 function main(argv) {
-  const opts = { user: "USER", branch: null, since: null, until: null, strip: null };
+  const opts = { user: "USER", branch: null, since: null, until: null, strip: null, harness: "claude-code" };
   const positional = [];
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i].startsWith("--") ? argv[i].slice(2) : null;
@@ -222,6 +248,11 @@ function main(argv) {
   const [out, ...patterns] = positional;
   if (!out || !patterns.length) {
     console.error(USAGE);
+    return 2;
+  }
+  const harness = harnessTools(opts.harness);
+  if (!harness) {
+    console.error(`no harness named "${opts.harness}" in references/harness/transcripts.json`);
     return 2;
   }
   const projects = [...new Set(patterns.flatMap(expand))];
@@ -240,12 +271,12 @@ function main(argv) {
     const name = basename(proj);
     const ws = (name.startsWith(prefix) ? name.slice(prefix.length) : name).replace(/^-+/, "") || "main";
     for (const f of readdirSync(proj).filter((x) => x.endsWith(".jsonl")).sort()) {
-      const d = digest(join(proj, f), opts.branch);
+      const d = digest(join(proj, f), opts.branch, harness);
       if (!d || !d.convo.length) continue;
       const day = d.start.slice(0, 10);
       if (opts.since && day < opts.since) continue;
       if (opts.until && day > opts.until) continue;
-      const sid = f.slice(0, 8);
+      const sid = harness.session_chars ? f.slice(0, harness.session_chars) : f.slice(0, -".jsonl".length);
       const all = byModel(d.totals);
       const text = [
         `# ${ws} / ${sid} — ${d.title}`,

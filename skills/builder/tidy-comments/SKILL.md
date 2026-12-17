@@ -43,9 +43,11 @@ The short version: collect the files the diff touched, resolve the format comman
 
 ## 3. Dispatch the sub-agent
 
-1. Launch one general-purpose agent in the foreground with `agent.md`'s prompt verbatim.
+1. Start one fresh sub-agent with `agent.md`'s prompt verbatim, and wait for it to return before going on.
 2. Fill in the file scopes from step 1 and the format command from step 2.
 3. Hand it nothing else. It reads the files and runs the diffs itself.
+
+How each harness starts a fresh sub-agent and waits for it is in `references/harness/claude-code.md` and `references/harness/hermes.md`.
 
 ## 4. Ask about the rest
 

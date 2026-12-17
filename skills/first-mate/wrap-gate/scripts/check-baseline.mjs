@@ -9,14 +9,18 @@
 //        { "checks": { "cwd": "app",                   // optional, relative to the repo root
 //                      "lint": { "cmd": "npm run lint", "baseline": 5, "cwd": "." }, ... } }
 //   2. Walking up from cwd: <project>/.agents/host.json, the in-repo fallback, read the same way
-//      and only up to the git root, then <project>/.claude/checks-baseline.json, with the checks
-//      one level deeper
+//      and only up to the git root, then the legacy baseline file, with the checks one level
+//      deeper
 //        { "cwd": "app", "checks": { ... } }
 //   A check's own "cwd" overrides the top-level one. Both are relative to the config's project root:
 //   the products entry's path for a host file in the brain, and the host file's grandparent or the
 //   baseline file's grandparent for the other two.
 // Without either, the script runs package.json's typecheck, lint, test and format scripts against
 // a baseline of 0, and says so.
+//
+// Where a harness keeps the brain's pointer file and the legacy baseline file is that harness's
+// own business, so those paths live in ../references/harness/paths.json beside the rest of the
+// harness specifics, and this script reads every harness's entry in turn.
 //
 // --record writes the counts back into whichever file it read and leaves every other key alone.
 // The host file carries answers no check produced, and a rewrite that dropped them would delete the
@@ -27,11 +31,28 @@ import { spawn } from "node:child_process";
 import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, delimiter, dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const RECORD = process.argv.includes("--record");
 
 const LOOKUP_URL = "https://github.com/phildesignsthings/captain-phil/blob/main/captain/README.md";
 const ROADMAP_URL = "https://github.com/phildesignsthings/captain-phil/projects";
+
+// Each harness's `pointer` (the brain's pointer file, under the home directory) and
+// `legacyBaseline` (the old per-repo baseline file, under a project folder), in the order they are
+// tried. A missing or unreadable file means no harness paths, and the lookup runs without them.
+// import.meta.url is the resolved path, so this finds the file through an installer's link too.
+function harnessPaths() {
+  const file = join(dirname(fileURLToPath(import.meta.url)), "..", "references", "harness", "paths.json");
+  try {
+    return Object.values(JSON.parse(readFileSync(file, "utf8"))).filter((h) => h && typeof h === "object");
+  } catch {
+    return [];
+  }
+}
+const HARNESS_PATHS = harnessPaths();
+const POINTERS = HARNESS_PATHS.map((h) => h.pointer).filter((p) => typeof p === "string");
+const LEGACY_BASELINES = HARNESS_PATHS.map((h) => h.legacyBaseline).filter((p) => typeof p === "string");
 
 // The nearest folder at or above `dir` that holds `.git`, or null outside a repo.
 function findGitRoot(dir) {
@@ -72,10 +93,11 @@ function findBrainConfig(start, notes) {
   // working directory and its git root are only places to look.
   const candidates = [start, gitRoot].filter(Boolean).map((d) => ({ dir: d, named: false }));
   if (process.env.CAPTAIN_BRAIN) candidates.push({ dir: process.env.CAPTAIN_BRAIN, named: true });
-  const pointer = join(home, ".claude", "captain.json");
-  if (existsSync(pointer)) {
-    const p = readJson(pointer);
-    if (p.value?.brain) candidates.push({ dir: p.value.brain.replace(/^~(?=\/)/, home), named: true });
+  for (const p of POINTERS) {
+    const pointer = p.startsWith("~/") ? join(home, p.slice(2)) : p;
+    if (!existsSync(pointer)) continue;
+    const parsed = readJson(pointer);
+    if (parsed.value?.brain) candidates.push({ dir: parsed.value.brain.replace(/^~(?=\/)/, home), named: true });
   }
   let index = null;
   for (const { dir, named } of candidates) {
@@ -167,9 +189,11 @@ function findConfig(dir, repoHost) {
         // legacy file rather than exit on its syntax error.
       }
     }
-    const legacy = join(dir, ".claude", "checks-baseline.json");
-    if (existsSync(legacy))
-      return { path: legacy, kind: "legacy", root: dir };
+    for (const rel of LEGACY_BASELINES) {
+      const legacy = join(dir, rel);
+      if (existsSync(legacy))
+        return { path: legacy, kind: "legacy", root: dir };
+    }
     if (hostStop && (!gitRoot || dir === gitRoot)) hostStop = null;
     const up = dirname(dir);
     if (up === dir) return null;

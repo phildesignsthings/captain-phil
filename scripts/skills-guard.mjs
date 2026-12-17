@@ -7,20 +7,38 @@
 //   the skill folders:   checkLayout, checkFrontmatter, checkSkillIndex,
 //                        checkHandIndex, checkSkillReferences, checkHostSlots,
 //                        checkNoHostPaths, checkCaptainSlots, checkLookupCopies,
-//                        checkOverridesCopies, checkScratchCopies
+//                        checkOverridesCopies, checkScratchCopies,
+//                        checkDriverShape, checkBorrows, checkHarness,
+//                        checkHookPaths, checkSubagentBriefs
 //   the host schema:     checkHostSlots, checkTemplates
 //   the captain schema:  checkCaptainSlots, checkCaptainTemplates
 //   every markdown file: checkHouseStyle, which imports the only copy of the
 //                        rules from skills/scribe/write-doc/scripts/house-style.mjs
 //
+// The smoke reminder reads the branch's diff and never fails the run.
+// `npm run guard:selftest` runs the borrow, harness, driver-shape, subagent-briefs
+// and smoke checks on the fixtures in scripts/guard-fixtures/ that must trip them.
+//
 // Nothing here reads a consuming repo. A rule about how an installed skill
 // behaves belongs in that skill's own body, because this script never runs there.
-import { readFileSync, readdirSync, existsSync, statSync } from "node:fs";
+import { readFileSync, writeFileSync, readdirSync, existsSync, statSync, mkdtempSync, mkdirSync, copyFileSync, cpSync, symlinkSync, rmSync } from "node:fs";
 import { join, relative, basename, dirname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { spawnSync } from "node:child_process";
+import { tmpdir } from "node:os";
 import { checkHouseStyle } from "../skills/scribe/write-doc/scripts/house-style.mjs";
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+// `--root <dir>` points the checks at another tree, which is how the self-test
+// runs them on its fixtures. `--only <check,…>` runs the named checks alone,
+// `--diff <file>` hands the smoke reminder a diff instead of asking git, and
+// `--selftest` runs every check on the fixture that must fail it.
+const argv = process.argv.slice(2);
+const flag = (name) => {
+  const at = argv.indexOf(name);
+  return at === -1 ? null : (argv[at + 1] ?? "");
+};
+const SCRIPT = fileURLToPath(import.meta.url);
+const root = flag("--root") ? resolve(flag("--root")) : resolve(dirname(SCRIPT), "..");
 const SKILLS = join(root, "skills");
 const SCHEMA_PATH = join(root, "host", "host.schema.json");
 const TEMPLATES = join(root, "host", "templates");
@@ -58,6 +76,23 @@ const STANDARD = "skills/scribe/write-doc/references/house-style.md";
   quietly permit a skill with no instructions.
 */
 const PENDING_SKILLS = new Map();
+
+/*
+  The driver, borrow and harness checks land before the content they police
+  moves, so each starts with what breaks it today in a map of its own: the
+  skill or hand, and the gate that clears it. An entry the check no longer
+  needs fails, as a PENDING_SKILLS entry does, so each one is deleted in the
+  commit that clears it. With `--root`, the maps come from the tree's
+  `guard-pending.json` instead, and are empty without one.
+*/
+const HARNESS_PENDING = new Map();
+const DRIVERS_PENDING = new Map();
+// Keyed `<skill> calls <skill>`.
+const BORROWS_PENDING = new Map();
+
+const pendingFile = flag("--root") ? join(root, "guard-pending.json") : null;
+const pendingFromFile = pendingFile && existsSync(pendingFile) ? JSON.parse(readFileSync(pendingFile, "utf8")) : {};
+const pending = (key, builtIn) => (pendingFile ? new Map(Object.entries(pendingFromFile[key] ?? {})) : builtIn);
 
 // A skill body outside references/ that matches one of these names one repo's
 // layout, where a portable skill cites a host slot. references/ is exempt
@@ -891,7 +926,545 @@ function checkInstallCopy() {
       );
 }
 
-// ── 9. House style ──────────────────────────────────────────────────────────
+// ── 9. Drivers, borrows and harnesses ───────────────────────────────────────
+
+// A driver's parts, in the order every driver holds them.
+const DRIVER_PARTS = ["Mine", "Gets", "Hands on", "Borrows", "Not mine", "Stops", "Model"];
+const MODEL_TIERS = ["strong", "fast"];
+const ALL_HANDS = "all-hands";
+// Copies of a canonical file, which name skills as the canonical file does.
+const CANONICAL_COPIES = [LOOKUP_COPY, OVERRIDES_COPY, SCRATCH_COPY];
+
+// A hand's driver: skills/<hand>/<hand>-mode/SKILL.md, or null.
+function driverOf(hand) {
+  const path = join(SKILLS, hand, `${hand}-mode`, "SKILL.md");
+  if (!existsSync(path)) return null;
+  const text = readFileSync(path, "utf8");
+  return { path, rel: relative(root, path), text, fm: frontmatter(text) ?? {} };
+}
+
+// The `## ` headings of a markdown file, outside fences, in order.
+function headings(text) {
+  return [...bodyProse(text).matchAll(/^## (.+?)\s*$/gm)].map((m) => m[1]);
+}
+
+/*
+  Every hand has a driver, skills/<hand>/<hand>-mode/, a role card that holds
+  seven parts in a fixed order. A newcomer finds the same thing in the same
+  place in every driver, and setup-bot reads the borrows and the model tier
+  from its frontmatter. A `<name>-mode` folder in another hand's folder is a
+  driver filed under the wrong hand. A hand with no driver yet sits in
+  DRIVERS_PENDING with the gate that writes it.
+*/
+function checkDriverShape() {
+  const waiting = pending("drivers", DRIVERS_PENDING);
+  for (const { hand, name, rel: folderRel } of skillFolders()) {
+    if (hand === ALL_HANDS || !name.endsWith("-mode") || name === `${hand}-mode`) continue;
+    fail(
+      `${folderRel}/ is named like a driver and sits in skills/${hand}/. A hand's driver is ` +
+        `skills/<hand>/<hand>-mode/, so this one belongs in skills/${name.replace(/-mode$/, "")}/, or ` +
+        `the skill needs a name that doesn't end in -mode.`,
+    );
+  }
+  for (const hand of handFolders()) {
+    if (hand === ALL_HANDS) continue;
+    const driver = driverOf(hand);
+    if (!driver) {
+      if (!waiting.has(hand))
+        fail(
+          `skills/${hand}/ has no driver. Write skills/${hand}/${hand}-mode/SKILL.md with its seven parts ` +
+            `(${DRIVER_PARTS.join(", ")}), or add "${hand}" to DRIVERS_PENDING in scripts/skills-guard.mjs ` +
+            `with the gate that writes it.`,
+        );
+      continue;
+    }
+    if (waiting.has(hand))
+      fail(
+        `${driver.rel} exists and skills/${hand}/ is still in DRIVERS_PENDING — "${waiting.get(hand)}". ` +
+          `Delete the entry in the same commit as the driver.`,
+      );
+    const parts = headings(driver.text);
+    const missing = DRIVER_PARTS.filter((p) => !parts.includes(p));
+    const extra = parts.filter((p) => !DRIVER_PARTS.includes(p));
+    const order = parts.filter((p) => DRIVER_PARTS.includes(p));
+    if (missing.length)
+      fail(
+        `${driver.rel} is missing ${missing.map((p) => `\`## ${p}\``).join(", ")}. A driver holds seven ` +
+          `parts, in this order: ${DRIVER_PARTS.join(", ")}.`,
+      );
+    if (extra.length)
+      fail(
+        `${driver.rel} has ${extra.map((p) => `\`## ${p}\``).join(", ")}, which is not one of a driver's ` +
+          `seven parts. Fold it into the part it belongs to, or move it into references/.`,
+      );
+    if (!missing.length && order.join("|") !== DRIVER_PARTS.join("|"))
+      fail(
+        `${driver.rel} holds its parts as ${order.join(", ")}. Every driver holds them in one order, ` +
+          `${DRIVER_PARTS.join(", ")}, so a reader finds each part in the same place.`,
+      );
+    if (!Array.isArray(driver.fm.metadata?.borrows))
+      fail(
+        `${driver.rel} has no \`metadata.borrows\` list. setup-bot reads the hand's borrows from it; ` +
+          `write \`borrows: []\` for a hand that borrows nothing.`,
+      );
+    if (!MODEL_TIERS.includes(driver.fm.metadata?.model))
+      fail(
+        `${driver.rel} declares \`metadata.model: ${driver.fm.metadata?.model ?? "(none)"}\`. A driver names ` +
+          `a tier, ${MODEL_TIERS.join(" or ")}, never a model; each package maps the tier to a model.`,
+      );
+  }
+  for (const hand of waiting.keys())
+    if (!handFolders().includes(hand))
+      fail(`DRIVERS_PENDING in scripts/skills-guard.mjs names "${hand}", and there is no skills/${hand}/. Delete the entry.`);
+}
+
+/*
+  A hand bot loads its own skills, the all-hands skills and the skills its
+  driver borrows, and nothing else. So a skill that names another hand's skill,
+  in backticks or as a slash command, calls something its bot can't load
+  unless the driver's `metadata.borrows` lists it. The check runs for every
+  hand with a driver; the canonical copies are skipped, because they name
+  skills as the canonical file does. A call that waits on a move sits in
+  BORROWS_PENDING with the gate that clears it.
+*/
+function checkBorrows() {
+  const waiting = pending("borrows", BORROWS_PENDING);
+  const owner = new Map(skillFolders().map(({ hand, name }) => [name, hand]));
+  const seen = new Set();
+  for (const hand of handFolders()) {
+    if (hand === ALL_HANDS) continue;
+    const driver = driverOf(hand);
+    if (!driver) continue;
+    const borrows = Array.isArray(driver.fm.metadata?.borrows) ? driver.fm.metadata.borrows : [];
+    for (const name of borrows) {
+      if (!owner.has(name))
+        fail(`${driver.rel} borrows \`${name}\`, and no skill of that name exists. Fix the name, or drop the line.`);
+      else if (owner.get(name) === hand || owner.get(name) === ALL_HANDS)
+        fail(
+          `${driver.rel} borrows \`${name}\`, which its bot loads already (it sits in skills/${owner.get(name)}/). ` +
+            `A borrow line names another hand's skill.`,
+        );
+    }
+    for (const { name: skill, dir, rel: folderRel } of skillFolders().filter((s) => s.hand === hand)) {
+      for (const file of markdownUnder(dir)) {
+        const inSkill = relative(dir, file);
+        if (CANONICAL_COPIES.includes(inSkill)) continue;
+        const lines = readFileSync(file, "utf8").split("\n");
+        const calls = new Map();
+        lines.forEach((line, i) => {
+          // A slash command can end a sentence, so a `.` after it counts as a path only when a
+          // name follows it (`/open-pr.md`).
+          for (const m of line.matchAll(/`\/?([a-z][a-z0-9-]+)`|(?<![\w/.-])\/([a-z][a-z0-9-]+)(?![\w/-]|\.[\w/-])/g)) {
+            const called = m[1] ?? m[2];
+            const from = owner.get(called);
+            if (!from || from === hand || from === ALL_HANDS || borrows.includes(called)) continue;
+            const key = `${skill} calls ${called}`;
+            seen.add(key);
+            if (waiting.has(key)) continue;
+            calls.set(called, [...(calls.get(called) ?? []), i + 1]);
+          }
+        });
+        for (const [called, at] of calls)
+          fail(
+            `${relative(root, file)} calls \`${called}\` (line ${at.join(", ")}), a ${owner.get(called)} skill, and ` +
+              `${driver.rel} doesn't borrow it. The ${hand} bot can't load it. Add \`${called}\` to the driver's ` +
+              `\`metadata.borrows\` and its Borrows part, or hand the moment to the ${owner.get(called)}.`,
+          );
+      }
+    }
+  }
+  for (const [key, why] of waiting)
+    if (!seen.has(key))
+      fail(
+        `BORROWS_PENDING in scripts/skills-guard.mjs lists "${key}" — "${why}" — and no skill makes that call ` +
+          `any more. Delete the entry.`,
+      );
+}
+
+/*
+  A skill says what to do in plain words, and how one harness does it lives in
+  the skill's references/harness/<harness>.md. So every file in a skill, its
+  scripts and assets as well as its markdown, fails when it names one
+  harness's folders, variables or tools, outside references/harness/.
+  Frontmatter and fences count: a fenced `claude -p` is a command the skill
+  runs. A script that builds the path, `join(home, ".claude")` or
+  `home + "/.claude"`, names the folder as surely as `~/.claude` does. A skill
+  that still does is listed in HARNESS_PENDING with the gate that moves it.
+*/
+const HARNESS_PATTERNS = [
+  [/(?:~|\$HOME|\$\{HOME\})\/\.claude\b/, "Claude Code's home folder"],
+  [/(?<![\w~}])\.claude\//, "a Claude Code project folder"],
+  [/(?<=["']\/?)\.claude(?![\w-])/, "a Claude Code folder, named in a string"],
+  [/\bCLAUDE_PROJECT_DIR\b/, "a Claude Code variable"],
+  [/\bclaude -p\b/, "a headless Claude Code run"],
+  [/\b(?:Agent|Task) tool\b|\bsubagent_type\b|\bgeneral-purpose agent\b/i, "Claude Code's agent tool"],
+  [/^tools:\s*.*\b(?:Bash|Read|Write|Edit|Grep|Glob)\b/m, "a Claude Code agent file's tool list"],
+  [/\b(?:delegate_task|execute_code|skill_manage|skill_view)\b/, "a Hermes tool"],
+  [/(?:~|\$HOME|\$\{HOME\})\/\.hermes\b|\bHERMES_HOME\b/, "Hermes's home folder"],
+  [/(?<=["']\/?)\.hermes(?![\w-])/, "Hermes's home folder, named in a string"],
+];
+
+// Every file under a skill folder. A markdown file is read whatever it holds. Any other file
+// holding a NUL byte is binary, and has no text to name a harness in.
+function textFilesUnder(dir) {
+  const out = [];
+  const walk = (d) => {
+    for (const name of readdirSync(d)) {
+      if (name === "node_modules" || name === ".git") continue;
+      const p = join(d, name);
+      if (statSync(p).isDirectory()) walk(p);
+      else if (name.endsWith(".md") || !readFileSync(p).includes(0)) out.push(p);
+    }
+  };
+  if (existsSync(dir)) walk(dir);
+  return out;
+}
+
+function harnessHits(dir) {
+  const hits = [];
+  for (const file of textFilesUnder(dir)) {
+    if (relative(dir, file).split(sep).slice(0, 2).join("/") === "references/harness") continue;
+    readFileSync(file, "utf8")
+      .split("\n")
+      .forEach((line, i) => {
+        for (const [pattern, what] of HARNESS_PATTERNS) {
+          const m = pattern.exec(line);
+          if (m) hits.push({ file: relative(root, file), line: i + 1, text: m[0], what });
+        }
+      });
+  }
+  return hits;
+}
+
+function checkHarness() {
+  const waiting = pending("harness", HARNESS_PENDING);
+  const names = new Set();
+  for (const { name, dir, rel: folderRel } of skillFolders()) {
+    names.add(name);
+    const hits = harnessHits(dir);
+    if (hits.length && !waiting.has(name)) {
+      const shown = hits.slice(0, 5).map((h) => `${h.file}:${h.line} "${h.text}" (${h.what})`);
+      fail(
+        `${folderRel}/ names one harness's tools or folders:\n  ${shown.join("\n  ")}` +
+          `${hits.length > 5 ? `\n  …and ${hits.length - 5} more` : ""}\n` +
+          `Say what to do in plain words in the skill, and how each harness does it in ` +
+          `${folderRel}/references/harness/claude-code.md and references/harness/hermes.md.`,
+      );
+    }
+    if (!hits.length && waiting.has(name))
+      fail(
+        `${folderRel}/ names no harness any more and is still in HARNESS_PENDING — "${waiting.get(name)}". ` +
+          `Delete the entry in the same commit.`,
+      );
+  }
+  for (const name of waiting.keys())
+    if (!names.has(name))
+      fail(`HARNESS_PENDING in scripts/skills-guard.mjs names "${name}", and no skill folder has that name. Delete the entry.`);
+}
+
+// ── 10. Hook commands find their script ─────────────────────────────────────
+
+/*
+  A hook command in a skill's frontmatter runs from the session's folder and
+  has to find the skill's script wherever the installer put it. Each layout
+  below is one the installer makes: the skill copied into `.agents/skills/`
+  and linked from `.claude/skills/`, in the project or in the home folder.
+  The session starts in the project's folder, which in a monorepo is an app's
+  subfolder rather than the top of the git repo, and a hook can run from a
+  folder below where it started. A hook that can't find its script fails the
+  session's every prompt, so each command runs in each layout and has to
+  exit 0.
+*/
+const HOOK_LAYOUTS = [
+  { name: "a project install at the top of a git repo", git: true, install: "", start: "", cwd: "" },
+  { name: "a project install at the top of a git repo, hook run from a subfolder", git: true, install: "", start: "", cwd: "src" },
+  { name: "a project install in a subfolder of a git repo (a monorepo app)", git: true, install: "apps/web", start: "apps/web", cwd: "apps/web" },
+  { name: "a project install outside any git repo", git: false, install: "", start: "", cwd: "" },
+  { name: "a global install, session in a git repo", git: true, install: null, start: "", cwd: "" },
+];
+
+function hookCommands(text) {
+  const fm = /^---\n([\s\S]*?)\n---\n/.exec(text);
+  if (!fm || !/^hooks:/m.test(fm[1])) return [];
+  return [...fm[1].matchAll(/^\s+command:\s*'(.*)'\s*$/gm)].map((m) => m[1].replace(/''/g, "'"));
+}
+
+function installSkill(base, name, from) {
+  cpSync(from, join(base, ".agents", "skills", name), { recursive: true });
+  mkdirSync(join(base, ".claude", "skills"), { recursive: true });
+  symlinkSync(join("..", "..", ".agents", "skills", name), join(base, ".claude", "skills", name));
+}
+
+function checkHookPaths() {
+  for (const { name, dir, rel: folderRel } of skillFolders()) {
+    const skill = join(dir, "SKILL.md");
+    if (!existsSync(skill)) continue;
+    const commands = hookCommands(readFileSync(skill, "utf8"));
+    for (const layout of commands.length ? HOOK_LAYOUTS : []) {
+      const tmp = mkdtempSync(join(tmpdir(), "guard-hooks-"));
+      try {
+        const home = join(tmp, "home");
+        const project = join(tmp, "project");
+        const cwd = join(project, layout.cwd);
+        mkdirSync(home, { recursive: true });
+        mkdirSync(cwd, { recursive: true });
+        if (layout.git) spawnSync("git", ["init", "-q"], { cwd: project });
+        installSkill(layout.install === null ? home : join(project, layout.install), name, dir);
+        // A skill still in HARNESS_PENDING may find its script through Claude Code's project variable.
+        const env = { ...process.env, HOME: home, CLAUDE_PROJECT_DIR: join(project, layout.start), PATH: `${dirname(process.execPath)}:${process.env.PATH}` };
+        for (const command of commands) {
+          const run = spawnSync("sh", ["-c", command], { cwd, env, input: "{}", encoding: "utf8" });
+          const said = (run.stderr || run.error?.message || "").trim().split("\n");
+          if (run.status !== 0)
+            fail(
+              `${folderRel}/SKILL.md has a hook command that can't find its script in ${layout.name}:\n` +
+                `  ${command}\n  exit ${run.status ?? run.signal}: ${said.find((l) => /Error|Cannot/.test(l)) ?? said[0]}\n` +
+                `Look for the script in the session's folder first, then the top of its git repo, then the home folder.`,
+            );
+        }
+      } finally {
+        rmSync(tmp, { recursive: true, force: true });
+      }
+    }
+  }
+}
+
+// ── 11. Sub-agent briefs hold no template marker ────────────────────────────
+
+/*
+  A brief a skill hands to a fresh sub-agent is sent word for word, and
+  Hermes refuses a sub-agent goal holding a placeholder of two or more words
+  in angle or curly brackets, such as `<test plan path>`, `<file-list>` or
+  `{file scopes}`. A bot that hits the refusal rewrites the brief to get past
+  it, so the sub-agent never gets the brief as written. Each brief writes such
+  a placeholder in square brackets instead, as `[test plan path]`. The pattern
+  is Hermes's own, from tools/delegate_tool_tasks.py, so a one-word marker
+  such as `<sha>` passes here as it passes there.
+
+  SUBAGENT_BRIEFS lists every file whose text a skill sends to a sub-agent,
+  keyed by skill. A skill whose Hermes reference starts a sub-agent and that
+  has no entry fails, so a new brief can't skip the check. A skill whose
+  sub-agent gets no bundled text maps to `{ none: "<why>" }` instead of a list.
+*/
+const TEMPLATE_MARKER = /<[A-Za-z][A-Za-z0-9]*(?:[ _-][A-Za-z0-9]+)+>|\{[A-Za-z][A-Za-z0-9]*(?:[ _-][A-Za-z0-9]+)+\}/g;
+const SUBAGENT_BRIEFS = new Map([
+  ["audit-design", ["scorer.md"]],
+  ["drift-check", ["references/build-agent.md", "references/compare-agent.md"]],
+  ["review-build", ["assets/reviewer.md"]],
+  ["tidy-comments", ["agent.md"]],
+  ["verify-ui", ["assets/ui-prober.md"]],
+  [
+    "workflow-reflection",
+    {
+      none:
+        "the goal only names the batch's prompt file, which the sub-agent reads with its file tools, " +
+        "so no bundled text reaches the goal",
+    },
+  ],
+]);
+
+function checkSubagentBriefs() {
+  const names = new Set();
+  for (const { name, dir, rel: folderRel } of skillFolders()) {
+    names.add(name);
+    const hermes = join(dir, "references", "harness", "hermes.md");
+    const starts = existsSync(hermes) && /\bdelegate_task\b/.test(readFileSync(hermes, "utf8"));
+    if (starts && !SUBAGENT_BRIEFS.has(name)) {
+      fail(
+        `${folderRel}/references/harness/hermes.md starts a sub-agent, and SUBAGENT_BRIEFS in scripts/skills-guard.mjs ` +
+          `has no entry for "${name}". List every file whose text the skill sends to the sub-agent.`,
+      );
+      continue;
+    }
+    const entry = SUBAGENT_BRIEFS.get(name);
+    if (!Array.isArray(entry)) continue;
+    for (const file of entry) {
+      const path = join(dir, file);
+      if (!existsSync(path)) {
+        fail(`SUBAGENT_BRIEFS in scripts/skills-guard.mjs names ${folderRel}/${file}, and there is no such file.`);
+        continue;
+      }
+      readFileSync(path, "utf8")
+        .split("\n")
+        .forEach((line, i) => {
+          for (const m of line.matchAll(TEMPLATE_MARKER))
+            fail(
+              `${folderRel}/${file}:${i + 1} holds the template marker "${m[0]}", and Hermes refuses a sub-agent goal ` +
+                `that holds one. Write it in square brackets, as "[${m[0].slice(1, -1)}]".`,
+            );
+        });
+    }
+  }
+  // A tree the self-test builds holds a few skills only, so an entry for a skill it lacks is not stale there.
+  if (!flag("--root"))
+    for (const name of SUBAGENT_BRIEFS.keys())
+      if (!names.has(name))
+        fail(`SUBAGENT_BRIEFS in scripts/skills-guard.mjs names "${name}", and no skill folder has that name. Delete the entry.`);
+}
+
+/*
+  A new skill, or a change to a skill's steps, its tools or its harness
+  reference, owes a smoke test on each supported harness, Claude Code and
+  Hermes. Wording, examples and typo fixes don't. The guard can't tell those
+  apart for certain, so this check only reminds, and never fails the run. It
+  reads the diff against GUARD_BASE, else the pull request's base, else
+  origin/staging; it reads working-tree changes too.
+*/
+function smokeDiff() {
+  const file = flag("--diff");
+  if (file) return { text: readFileSync(resolve(file), "utf8") };
+  const base = process.env.GUARD_BASE || (process.env.GITHUB_BASE_REF ? `origin/${process.env.GITHUB_BASE_REF}` : "origin/staging");
+  // A diff over spawnSync's default 1 MB buffer would fail with no stderr, so the buffer is raised,
+  // and a failure reports the error spawnSync gives.
+  const git = (...args) => spawnSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+  const failed = (run) => run.error?.message || run.stderr?.trim() || `exit ${run.status ?? run.signal}`;
+  const fork = git("merge-base", base, "HEAD");
+  if (fork.status !== 0) return { skipped: `no ${base} to compare with (${failed(fork)}); set GUARD_BASE to a branch or commit` };
+  const diff = git("diff", "--unified=0", "--no-color", "--no-ext-diff", fork.stdout.trim(), "--", "skills");
+  if (diff.status !== 0) return { skipped: `git diff failed: ${failed(diff)}` };
+  return { text: diff.stdout, base };
+}
+
+function smokeReasons(diffText) {
+  const reasons = new Map();
+  const note = (skill, why) => reasons.set(skill, new Set([...(reasons.get(skill) ?? []), why]));
+  let file = null;
+  let added = false;
+  for (const line of diffText.split("\n")) {
+    const header = /^diff --git a\/(\S+) b\/(\S+)/.exec(line);
+    if (header) {
+      file = header[2];
+      added = false;
+      continue;
+    }
+    if (line.startsWith("new file mode")) added = true;
+    const at = /^skills\/([^/]+)\/([^/]+)\/(.+)$/.exec(file ?? "");
+    if (!at) continue;
+    const [, , skill, inSkill] = at;
+    if (line.startsWith("+++ ") && added && inSkill === "SKILL.md") note(skill, "a new skill");
+    if (/^[+-](?![+-]{2} )/.test(line)) {
+      const body = line.slice(1);
+      if (inSkill.startsWith("references/harness/")) note(skill, `its harness reference (${inSkill})`);
+      else if (inSkill.startsWith("scripts/") || inSkill.endsWith(".agent.md")) note(skill, `its tools (${inSkill})`);
+      else if (/^(?:allowed-tools|tools):/.test(body)) note(skill, "its tool list");
+      else if (/^\s*\d+\.\s/.test(body)) note(skill, `its steps (${inSkill})`);
+    }
+  }
+  return reasons;
+}
+
+function smokeReminder() {
+  const diff = smokeDiff();
+  if (diff.skipped) {
+    console.log(`smoke reminder: skipped, ${diff.skipped}.`);
+    return;
+  }
+  const reasons = smokeReasons(diff.text);
+  if (!reasons.size) return;
+  console.log(
+    `smoke reminder (never fails the run): these skills changed in a way that owes a smoke test in ` +
+      `Claude Code and in Hermes before merge:`,
+  );
+  for (const [skill, why] of reasons) console.log(`  ${skill}: ${[...why].join("; ")}`);
+}
+
+/*
+  The self-test runs each check on the fixture in scripts/guard-fixtures/ that
+  must fail it, and the smoke reminder on the diff that must trigger it. A check
+  whose fixture passes is a check that has stopped checking. A fixture's skill
+  files are named SKILL.fixture.md, because the installer would publish a
+  SKILL.md anywhere in the repo, and the copy in a temporary folder renames them.
+*/
+const SELFTEST = [
+  { check: "borrow", fixture: "borrow", fails: true, expect: "doesn't borrow it" },
+  { check: "borrow", fixture: "borrow-sentence", fails: true, expect: "calls `new-screen` (line 13)" },
+  { check: "harness", fixture: "harness", fails: true, expect: "names one harness's tools or folders" },
+  { check: "harness", fixture: "harness-script", fails: true, expect: "scripts/find-brain.mjs:7" },
+  { check: "harness", fixture: "harness-string-path", fails: true, expect: "scripts/find-brain.mjs:7" },
+  { check: "harness", fixture: "harness-hermes-string", fails: true, expect: "scripts/find-brain.py:6" },
+  { check: "harness", fixture: "harness-nul", fails: true, expect: "references/notes.md:1", build: nulReference, as: "with a NUL byte in a reference" },
+  { check: "driver-shape", fixture: "driver-shape", fails: true, expect: "holds its parts as" },
+  { check: "subagent-briefs", fixture: "subagent-briefs", fails: true, expect: 'assets/reviewer.md:8 holds the template marker "<test plan path>"' },
+  { check: "subagent-briefs", fixture: "subagent-briefs", fails: true, expect: 'assets/reviewer.md:10 holds the template marker "<file-list>"', as: "for a hyphenated marker" },
+  { check: "subagent-briefs", fixture: "subagent-briefs", fails: true, expect: 'assets/reviewer.md:11 holds the template marker "{file scopes}"', as: "for a curly-bracket marker" },
+  { check: "subagent-briefs", fixture: "subagent-briefs-unlisted", fails: true, expect: 'has no entry for "run-spike"' },
+  { check: "smoke", fixture: "smoke", fails: false, expect: "owes a smoke test" },
+  { check: "smoke", fixture: "smoke", fails: false, expect: "owes a smoke test", build: largeDiff, as: "as a git repo with a diff over 1 MB" },
+];
+
+/*
+  Builds the smoke fixture into a git repo with a commit over 1 MB on top, so
+  the reminder reads the diff through git rather than from change.diff. git's
+  output for a diff that size overflows spawnSync's default buffer.
+*/
+function largeDiff(tmp) {
+  const git = (...args) => {
+    const config = ["user.name=guard", "user.email=guard@example.com", "commit.gpgsign=false", "core.hooksPath=/dev/null"];
+    const run = spawnSync("git", [...config.flatMap((c) => ["-c", c]), ...args], { cwd: tmp, encoding: "utf8" });
+    if (run.status !== 0) throw new Error(`git ${args[0]} failed in the smoke fixture: ${run.stderr || run.error?.message}`);
+  };
+  const skill = join(tmp, "skills", "navigator", "run-spike", "SKILL.md");
+  rmSync(join(tmp, "change.diff"));
+  git("init", "-q");
+  git("add", "-A");
+  git("commit", "-qm", "base");
+  const step = "1. Run the case and log every tool call to the spike's own log file.\n";
+  writeFileSync(skill, readFileSync(skill, "utf8") + step.repeat(20_000));
+  git("commit", "-qam", "a step list over 1 MB");
+  return { GUARD_BASE: "HEAD~1" };
+}
+
+/*
+  Adds a reference that names Claude Code's home folder and holds a NUL byte.
+  The byte is written here, so no file in the repo carries one. A markdown file
+  is read whatever it holds.
+*/
+function nulReference(tmp) {
+  const refs = join(tmp, "skills", "reviewer", "audit-design", "references");
+  mkdirSync(refs, { recursive: true });
+  writeFileSync(join(refs, "notes.md"), "Read ~/.claude/settings.json first.\n\0\n");
+  return {};
+}
+
+function copyFixture(from, to) {
+  mkdirSync(to, { recursive: true });
+  for (const name of readdirSync(from)) {
+    const p = join(from, name);
+    if (statSync(p).isDirectory()) copyFixture(p, join(to, name));
+    else copyFileSync(p, join(to, name === "SKILL.fixture.md" ? "SKILL.md" : name));
+  }
+}
+
+function selftest() {
+  const fixtures = join(dirname(SCRIPT), "guard-fixtures");
+  let wrong = 0;
+  for (const { check, fixture, fails, expect, build, as } of SELFTEST) {
+    const tmp = mkdtempSync(join(tmpdir(), `guard-${fixture}-`));
+    try {
+      copyFixture(join(fixtures, fixture), tmp);
+      const env = build ? { ...process.env, ...build(tmp) } : process.env;
+      const args = [SCRIPT, "--root", tmp, "--only", check];
+      if (existsSync(join(tmp, "change.diff"))) args.push("--diff", join(tmp, "change.diff"));
+      const run = spawnSync(process.execPath, args, { encoding: "utf8", env });
+      const out = `${run.stdout}${run.stderr}`;
+      const ok = (fails ? run.status === 1 : run.status === 0) && out.includes(expect);
+      if (!ok) wrong++;
+      const lines = out.split("\n");
+      const at = lines.findIndex((l) => l.includes(expect));
+      const shown = (at === -1 ? lines.slice(0, 1) : lines.slice(at, at + 2)).map((l) => l.trim()).filter(Boolean);
+      console.log(
+        `${ok ? "ok  " : "FAIL"} ${check}: exit ${run.status} on scripts/guard-fixtures/${fixture}/${as ? ` ${as}` : ""} ` +
+          `(${fails ? "must fail" : "must remind and pass"})\n     ${shown.join("\n     ")}`,
+      );
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  }
+  console.log(wrong ? `\nguard:selftest: ${wrong} check(s) did not catch their fixture.` : `\nguard:selftest: ok, every check caught its fixture.`);
+  process.exit(wrong ? 1 : 0);
+}
+
+// ── 12. House style ─────────────────────────────────────────────────────────
 
 function styleReport() {
   const files = [
@@ -910,22 +1483,53 @@ function styleReport() {
 
 // ── Run ─────────────────────────────────────────────────────────────────────
 
-checkLayout();
-checkFrontmatter();
-checkSkillIndex();
-checkHandIndex();
-checkSkillReferences();
-checkHostSlots();
-checkNoHostPaths();
-checkTemplates();
-checkCaptainTemplates();
-checkCaptainSlots();
-checkLookupCopies();
-checkOverridesCopies();
-checkScratchCopies();
-checkInstallCopy();
+const CHECKS = {
+  layout: checkLayout,
+  frontmatter: checkFrontmatter,
+  "skill-index": checkSkillIndex,
+  "hand-index": checkHandIndex,
+  references: checkSkillReferences,
+  "host-slots": checkHostSlots,
+  "host-paths": checkNoHostPaths,
+  templates: checkTemplates,
+  "captain-templates": checkCaptainTemplates,
+  "captain-slots": checkCaptainSlots,
+  "lookup-copies": checkLookupCopies,
+  "overrides-copies": checkOverridesCopies,
+  "scratch-copies": checkScratchCopies,
+  "install-copy": checkInstallCopy,
+  "driver-shape": checkDriverShape,
+  borrow: checkBorrows,
+  harness: checkHarness,
+  "hook-paths": checkHookPaths,
+  "subagent-briefs": checkSubagentBriefs,
+};
+
+if (argv.includes("--selftest")) selftest();
+
+const only = flag("--only");
+if (only !== null) {
+  const names = only.split(",").filter(Boolean);
+  const unknown = names.filter((n) => !CHECKS[n] && n !== "smoke");
+  if (!names.length || unknown.length) {
+    console.error(`--only takes check names: ${[...Object.keys(CHECKS), "smoke"].join(", ")}.`);
+    process.exit(2);
+  }
+  for (const name of names) if (CHECKS[name]) CHECKS[name]();
+  if (names.includes("smoke")) smokeReminder();
+  if (findings.length) {
+    console.error(findings.join("\n\n"));
+    console.error(`\n${findings.length} finding(s).`);
+    process.exit(1);
+  }
+  console.log(`guard: ok — ran ${names.join(", ")}.`);
+  process.exit(0);
+}
+
+for (const check of Object.values(CHECKS)) check();
 const style = styleReport();
 findings.push(...style.findings);
+smokeReminder();
 
 if (findings.length) {
   console.error(findings.join("\n\n"));

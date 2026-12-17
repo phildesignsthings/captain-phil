@@ -8,8 +8,8 @@ description: >-
 when_to_use: >-
   Use when a designer or developer has been building for a while and wants to know whether the work
   has drifted past the agreed scope, before a demo, before a handoff to developers or their agents,
-  or before the project manager plans the next phase. Do not run it to tidy comments, which is
-  `tidy-comments`, or to check that a screen renders, which is `verify-ui`. Trigger phrases "check
+  or before the project manager plans the next phase. Do not run it to tidy comments, which is the
+  builder's job, or to check that a screen renders, which is `verify-ui`. Trigger phrases "check
   for drift", "have I drifted from scope", "is this still in budget", "did we add scope", "drift
   check the billing epic".
 argument-hint: "[the feature or epic to check, in your words]"
@@ -38,10 +38,12 @@ Scope drift is a change that makes the product cost more to build than what was 
 1. Take the feature from `$1`, in the user's words. Ask for it where `$1` is empty.
 2. Find what was agreed for it in `records.scope`.
 3. Find the code that builds it under `surfaces.root`. Split it into slices of about 1,500 lines where it is larger.
-4. Run `references/build-agent.md` once per slice, in parallel.
-5. Run `references/compare-agent.md` once, with the agreed scope and every build agent's output.
+4. Run `references/build-agent.md`'s prompt once per slice, each in a fresh subagent that gets the prompt with its slice's file list and nothing else, so it never sees the scope. Start them all at once, and wait for every one to return.
+5. Run `references/compare-agent.md`'s prompt once, in one more fresh subagent, with the agreed scope and every build agent's output and nothing else.
 6. Write its rows into `<docs.root>/drift/<feature>.md` from `references/report-template.md`.
 7. Tell the user how many rows there are and where the file is. Show the rows only where there are any.
+
+How each harness starts a fresh subagent, and runs several at once, is in `references/harness/claude-code.md` and `references/harness/hermes.md`.
 
 ## Never
 

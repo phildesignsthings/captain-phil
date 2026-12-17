@@ -1,0 +1,10 @@
+# Captain Phil's Hermes plugin (docs: developer-guide/plugins, "Write the manifest").
+name: captain-phil
+version: 0.2.0
+description: Sets up and checks Captain Phil hand bots, reads the fuel meter, runs Claude Code with the crew's connectors, and keeps pirate words out of commits and pull requests.
+author: Captain Phil
+provides_tools:
+  - fuel_left
+  - claude_code
+provides_hooks:
+  - pre_tool_call

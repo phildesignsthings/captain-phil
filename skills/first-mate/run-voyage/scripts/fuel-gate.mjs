@@ -1,0 +1,137 @@
+#!/usr/bin/env node
+// The fuel check run-voyage makes before it files a card: reads the fuel meter's last reading and
+// says FILE or HOLD, with the time a held card can go out.
+//
+//   fuel-gate.mjs [--fuel <file>]
+//
+// The reading is at --fuel, else CAPTAIN_PHIL_FUEL, else ~/.config/captain-phil/fuel.json, in the
+// shape the meter writes (references/fuel.md). The rules:
+//
+//   - At or past 85% of the five-hour window, hold until two minutes after the window resets.
+//   - At or past 85% of the week, hold until two minutes after the week resets: the last 15% is the
+//     designer's.
+//   - A window turns over two minutes after its reset, and from then reads 0%. The two minutes let
+//     the seat's own count catch up, so a card never goes out on the old window.
+//   - A seat with no five-hour window (session null) is judged on the week alone.
+//   - A reading older than 30 minutes, one dated more than 2 minutes ahead of the clock, a missing
+//     file or a malformed one holds the card, with no resume time, until the meter runs again.
+//
+// The 2-minute limit and the clock come from fuel-clock.mjs, which the meter reads too, so a
+// reading held here as future-dated is one the meter replaces. CAPTAIN_PHIL_FUEL_NOW, an ISO time,
+// stands in for the clock. Only the tests set it.
+//
+// Prints one line. Exits 0 on FILE, 1 on HOLD, 2 on bad usage.
+import { readFileSync, realpathSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { homedir } from "node:os";
+import { fileURLToPath } from "node:url";
+import { MAX_AHEAD_MINUTES, tooFarAhead, fuelNow } from "./fuel-clock.mjs";
+
+export const HOLD_AT = 85;
+export const WEEK_RESERVE = 15;
+export const MAX_AGE_MINUTES = 30;
+export const RESUME_AFTER_MINUTES = 2;
+const RESUME_AFTER_MS = RESUME_AFTER_MINUTES * 60_000;
+
+export function fuelPath(env = process.env, home = homedir()) {
+  if (env.CAPTAIN_PHIL_FUEL) return resolve(env.CAPTAIN_PHIL_FUEL.replace(/^~(?=\/)/, home));
+  return join(home, ".config", "captain-phil", "fuel.json");
+}
+
+const when = (iso) => {
+  const t = typeof iso === "string" ? Date.parse(iso) : NaN;
+  return Number.isNaN(t) ? null : t;
+};
+
+function windowOf(reading, name, now) {
+  const w = reading[name];
+  if (w === null && name === "session") return null;
+  if (!w || typeof w !== "object") throw new Error(`no \`${name}\` window`);
+  const used = w.used_percent;
+  if (typeof used !== "number" || !(used >= 0 && used <= 100)) throw new Error(`\`${name}.used_percent\` is ${JSON.stringify(used)}, not a number from 0 to 100`);
+  const resets = when(w.resets_at);
+  if (w.resets_at != null && resets === null) throw new Error(`\`${name}.resets_at\` is ${JSON.stringify(w.resets_at)}, not a time`);
+  // A window turns over two minutes after its reset, the time a held card resumes.
+  const turned = resets !== null && resets + RESUME_AFTER_MS <= now;
+  return { used: turned ? 0 : used, resets: turned ? null : resets };
+}
+
+const hold = (reason, resumes_at = null) => ({ verdict: "hold", reason, resumes_at });
+
+// A span of minutes as people say it: "1 minute", "2.4 minutes", "40 minutes".
+const minutes = (n) => {
+  const shown = Math.round(n * 10) / 10;
+  return `${shown} ${shown === 1 ? "minute" : "minutes"}`;
+};
+
+// The verdict on one reading at `now`: { verdict: "file" | "hold", reason, resumes_at }.
+export function decide(reading, now = new Date()) {
+  const t = now.getTime();
+  let session, week, age, readAt;
+  try {
+    if (!reading || typeof reading !== "object") throw new Error("it isn't a JSON object");
+    readAt = when(reading.read_at);
+    if (readAt === null) throw new Error(`\`read_at\` is ${JSON.stringify(reading.read_at)}, not a time`);
+    // Unrounded, so a reading 2.4 minutes ahead or 30.4 minutes old is past its limit.
+    age = (t - readAt) / 60_000;
+    session = windowOf(reading, "session", t);
+    week = windowOf(reading, "week", t);
+  } catch (error) {
+    return hold(`the fuel reading is malformed (${error.message}); run the meter again`);
+  }
+  if (tooFarAhead(readAt, t)) return hold(`the fuel reading is dated ${minutes(-age)} ahead of the clock, more than the ${MAX_AHEAD_MINUTES} minutes allowed; check the clock and run the meter again`);
+  if (age > MAX_AGE_MINUTES) return hold(`the fuel reading is ${minutes(age)} old, past the ${MAX_AGE_MINUTES}-minute limit; run the meter again`);
+
+  const held = [];
+  if (session && session.used >= HOLD_AT) held.push({ why: `the five-hour window is at ${session.used}%, at or past the ${HOLD_AT}% line`, at: session.resets });
+  if (week.used >= 100 - WEEK_RESERVE) held.push({ why: `the week is at ${week.used}%, inside the ${WEEK_RESERVE}% kept for the designer`, at: week.resets });
+  if (held.length) {
+    const times = held.map((h) => h.at);
+    const resumes = times.includes(null) ? null : new Date(Math.max(...times) + RESUME_AFTER_MS).toISOString();
+    return hold(held.map((h) => h.why).join(", and "), resumes);
+  }
+  const five = session ? `five-hour window at ${session.used}%` : "no five-hour window on this seat";
+  const fresh = Math.round(age * 10) < 0 ? `reading dated ${minutes(-age)} ahead of the clock` : `reading ${minutes(Math.max(age, 0))} old`;
+  return { verdict: "file", reason: `${five}, week at ${week.used}%, ${fresh}`, resumes_at: null };
+}
+
+export function check(path, now = new Date()) {
+  let text;
+  try {
+    text = readFileSync(path, "utf8");
+  } catch (error) {
+    if (error.code === "ENOENT") return hold(`no fuel reading at ${path}: the meter hasn't run yet`);
+    return hold(`the fuel reading at ${path} can't be read: ${error.message}`);
+  }
+  let reading;
+  try {
+    reading = JSON.parse(text);
+  } catch (error) {
+    return hold(`the fuel reading at ${path} isn't JSON (${error.message}); run the meter again`);
+  }
+  return decide(reading, now);
+}
+
+function main(argv, env = process.env) {
+  if (argv.length && !(argv.length === 2 && argv[0] === "--fuel")) {
+    console.error("usage: fuel-gate.mjs [--fuel <file>]");
+    return 2;
+  }
+  let now;
+  try {
+    now = fuelNow(env);
+  } catch (error) {
+    console.error(error.message);
+    return 2;
+  }
+  const got = check(argv.length ? resolve(argv[1]) : fuelPath(), now);
+  if (got.verdict === "file") {
+    console.log(`FILE · ${got.reason}`);
+    return 0;
+  }
+  console.log(`HOLD · ${got.reason} · ${got.resumes_at ? `resumes ${got.resumes_at}` : "resumes after the meter reads again"}`);
+  return 1;
+}
+
+const entry = process.argv[1] ? realpathSync(process.argv[1]) : null;
+if (entry && entry === realpathSync(fileURLToPath(import.meta.url))) process.exit(main(process.argv.slice(2)));

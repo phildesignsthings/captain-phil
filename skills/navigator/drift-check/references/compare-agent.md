@@ -11,7 +11,7 @@ Compares what was agreed with what was built, and keeps only the changes that co
 Send this verbatim.
 
 ```markdown
-You have the agreed scope <scope> and what the build does <build agent output>. Edit nothing and
+You have the agreed scope [scope] and what the build does [build agent output]. Edit nothing and
 post nothing.
 
 1. List every place the build differs from the scope: something added, changed or left out.

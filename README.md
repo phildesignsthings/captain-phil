@@ -48,17 +48,17 @@ flowchart TD
 
 ### The crew
 
-Every skill belongs to one hand on deck who'd run it. One agent can run the whole crew. If you split the work across several agents, give each one a hand: its skills plus the all-hands ones. Each skill's hand is in its `metadata.hand`.
+Every skill belongs to one hand on deck who'd run it. One agent can run the whole crew, loading each hand's driver, `<hand>-mode`, as the work reaches it. If you split the work across several agents, give each one a hand: its driver, its skills, the all-hands ones and what its driver borrows. Each skill's hand is in its `metadata.hand`.
 
 | Hand | Runs |
 |:---|:---|
-| first mate | Starting a product, opening and closing gates |
+| first mate | Starting a product, opening and closing gates, cutting gates into legs and sending them out |
 | navigator | Plans, spikes, scope drift and workflow reviews |
 | designer | Taste, Paper boards, themes, creative directions |
 | builder | Screens, components, comments and pull requests |
 | reviewer | Test plans, reviews, QA runs and design checks |
 | scribe | Docs, design records and retiring old notes |
-| all-hands | What every hand needs: the mode, questions, reports and plain writing |
+| all-hands | What every hand needs: the index, questions, reports, plain writing and proving a screen rendered |
 
 ## Install
 
@@ -76,7 +76,13 @@ Each row is a moment in a session and the skill that runs then. For more detail,
 
 | Moment | Skill | What it does |
 |:---|:---|:---|
-| Switching on | `captain-phil-mode` | Turns on the checklists that call the right skill at each moment of a session |
+| Switching on | `captain-phil-mode` | Indexes the suite: the shared rules, the map from each moment to its hand, and the checklists that call the right skill |
+| | `first-mate-mode` | The first mate's role card: what it owns, what it gets and hands on, what it borrows, and where it stops |
+| | `navigator-mode` | The navigator's role card: what it owns, what it gets and hands on, what it borrows, and where it stops |
+| | `designer-mode` | The designer's role card: what it owns, what it gets and hands on, what it borrows, and where it stops |
+| | `builder-mode` | The builder's role card: what it owns, what it gets and hands on, what it borrows, the harness it may drive, and where it stops |
+| | `reviewer-mode` | The reviewer's role card: what it owns, what it gets and hands on, what it borrows, and where it stops |
+| | `scribe-mode` | The scribe's role card: what it owns, what it gets and hands on, and where it stops |
 | | `taste-grill` | Asks where your taste differs from the default, one question at a time, and writes your overrides |
 | | `articles` | Answers what the suite is, what a skill does, and where to start |
 | | `crewman` | Talks to you as Rodger, a pirate of the crew in 1716. Code and commands stay plain |
@@ -93,6 +99,8 @@ Each row is a moment in a session and the skill that runs then. For more detail,
 | Committing | `tidy-comments` | Rewrites the comments a change touched and deletes the ones that restate the code |
 | | `open-pr` | Opens or updates a pull request with its checks run and a verification table |
 | Planning | `plan-it` | Turns an idea into a written plan split into gates, one decision at a time |
+| Running the crew | `cut-gates` | Cuts a scoped gate into legs, each one small enough for one hand to finish in a fresh context |
+| | `run-voyage` | Sends each leg to its hand as a card, after a fuel read, and holds the card when the seat is low |
 | Reviewing | `test-plan` | Writes the pass lines before a build starts, in your brain where the build cannot edit them |
 | | `review-build` | Reviews one commit against its test plan through a fresh reviewer agent |
 | | `qa-run` | Runs a test plan against a live build and reports pass or fail with evidence |
@@ -132,7 +140,7 @@ Each row is a moment in a session and the skill that runs then. For more detail,
 
 ## Contributing
 
-The repo is public and read-only: issues, discussions and the wiki are off, and only collaborators open pull requests. To change a skill for yourself, fork the repo and install from the fork. Collaborators run `npm run guard` before every commit. CI runs it again on every push and pull request, and a red run does not block a merge, so somebody has to read it. Each check is described above its function in `scripts/skills-guard.mjs`, and [AGENTS.md](AGENTS.md) holds the rules for editing the repo.
+The repo is public and read-only: issues, discussions and the wiki are off, and only collaborators open pull requests. To change a skill for yourself, fork the repo and install from the fork. Collaborators run `npm run guard` before every commit. CI runs it again on every push and pull request, and a red run does not block a merge, so somebody has to read it. Each check is described above its function in `scripts/skills-guard.mjs`, [AGENTS.md](AGENTS.md) holds the rules for editing the repo, and [CONTRIBUTING.md](CONTRIBUTING.md) says how to change a hand.
 
 ## License
 

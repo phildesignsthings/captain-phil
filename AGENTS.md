@@ -30,6 +30,12 @@ This repo publishes agent skills that install into other people's repos. Every r
 - **Write to the house style.** `skills/scribe/write-doc/scripts/house-style.mjs` is the single copy of the mechanical rules; the guard runs it over every markdown file in the repo.
 - **Run a command verbatim before writing it down.** Every command this repo hands a user gets pasted into an empty directory first, and the result read. Two rounds shipped a command nobody had run: a `cp` whose path only resolves inside captain-phil, and a single-agent install that writes twenty-four real copies instead of symlinks. Both die in ten seconds in a scratch directory.
 - **The install commands have one home, and it is `INSTALL.md`.** Anywhere else cites a step by name rather than repeating the flags. A second copy is a copy that keeps the old flags: the commit that took `--all` out of the README left it in this file, and the whole subject of that commit was removing `--all`. The one exception is step 1's project command in `README.md`, for people who type it themselves, and the guard fails it when it differs from `INSTALL.md`.
+- **Every hand has a driver, `skills/<hand>/<hand>-mode/`, with seven parts in this order: Mine, Gets, Hands on, Borrows, Not mine, Stops, Model.** Its `metadata.borrows` is a list and its `metadata.model` is `strong` or `fast`. The guard fails a driver missing a part, holding one out of order or carrying an extra one. A hand with no driver yet sits in `DRIVERS_PENDING` with the gate that writes it. [CONTRIBUTING.md](CONTRIBUTING.md) says how to change a hand.
+- **A skill calls another hand's skill only through a borrow line.** Its hand's driver lists the skill in `metadata.borrows`, because a hand bot loads its own skills, the all-hands skills and its borrows, and nothing else. The guard fails a skill that names another hand's skill, in backticks or as a slash command, without one.
+- **A skill names no harness.** The body says what to do in plain words, and `references/harness/claude-code.md` and `references/harness/hermes.md` say how. The guard reads every markdown file in a skill outside `references/harness/`, and every other file there that holds no NUL byte, its scripts and assets included. It fails one that names one harness's folders, variables or tools, such as `~/.claude`, `$CLAUDE_PROJECT_DIR`, the Agent tool, `claude -p` or `delegate_task`. A skill that still does sits in `HARNESS_PENDING` with the gate that moves it.
+- **A new skill, or a change to a skill's steps, tools or harness reference, gets a smoke test in Claude Code and in Hermes before it merges.** Wording, examples and typo fixes don't. The guard prints a reminder when a diff looks like one, and never fails on it.
+- **A brief a skill sends to a sub-agent holds no placeholder of more than one word in angle or curly brackets.** Hermes refuses a `delegate_task` goal that carries one, so a brief writes it in square brackets instead. Every skill whose `references/harness/hermes.md` names `delegate_task` lists its brief files in `SUBAGENT_BRIEFS`, and the guard fails a marker in one of them, or a skill with no entry.
+- **`npm run guard:selftest` runs each of the five checks above on its fixtures in `scripts/guard-fixtures/`, and fails when a check lets one through.** A fixture's skill files are named `SKILL.fixture.md`, because the installer publishes a `SKILL.md` wherever it finds one.
 
 ## Adding a skill
 
@@ -38,14 +44,14 @@ This repo publishes agent skills that install into other people's repos. Every r
 3. Write `compatibility` naming the fallback for every slot listed.
 4. Add `argument-hint` where the body reads `$1`.
 5. Bundle whatever the skill reads off disk under `references/`, `scripts/` or `assets/`.
-6. Add one row to the `## Skills` table in `skills/all-hands/articles/references/articles.md`, under the moment the skill runs, saying what it does. Add the skill to its hand's bullet in the `## Hands` section, and add the same row to the README's `## What's in it` table.
+6. Add one row to the `## Skills` table in `skills/all-hands/articles/references/articles.md`, under the moment the skill runs, saying what it does. Add the skill to its hand's bullet in the `## Hands` section, and add the same row to the README's `## What's in it` table. Add a row to the Mine table of its hand's driver, `skills/<hand>/<hand>-mode/SKILL.md`, saying when it runs.
 7. Run `npm run link-skills`.
 8. Run `npm run guard`.
 
 ## Retiring a skill
 
 1. Delete `skills/<hand>/<skill>/`.
-2. Remove its row from the `## Skills` table and its name from its hand's bullet in the `## Hands` section of `skills/all-hands/articles/references/articles.md`, and its row from the README's `## What's in it` table.
+2. Remove its row from the `## Skills` table and its name from its hand's bullet in the `## Hands` section of `skills/all-hands/articles/references/articles.md`, its row from the README's `## What's in it` table, and its row from the Mine table of its hand's driver.
 3. Remove every other mention: skills that call it, `host/README.md`, and the slot descriptions in `host/host.schema.json`. `git grep -n <skill>` then finds it only in `CHANGELOG.md`.
 4. Check each slot it read still has a reader. A slot left with none is removed, by the reverse of `host/README.md` § Adding a slot.
 5. Say in `CHANGELOG.md` that it is retired, with the command that takes an installed copy out of a repo, `npx -y skills@1.9.0 remove <skill> -y`.

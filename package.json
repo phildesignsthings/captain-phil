@@ -7,6 +7,11 @@
   "type": "module",
   "scripts": {
     "guard": "node scripts/skills-guard.mjs",
-    "link-skills": "node scripts/link-skills.mjs"
+    "guard:selftest": "node scripts/skills-guard.mjs --selftest",
+    "link-skills": "node scripts/link-skills.mjs",
+    "build": "node scripts/build-packages.mjs",
+    "build:check": "node scripts/build-packages.mjs --check",
+    "build:selftest": "node scripts/build-packages.mjs --selftest",
+    "test:packages": "node --test packages/shared/*.test.mjs && uv run --no-project --with 'ruamel.yaml==0.18.16' python -m unittest discover -s packages/hermes/tests"
   }
 }

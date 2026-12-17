@@ -55,7 +55,7 @@ Everything a run produces is scratch. It lands in a gitignored folder — `.cont
 
 ## 3. Score in a fresh context
 
-1. Launch one general-purpose agent in the foreground with the full text of `scorer.md`'s prompt, the absolute path of `findings.json`, and the absolute path of `references/criteria.md`. It tags severity, confirms each criterion, and returns the file.
+1. Start one fresh sub-agent, and wait for it to return. Give it the full text of `scorer.md`'s prompt, the absolute path of `findings.json`, and the absolute path of `references/criteria.md`. It tags severity, confirms each criterion, and returns the file. How each harness starts it is in `references/harness/claude-code.md` and `references/harness/hermes.md`.
 2. Withhold every earlier score, the bar, the fix round's history and your own view of how the round went; `scorer.md` § What the scorer never sees states why.
 3. Run the control, then the score:
 
