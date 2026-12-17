@@ -252,6 +252,18 @@ class Writing(unittest.TestCase):
             "git push origin +refs/heads/fix-x:refs/heads/main",
             "git push --force --all origin",
             "git push --mirror --force origin",
+            "git push --force origin main>/dev/null",
+            "git push --force origin main>>push.log",
+            "git push --force origin main&>/dev/null",
+            "git push --force origin main>&2",
+            "git push --force origin main</dev/null",
+            "git push --force origin HEAD:main>/dev/null",
+            "git push --force origin main>/dev/null 2>&1",
+            "git push origin +main>/dev/null",
+            "git push origin +HEAD:staging>/dev/null",
+            "git push --force-with-lease origin staging>/dev/null",
+            "git push --force-with-lease origin jas/main",
+            "git push --force-with-lease -o merge_request.target=main origin fix-x",
         ):
             with self.subTest(refused=command):
                 self.assertTrue(refused(command))
@@ -260,6 +272,7 @@ class Writing(unittest.TestCase):
             "git push --force-with-lease=work/main-nav:abc1234 origin work/main-nav",
             "git push --force-with-lease=staging-copy:abc1234 origin staging-copy",
             "git push origin +fix-x",
+            "git push --force-with-lease origin fix-x>/dev/null 2>&1",
             "git push origin main",
             "git push -u origin fix-x",
         ):

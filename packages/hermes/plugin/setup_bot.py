@@ -65,13 +65,17 @@ def force_push_deny_rules(branches=PROTECTED_BRANCHES) -> list[str]:
     Deny rules run before the allowlist and before any prompt, attended or not (docs:
     user-guide/security, "User-Defined Deny Rules"). The globs cover each spelling the allowlisted
     key opens: `--force*` before or after the branch, a `+` refspec, and `--all` or `--mirror`. The
-    branch has to stand alone, after a space, `:`, `+`, `/` or `=` and before a space, `:` or the
-    end, so a work branch whose name only contains one (main-nav) still pushes. A glob reads the
-    whole command, so a compound command that mentions a protected branch anywhere after a forced
-    push is refused too: that errs toward refusing. A forced push that names no branch, from a
-    checkout of a protected one, isn't caught; the push checklist in captain-phil-mode covers it.
+    branch has to stand alone, after a space, `:`, `+`, `/` or `=` and before a space, `:`, the end,
+    or a redirect glued to it (`<`, `>`, `&`, as in `main>/dev/null`), so a work branch whose name
+    only contains one (main-nav) still pushes. Hermes splits a command at `;`, `&&`, `|` and
+    newlines before matching, but a glued redirect stays in the word. A glob reads the whole
+    command, so a compound command that mentions a protected branch anywhere after a forced push
+    is refused too, and so is a work branch whose last segment is protected (jas/main) or a push
+    option that names one (-o target=main): both err toward refusing. A forced push that names no
+    branch, from a checkout of a protected one, isn't caught; the push checklist in
+    captain-phil-mode covers it.
     """
-    start, end = "[ :+/=]", "[ :]"
+    start, end = "[ :+/=]", "[ :<>&]"
     rules = []
     for branch in branches:
         rules += [
@@ -81,7 +85,7 @@ def force_push_deny_rules(branches=PROTECTED_BRANCHES) -> list[str]:
             f"git*push* +{branch}",
             f"git*push* +{branch}{end}*",
             f"git*push* +*[:/]{branch}",
-            f"git*push* +*[:/]{branch} *",
+            f"git*push* +*[:/]{branch}{end}*",
         ]
     for every in ("--all", "--mirror"):
         rules += [f"git*push*--forc*{every}*", f"git*push*{every}*--forc*"]
