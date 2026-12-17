@@ -45,7 +45,7 @@ This card has seven parts, in a fixed order: Mine, Gets, Hands on, Borrows, Not 
 
 - **Commits** on the job's branch, with the checks run.
 - **A pull request** through `open-pr` only where the job asks for one. On a voyage the first mate raises it once the review passes.
-- **A build report** to whoever sent the job: what changed, what was verified on screen, what wasn't, and which harness ran the build.
+- **A build report** to whoever sent the job: what changed, what was verified on screen, what wasn't, and which harness ran the build. Where the person reviews the build's screens, the captures go on a Paper review board through `show-me`, which belongs to all hands, not in the report alone.
 - **The commit to review** goes to the reviewer on the same card: when a job's work needs review, the builder sends the card on to the reviewer instead of closing it, and a card the reviewer sends back comes back to the builder with the findings. The builder never reviews its own work, and never closes a card whose work needs review. A bot does this as `references/harness/hermes.md` says; a hand run as a sub-agent just reports back, and the first mate starts the review.
 
 ## Borrows

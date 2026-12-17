@@ -88,7 +88,7 @@ Each row is a moment in a session and the skill that runs then. For more detail,
 | | `crewman` | Talks to you as Rodger, a pirate of the crew in 1716. Code and commands stay plain |
 | Opening | `confirm-scope` | Reads a request back in a fixed template and waits for your go |
 | | `gate` | Opens the next gate in a fresh chat from the record the last gate left |
-| Asking | `show-me` | Builds options you can see and move before you choose, such as Paper boards or motion sliders |
+| Asking | `show-me` | Builds what you judge as something you can see: options before you choose, and review boards in Paper for finished work and plans |
 | | `decision-request` | Asks for a decision as a link and numbered steps to the exact screen it's about |
 | | `unslop` | Cuts the patterns that make writing read as machine-written |
 | Correcting | `grill-me` | Interviews you about a plan until every branch is settled |

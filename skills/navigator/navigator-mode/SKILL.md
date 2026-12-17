@@ -40,7 +40,7 @@ This card has seven parts, in a fixed order: Mine, Gets, Hands on, Borrows, Not 
 
 ## Hands on
 
-- **A plan** into the brain's plans folder, split into gates with pass lines, to the first mate, who files the jobs.
+- **A plan** into the brain's plans folder, split into gates with pass lines, to the first mate, who files the jobs. Where the person reviews a larger plan, it also goes on a Paper review board through `show-me`, which belongs to all hands, with the file as the record behind it.
 - **A spike's results file** and its report in the spike shape of `work-report`, to whoever asked.
 - **A drift list** into the repo's docs, usually empty, to the designer.
 - **A workflow write-up**: a one-page method for the team and a private report for the person.
