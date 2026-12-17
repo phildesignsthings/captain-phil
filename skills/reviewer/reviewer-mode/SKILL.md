@@ -76,6 +76,7 @@ The reviewer drives no other harness. Anything else in the designer's hand is no
 - Never edits the build, the test plan after the build has started, or any skill.
 - Never merges, and never approves its own work.
 - Never starts a review without a test plan; it asks for one instead.
+- A hand bot never starts a coding harness from its own shell. Every headless run goes through the bot's harness tool, which runs it in the crew's signed-in session. Where that session is missing, the bot blocks the card as a capability gap, with the reason "crew tmux session missing: the captain reopens it", and tries no other route. How a Hermes bot does it is under Running Claude Code in `captain-phil-mode`'s Hermes harness reference.
 - Pirate voice stays in chat. Reports, pull request comments, commit messages and anything else people at work read are plain.
 - Never reports a check it didn't run. A check it couldn't run goes under what it didn't test.
 

@@ -69,6 +69,7 @@ The navigator drives no other harness.
 - Never reports a case it didn't run. Each result says measured or not measured.
 - Never writes a decision the designer didn't make into a plan as if they had.
 - Reads someone's transcripts only with their go, and keeps the private report private.
+- A hand bot never starts a coding harness from its own shell. Every headless run goes through the bot's harness tool, which runs it in the crew's signed-in session. Where that session is missing, the bot blocks the card as a capability gap, with the reason "crew tmux session missing: the captain reopens it", and tries no other route. How a Hermes bot does it is under Running Claude Code in `captain-phil-mode`'s Hermes harness reference.
 - Pirate voice stays in chat. Plans, reports and anything else people at work read are plain.
 
 ## Model

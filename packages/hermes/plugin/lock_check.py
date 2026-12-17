@@ -3,8 +3,9 @@
 Each check prints one line, ok or MISS, with what it found. The checks come from the
 plan's gate 1 list, plus the ones the bots' macOS user and the one host gateway make
 possible: the profile's own skills/ folder is empty, read-only and the admin's while the
-lock record inside it stays the bot's, the release folder is read-only, and the host
-gateway serves the bot and dispatches its cards.
+lock record inside it stays the bot's, the release folder is read-only, the host
+gateway serves the bot and dispatches its cards, and the crew's tmux session is open with
+Claude Code logged in, so the bot's claude_code runs have a login and the connectors.
 
 Every Hermes key and command used here is in the Hermes 1.0 docs; the page is named
 beside each one.
@@ -24,7 +25,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import setup_bot
+from . import claude_run, setup_bot
 from .setup_bot import (
     HERMES_OWNS_IN_SKILLS, LOCK_RECORD, LOCK_RECORD_OPTIONAL, SHARED_KEYS, default_home, dispatch_list, flatten,
     get_leaf, load_yaml, skills_under,
@@ -46,6 +47,7 @@ CHECKS = [
     "launcher",
     "served_by_host",
     "dispatcher",
+    "crew_session",
 ]
 
 
@@ -177,9 +179,15 @@ def short(items, n: int = 5) -> str:
 # -- The checks -----------------------------------------------------------------------------
 
 
-def run_checks(bot: Bot, status=None, owner=None) -> list[Result]:
+def crew_status() -> tuple[bool, str]:
+    """The crew tmux session is open and its Claude Code is logged in; else the fix, in one line."""
+    return claude_run.crew_login()
+
+
+def run_checks(bot: Bot, status=None, owner=None, crew=None) -> list[Result]:
     status = status or curator_status
     owner = owner or owner_uid
+    crew = crew or crew_status
     home, release = Path(bot.home), Path(bot.release)
     managed_dir, launcher = Path(bot.managed_dir), Path(bot.launcher)
     root = Path(bot.default_home) if bot.default_home else default_home(home)
@@ -439,6 +447,16 @@ def run_checks(bot: Bot, status=None, owner=None) -> list[Result]:
     add("dispatcher", not problems,
         f"the host gateway dispatches, and may claim {hand}'s cards" if not problems else "; ".join(problems))
 
+    # 15. The crew's tmux session is open in the bots' logged-in macOS account, and Claude Code in it
+    #     is logged in to claude.ai. A hand runs Claude Code only through the claude_code tool, which
+    #     runs it there: a `claude -p` from the bot's own terminal runs under the LaunchDaemon, can't
+    #     read the keychain and isn't logged in, and the token in .env doesn't reach it.
+    try:
+        ok, detail = crew()
+    except Exception as error:
+        ok, detail = False, f"the crew session check failed: {error}"
+    add("crew_session", ok, detail)
+
     return results
 
 
@@ -476,6 +494,6 @@ def run(args, home: Path) -> int:
         hand=hand,
         default_home=Path(args.default_home) if getattr(args, "default_home", None) else None,
     )
-    results = run_checks(bot, status=curator_status, owner=owner_uid)
+    results = run_checks(bot, status=curator_status, owner=owner_uid, crew=crew_status)
     print(report(results))
     return 0 if all(r.ok for r in results) else 1

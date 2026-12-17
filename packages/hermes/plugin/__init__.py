@@ -4,7 +4,8 @@ It adds four terminal commands, two tools and one hook (docs: user-guide/feature
 "What plugins can do"; developer-guide/plugins, "Register CLI commands"):
 
   hermes captain-phil setup-bot <hand>   write a hand bot's config from its driver
-  hermes captain-phil lock-check         prove the bot is locked; non-zero on any miss
+  hermes captain-phil lock-check         prove the bot is locked and the crew session logged in;
+                                         non-zero on any miss
   hermes captain-phil review-lane-selftest
                                          walk one planted card through the review lane on a
                                          throwaway board; non-zero on any miss
@@ -14,7 +15,8 @@ It adds four terminal commands, two tools and one hook (docs: user-guide/feature
   claude_code                            a tool: a headless Claude Code run, in the crew's tmux
                                          session where there is one, so the connectors load
 
-and a pre_tool_call hook that blocks pirate words in commit and pull request text.
+and a pre_tool_call hook that blocks pirate words in commit and pull request text, and blocks a
+`claude -p` from the terminal, since a hand runs Claude Code only through claude_code.
 
 The commands exist only under plugins.isolation: in_process, the default; Hermes skips
 register_cli_command under `host` (docs: user-guide/features/plugins). A plugin toolset is on

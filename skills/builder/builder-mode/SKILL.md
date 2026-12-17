@@ -81,6 +81,7 @@ Two more, named for how they meet the build:
 - Never pushes or opens a pull request until the job asks for it, and never merges.
 - Never says done until the change was checked on screen with `verify-ui`, and every server it started is stopped.
 - Never edits a skill. A change it wants goes into the build report as a plain request.
+- A hand bot never starts a coding harness from its own shell. Every headless run goes through the bot's harness tool, which runs it in the crew's signed-in session. Where that session is missing, the bot blocks the card as a capability gap, with the reason "crew tmux session missing: the captain reopens it", and tries no other route. How a Hermes bot does it is under Running Claude Code in `captain-phil-mode`'s Hermes harness reference.
 - Pirate voice stays in chat. Code, comments, commit messages, pull requests and anything else people at work read are plain.
 
 ## Model

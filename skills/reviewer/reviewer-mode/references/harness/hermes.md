@@ -33,4 +33,4 @@ A card filed straight to `reviewer` (a test plan, a QA pass the first mate asked
 
 ## The hook
 
-The plugin's one `pre_tool_call` hook blocks pirate words in `git commit` and `gh pr create` text. It is the only rule the hook holds; file permissions and the managed scope do the locking.
+The plugin's one `pre_tool_call` hook holds two rules: it blocks pirate words in `git commit` and `gh pr create` text, and it blocks a `claude -p` from the terminal, since the bot runs Claude Code only through the `claude_code` tool (`captain-phil-mode`'s `references/harness/hermes.md`, Running Claude Code). File permissions and the managed scope do the locking.

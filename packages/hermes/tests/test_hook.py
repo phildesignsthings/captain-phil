@@ -136,6 +136,64 @@ class Hook(unittest.TestCase):
         self.assertIn("boom", out["message"])
 
 
+class BareClaude(unittest.TestCase):
+    """A hand bot runs Claude Code through the claude_code tool, never `claude -p` from its own shell."""
+
+    def blocked(self, tool, args):
+        with mock.patch.object(hook.subprocess, "run") as run:
+            out = hook.pre_tool_call(tool, args, "t1")
+            run.assert_not_called()
+        return out
+
+    def test_a_headless_run_from_the_shell_is_blocked_and_points_at_the_tool(self):
+        for command in (
+            'claude -p "Read the Figma file"',
+            "claude --print 'hi'",
+            "~/.local/bin/claude -p hi",
+            "/Users/bot/.local/bin/claude --model sonnet --allowedTools mcp__x -p 'hi'",
+            "cd ~/repos/app && claude -p 'build it'",
+            "env -u CLAUDE_CODE_OAUTH_TOKEN claude -p hi",
+            "CLAUDE_CODE_OAUTH_TOKEN=x timeout 300 claude -p hi",
+            "cat brief.md | claude -p --output-format stream-json --verbose",
+            "out=$(claude -p hi)",
+            "echo start\nclaude -p hi",
+            "nohup claude -p hi > run.log 2>&1 &",
+        ):
+            with self.subTest(command=command):
+                out = self.blocked("terminal", {"command": command})
+                self.assertEqual(out["action"], "block")
+                self.assertIn("claude_code tool", out["message"])
+                self.assertIn("crew tmux session missing: the captain reopens it", out["message"])
+
+    def test_typing_it_into_a_running_shell_is_blocked_too(self):
+        out = self.blocked("process_manage", {"action": "submit", "session_id": "p1", "data": "claude -p hi"})
+        self.assertEqual(out["action"], "block")
+
+    def test_other_claude_commands_and_text_that_only_names_it_pass(self):
+        for command in (
+            "claude auth status",
+            "claude --version",
+            "claude mcp list",
+            "grep -rn 'claude -p' skills/",
+            'rg "claude --print" docs',
+            "which claude",
+            "ls -p ~/.claude",
+            "claude auth status && ls -p",
+            "claudette -p hi",
+        ):
+            with self.subTest(command=command):
+                self.assertIsNone(hook.pre_tool_call("terminal", {"command": command}, "t1"))
+
+    def test_tools_that_run_no_shell_pass(self):
+        for tool, args in (
+            ("write_file", {"path": "brief.md", "content": "claude -p hi"}),
+            ("claude_code", {"action": "start", "prompt": "claude -p hi"}),
+            ("kanban_comment", {"body": "the builder ran claude -p from its terminal"}),
+        ):
+            with self.subTest(tool=tool):
+                self.assertIsNone(hook.pre_tool_call(tool, args, "t1"))
+
+
 class GuardScript(unittest.TestCase):
     """The built package carries the guard inside plugin/; the source tree keeps it in packages/shared/."""
 
