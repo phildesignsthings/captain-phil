@@ -12,7 +12,8 @@ when_to_use: >-
   Do not use it to split a gate into legs; `cut-gates` does that.
 argument-hint: "[dry run]"
 compatibility: >-
-  Reads the fuel meter's file (references/fuel.md) through scripts/fuel-gate.mjs, which needs Node.
+  Reads the fuel meter's file (references/fuel.md) through scripts/fuel-gate.mjs, and counts the
+  board's lanes through scripts/lane-check.mjs; both need Node.
   Without a reading the check holds every card, so the meter has to run first. Filing a card, and
   where the result comes back, is harness-specific: references/harness/claude-code.md and
   references/harness/hermes.md.
@@ -44,7 +45,7 @@ A wake is any turn while legs are out: a card done or stopped, a message from th
 3. **What the client was promised.** A date someone outside the crew holds outranks a nice-to-have.
 4. **Everything else waits.**
 
-Then mark each leg **heavy** or **light**. Heavy legs churn: drawing in Paper, a build that runs the dev server, a long review. Light legs are short: a line of docs, a quick check, a small fix.
+Then mark each leg **heavy** or **light**. Heavy legs churn: drawing in Paper, a build that runs the dev server, a long review. Light legs are short: a line of docs, a quick check, a small fix. The weight goes on the card when it's filed, as a `[heavy]` or `[light]` tag at the start of its title, so any first mate can count it without reading the brief.
 
 ## 2. Write the brief
 
@@ -72,7 +73,9 @@ On a dry run, print this block and stop:
 
 ## 4. File into the free lanes
 
-Count the cards already running by weight. File the top-ranked waiting legs while a lane of their weight is free, right after this wake's fuel read, with the brief as each card's body. Never link a card to an earlier one or set it to start when another finishes: a card set to follow another goes out on its own, past the triage and the fuel read.
+The lanes belong to the whole board, not to this gate. Other gates' first mates file legs too, and a first mate that counts only its own chain lets every gate fill the road at once. Before filing a leg, or waking a held one, run `node <skill dir>/scripts/lane-check.mjs --weight <heavy|light>` with the board's cards on stdin (the harness file says how to list them). It counts every running or in-review card by its tag, whichever first mate filed it, against the road's width from the fuel, and prints one line that starts with `FILE` or `HOLD`. An untagged card counts as heavy.
+
+File the top-ranked waiting legs while the check says `FILE`, right after this wake's fuel read, with the brief as each card's body and the weight tag on its title. Never link a card to an earlier one or set it to start when another finishes: a card set to follow another goes out on its own, past the triage and the fuel read.
 
 A leg and its review are one card. The hand sends the card on to the reviewer the brief's Review line names when it finishes, the reviewer sends it back with findings or closes it, and the card is done only when its review passed. Never file a review as a card of its own, and never close a card for a hand or a reviewer. A review stays in its leg's lane.
 
@@ -80,7 +83,7 @@ Two legs that change the same files never run at once, and only one leg that dri
 
 ## 5. Hold the rest, with a reason
 
-Every leg not filed gets one line where the harness file says, so nobody reads it as stuck: `held · <leg> · <reason>`, such as "waiting on board A's review", "no heavy lane free" or "fuel at 86%, resumes 14:02". Give a fuel hold's resume time in the designer's local time. Held isn't stalled: the next wake decides again.
+Every leg not filed gets one line where the harness file says, so nobody reads it as stuck: `held · <leg> · <reason>`, such as "waiting on board A's review", "waiting for a lane" or "fuel at 86%, resumes 14:02". A leg the lane check holds says "waiting for a lane" and who holds the lanes; the harness file says how the first mate looks again when another gate's leg frees one. Give a fuel hold's resume time in the designer's local time. Held isn't stalled: the next wake decides again.
 
 ## 6. Take the result
 
@@ -97,6 +100,6 @@ When the designer asks how much fuel is left, read it and answer with the number
 ## Stops
 
 - Never files a card at or past 85% of the five-hour window, or into the week's last 15%.
-- Never runs more heavy or light legs at once than the road's lanes allow.
+- Never runs more heavy or light legs at once than the road's lanes allow, counted across the whole board, not just this gate.
 - Never files a card that follows another on its own.
 - Never does a leg's work itself, never files a separate review card, and never merges.
