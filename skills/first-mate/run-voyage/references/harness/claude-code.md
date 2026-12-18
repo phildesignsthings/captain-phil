@@ -32,7 +32,7 @@ Or read a finished run's log with `--events run.jsonl`. Either way the file take
 
 ## Filing a card
 
-A card is one subagent per leg, started with the Agent tool. Its prompt is the leg's brief, whole, plus one line naming the hand's driver to load, `<hand>-mode`. Run it in the foreground and wait for its result before the next fuel read; that wait is what keeps the legs in order. A subagent starts in a fresh context and can't see this chat, so the brief carries everything it needs.
+A card is one subagent per leg, started with the Agent tool. Its prompt is the leg's brief, whole, plus one line naming the hand's driver to load, `<hand>-mode`. Run it in the foreground and wait for its result before the next fuel read; in Claude Code that wait keeps the road to one lane, whatever width the check allows. A subagent starts in a fresh context and can't see this chat, so the brief carries everything it needs.
 
 Where the brief's Review line names a reviewer, the review lane runs by hand in the same leg. When the hand's subagent returns, start a reviewer subagent with the brief, the hand's result and one line naming the reviewer's driver to load, as for any hand. On a pass the leg is done. On a fail, start the hand's subagent again with the brief and the reviewer's findings, then the reviewer again. After the third failed round, stop the voyage for the designer.
 

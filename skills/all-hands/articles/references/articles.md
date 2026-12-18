@@ -82,7 +82,7 @@ Each heading is the moment a skill runs. Opening, Asking, Correcting, Finishing 
 | Skill | What it does |
 |:---|:---|
 | `cut-gates` | Cuts a scoped gate into legs, each one small enough for one hand to finish in a fresh context |
-| `run-voyage` | Sends each leg to its hand as a card, after a fuel read, and holds the card when the seat is low |
+| `run-voyage` | Re-decides at every wake which legs run: triage, a fuel read, as many lanes as the road allows by weight, and a reason on each held leg |
 
 ### Reviewing
 

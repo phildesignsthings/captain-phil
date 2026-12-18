@@ -532,6 +532,30 @@ test("a seat with no five-hour window is judged on the week alone", () => {
   assert.match(decide(fuel(null, 40), NOW).reason, /no five-hour window/);
 });
 
+// ── How wide the road is ───────────────────────────────────────────────────
+
+// SESSION_RESET is 3.5 hours off, so 30% of the five-hour window is gone.
+test("a window spent no faster than it passes keeps the road open: 2 heavy lanes, 4 light", () => {
+  for (const used of [0, 30, 45]) assert.deepEqual(decide(fuel(used, 10), NOW).road, { heavy: 2, light: 4, why: "on pace, 30% of the window gone" });
+});
+
+test("a window spent faster than it passes narrows the road to 1 heavy lane, 2 light", () => {
+  assert.deepEqual(decide(fuel(46, 10), NOW).road, { heavy: 1, light: 2, why: "ahead of pace, 30% of the window gone" });
+  // An hour in, a third of the window already spent: the wall a crew hit in its first hour.
+  const hourIn = fuel(36, 10, { session: { used_percent: 36, resets_at: at(4 * 60) } });
+  assert.match(decide(hourIn, NOW).road.why, /^ahead of pace, 20% of the window gone/);
+});
+
+test("at 60% of the five-hour window the road narrows whatever the pace", () => {
+  const late = fuel(60, 10, { session: { used_percent: 60, resets_at: at(10) } });
+  assert.deepEqual(decide(late, NOW).road, { heavy: 1, light: 2, why: "at or past 60%, 97% of the window gone" });
+});
+
+test("a seat with no five-hour window, or no reset time, keeps the road open", () => {
+  assert.equal(decide(fuel(null, 40), NOW).road.heavy, 2);
+  assert.match(decide(fuel(10, 10, { session: { used_percent: 10, resets_at: null } }), NOW).road.why, /no reset time/);
+});
+
 test("a reading older than 30 minutes holds the card until the meter runs again", () => {
   const got = decide(fuel(10, 10, { read_at: at(-40) }), NOW);
   assert.equal(got.verdict, "hold");
@@ -587,7 +611,7 @@ test("a meter below the line lets the check file the card", () => {
     writeFileSync(file, JSON.stringify({ ...fuel(40, 40), session: { used_percent: 40, resets_at: null }, week: { used_percent: 40, resets_at: null } }));
     const got = run(GATE, [], { ...CLOCK, CAPTAIN_PHIL_FUEL: file });
     assert.equal(got.status, 0, got.stderr);
-    assert.match(got.stdout, /^FILE · /);
+    assert.match(got.stdout, /^FILE · .* · road: 2 heavy lanes, 4 light \(no reset time to pace against\)$/m);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
