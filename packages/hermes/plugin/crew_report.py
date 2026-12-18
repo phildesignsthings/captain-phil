@@ -39,6 +39,8 @@ HANDS = ("first-mate", "navigator", "designer", "builder", "reviewer", "scribe")
 SAMPLES_ENV = "CAPTAIN_PHIL_CREW_SAMPLES"
 PLUGIN_DIR = Path(__file__).resolve().parent
 WEIGHT = re.compile(r"\*\*Weight:\*\*\s*(heavy|light)", re.I)
+# The tag run-voyage puts at the start of a leg's title; the brief's Weight line is the fallback.
+TITLE_WEIGHT = re.compile(r"^\s*\[(heavy|light)\]", re.I)
 ROAD = re.compile(r"road: (\d+) heavy lanes?, (\d+) light")
 
 
@@ -148,7 +150,7 @@ def take_sample(run=run_cmd, now: datetime | None = None) -> dict:
         road = {"heavy": int(found[1]), "light": int(found[2])} if found else ("hold" if line.startswith("HOLD") else None)
     lanes: dict = {}
     for card in running_cards(run):
-        found = WEIGHT.search(card.get("body") or "")
+        found = TITLE_WEIGHT.search(card.get("title") or "") or WEIGHT.search(card.get("body") or "")
         weight = found[1].lower() if found else "unmarked"
         lanes.setdefault(card.get("assignee") or "nobody", {}).setdefault(weight, 0)
         lanes[card.get("assignee") or "nobody"][weight] += 1
