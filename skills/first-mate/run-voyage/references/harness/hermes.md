@@ -36,11 +36,13 @@ So the first mate files no review card, links no review card to a build card, an
 
 ## Hearing back
 
-A gateway agent that files a card from a chat is subscribed to that card's completion and block notifications in the same thread [user-guide/features/kanban, "Enabling tools for a chat agent"]. Read the result with `kanban_show` before checking it against the pass lines. A card with a review notifies only when the reviewer completes or blocks it, so a completion means the review passed: the reviewer's summary and the hand's handoff are both in `kanban_show`. Raise the pull request then, with `open-pr`.
+A gateway agent that files a card from a chat is subscribed to that card's completion and block notifications in the same thread [user-guide/features/kanban, "Enabling tools for a chat agent"]. Each notification is a wake: run the voyage again from its triage. Read the result with `kanban_show` before checking it against the pass lines. A card with a review notifies only when the reviewer completes or blocks it, so a completion means the review passed: the reviewer's summary and the hand's handoff are both in `kanban_show`. Raise the pull request then, with `open-pr`.
 
 ## Holding a card
 
-The hand bots run with the `cronjob` toolset off, which `setup-bot` writes, so the first mate can't set itself a wake-up. Tell the designer the resume time. The voyage carries on at the first turn after it, starting from the fuel read.
+Count what's running with `kanban_list`, reading each card's weight from its brief [user-guide/features/kanban, "Two surfaces"]. A held leg is one that isn't filed yet, so its `held ·` line goes in a `kanban_comment` on the first mate's own card for the gate. Never file a card early to park it: a filed card in `ready` is the dispatcher's to start, and a dispatched worker changes only its own card [user-guide/features/kanban, the comparison table's Coordination row].
+
+The hand bots run with the `cronjob` toolset off, which `setup-bot` writes, so the first mate can't set itself a wake-up. Tell the designer the resume time. The voyage carries on at the first turn after it, starting from the triage.
 
 ## Fuel questions
 

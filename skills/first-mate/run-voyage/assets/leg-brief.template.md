@@ -1,6 +1,7 @@
 # Leg <n> of <total>: <title>
 
 **Hand:** <the hand that takes it: navigator, designer, builder, reviewer or scribe>
+**Weight:** <heavy (drawing in Paper, a build that runs the dev server, a long review) or light (a line of docs, a quick check, a small fix)>
 **Review:** <the hand that reviews the work and the test plan it reviews against, or "none" and why>
 
 ## Goal

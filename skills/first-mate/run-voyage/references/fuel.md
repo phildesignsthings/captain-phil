@@ -19,6 +19,19 @@ The seat's usage is the voyage's fuel. Every hand, every inner run and the desig
 
 Where both windows hold a card, it resumes two minutes after the later of the two resets. The two minutes give the seat's own count time to turn over, so a card never goes out on the old window.
 
+## The road
+
+A filed card's line also says how many legs may run at once, by weight, so the fuel lasts the whole five-hour window rather than running out in its first hour.
+
+| Reading | Heavy lanes | Light lanes |
+|:---|---:|---:|
+| The window's percent used is no more than 15 points ahead of the percent of its five hours gone, and under 60% | 2 | 4 |
+| More than 15 points ahead of pace, such as 36% used an hour in | 1 | 2 |
+| 60% or more, whatever the pace | 1 | 2 |
+| 85% or more | held | held |
+
+A seat with no five-hour window, or a reading with no reset time, can't be paced, and keeps two heavy lanes and four light ones.
+
 The 2-minute limit on a reading dated ahead of the clock lives in `scripts/fuel-clock.mjs`, and the meter reads the same file, so a reading the check holds as future-dated is always one the meter replaces on its next read.
 
 ## The reading
@@ -45,7 +58,7 @@ The meter ships with the suite's packages, not with this skill, and runs on a sc
 
 | Line | Exit | Meaning |
 |:---|:---|:---|
-| `FILE · five-hour window at 40%, week at 62%, reading 3 minutes old` | 0 | File the card |
+| `FILE · five-hour window at 40%, week at 62%, reading 3 minutes old · road: 2 heavy lanes, 4 light (on pace, 43% of the window gone)` | 0 | File into a free lane |
 | `HOLD · the five-hour window is at 86%, at or past the 85% line · resumes 2026-12-16T09:02:00.000Z` | 1 | Hold it until that time, then read again |
 | `HOLD · no fuel reading at <path>: the meter hasn't run yet · resumes after the meter reads again` | 1 | Run the meter, then read again |
 

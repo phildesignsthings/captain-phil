@@ -100,7 +100,7 @@ Each row is a moment in a session and the skill that runs then. For more detail,
 | | `open-pr` | Opens or updates a pull request with its checks run and a verification table |
 | Planning | `plan-it` | Turns an idea into a written plan split into gates, one decision at a time |
 | Running the crew | `cut-gates` | Cuts a scoped gate into legs, each one small enough for one hand to finish in a fresh context |
-| | `run-voyage` | Sends each leg to its hand as a card, after a fuel read, and holds the card when the seat is low |
+| | `run-voyage` | Re-decides at every wake which legs run: triage, a fuel read, as many lanes as the road allows by weight, and a reason on each held leg |
 | Reviewing | `test-plan` | Writes the pass lines before a build starts, in your brain where the build cannot edit them |
 | | `review-build` | Reviews one commit against its test plan through a fresh reviewer agent |
 | | `qa-run` | Runs a test plan against a live build and reports pass or fail with evidence |

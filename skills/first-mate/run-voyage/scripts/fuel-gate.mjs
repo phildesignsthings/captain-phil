@@ -15,6 +15,9 @@
 //   - A seat with no five-hour window (session null) is judged on the week alone.
 //   - A reading older than 30 minutes, one dated more than 2 minutes ahead of the clock, a missing
 //     file or a malformed one holds the card, with no resume time, until the meter runs again.
+//   - A filed card also gets the road's width: 2 heavy lanes and 4 light ones, narrowed to 1 and 2
+//     at 60% of the five-hour window, or when the window's percent used runs more than 15 points
+//     ahead of the percent of its five hours gone.
 //
 // The 2-minute limit and the clock come from fuel-clock.mjs, which the meter reads too, so a
 // reading held here as future-dated is one the meter replaces. CAPTAIN_PHIL_FUEL_NOW, an ISO time,
@@ -32,6 +35,10 @@ export const WEEK_RESERVE = 15;
 export const MAX_AGE_MINUTES = 30;
 export const RESUME_AFTER_MINUTES = 2;
 const RESUME_AFTER_MS = RESUME_AFTER_MINUTES * 60_000;
+export const NARROW_AT = 60;
+export const PACE_SLACK = 15;
+export const LANES = { open: { heavy: 2, light: 4 }, narrow: { heavy: 1, light: 2 } };
+const WINDOW_MS = 5 * 60 * 60_000;
 
 export function fuelPath(env = process.env, home = homedir()) {
   if (env.CAPTAIN_PHIL_FUEL) return resolve(env.CAPTAIN_PHIL_FUEL.replace(/^~(?=\/)/, home));
@@ -92,8 +99,22 @@ export function decide(reading, now = new Date()) {
   }
   const five = session ? `five-hour window at ${session.used}%` : "no five-hour window on this seat";
   const fresh = Math.round(age * 10) < 0 ? `reading dated ${minutes(-age)} ahead of the clock` : `reading ${minutes(Math.max(age, 0))} old`;
-  return { verdict: "file", reason: `${five}, week at ${week.used}%, ${fresh}`, resumes_at: null };
+  return { verdict: "file", reason: `${five}, week at ${week.used}%, ${fresh}`, resumes_at: null, road: road(session, t) };
 }
+
+// How wide the road is: how many heavy and light legs may run at once. Narrow at 60% of the
+// five-hour window, or when the window is being spent faster than it passes, so the fuel lasts
+// the whole window instead of hitting the wall in the first hour.
+export function road(session, t) {
+  if (!session) return { ...LANES.open, why: "no five-hour window to pace" };
+  const gone = session.resets === null ? null : Math.min(Math.max(100 - ((session.resets - t) / WINDOW_MS) * 100, 0), 100);
+  const pace = gone === null ? "" : `, ${Math.round(gone)}% of the window gone`;
+  if (session.used >= NARROW_AT) return { ...LANES.narrow, why: `at or past ${NARROW_AT}%${pace}` };
+  if (gone !== null && session.used > gone + PACE_SLACK) return { ...LANES.narrow, why: `ahead of pace${pace}` };
+  return { ...LANES.open, why: gone === null ? "no reset time to pace against" : `on pace${pace}` };
+}
+
+const lanesLine = (r) => `road: ${r.heavy} heavy ${r.heavy === 1 ? "lane" : "lanes"}, ${r.light} light (${r.why})`;
 
 export function check(path, now = new Date()) {
   let text;
@@ -126,7 +147,7 @@ function main(argv, env = process.env) {
   }
   const got = check(argv.length ? resolve(argv[1]) : fuelPath(), now);
   if (got.verdict === "file") {
-    console.log(`FILE · ${got.reason}`);
+    console.log(`FILE · ${got.reason} · ${lanesLine(got.road)}`);
     return 0;
   }
   console.log(`HOLD · ${got.reason} · ${got.resumes_at ? `resumes ${got.resumes_at}` : "resumes after the meter reads again"}`);

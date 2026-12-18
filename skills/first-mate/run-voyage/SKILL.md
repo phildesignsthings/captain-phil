@@ -1,14 +1,15 @@
 ---
 name: run-voyage
 description: >-
-  Run a gate's legs through the crew, one card at a time: write each leg's brief, read the fuel
-  before every card, file it to the hand that does it or hold it when the seat is low, and take
-  each result back before the next leg goes out.
+  Run a gate's legs through the crew, re-deciding at every wake: triage what waits, read the
+  fuel, file as many legs as the road's lanes allow by how heavy each is, hold the rest with a
+  one-line reason, and take each result back.
 when_to_use: >-
-  Use when a scoped gate has been cut into legs and the work should go to the other hands, when a
-  held card's reset time has come, or when the designer asks how much fuel is left. Trigger phrases
-  "run the voyage", "send the legs out", "file the next leg", "dry run the voyage", "how much fuel
-  is left". Do not use it to split a gate into legs; `cut-gates` does that.
+  Use when a scoped gate has been cut into legs and the work should go to the other hands, at every
+  wake while legs are out (a card done or stopped, a message from the designer), when a held leg's
+  resume time has come, or when the designer asks how much fuel is left. Trigger phrases "run the
+  voyage", "send the legs out", "file the next leg", "dry run the voyage", "how much fuel is left".
+  Do not use it to split a gate into legs; `cut-gates` does that.
 argument-hint: "[dry run]"
 compatibility: >-
   Reads the fuel meter's file (references/fuel.md) through scripts/fuel-gate.mjs, which needs Node.
@@ -22,9 +23,9 @@ metadata:
 
 # Run a voyage
 
-A voyage is a gate's work carried out by the crew. The first mate hands each leg to one hand as a card, with a written brief, and does none of the work itself. Every card spends the seat's fuel, so the first mate reads the fuel before each one and never sends a card the seat can't carry.
+A voyage is a gate's work carried out by the crew. The first mate hands each leg to one hand as a card, with a written brief, and does none of the work itself. Every card spends the seat's fuel, and the fuel has to last the whole five-hour window, so the first mate decides again at every wake what runs, what waits and how wide the road is.
 
-In short: brief the leg, read the fuel, file or hold, take the result, then the next leg.
+In short: triage, read the fuel, fill the free lanes, hold the rest with a reason, take the results. This is active management, not a chain: nothing goes out just because something else finished.
 
 ## Requirements
 
@@ -32,45 +33,58 @@ In short: brief the leg, read the fuel, file or hold, take the result, then the 
 - **A fuel reading**, from the fuel meter. `references/fuel.md` holds the rules and the file's shape, and `scripts/fuel-gate.mjs` applies them.
 - **A way to hand a card to a hand in a fresh context**, and to hear back. `references/harness/claude-code.md` and `references/harness/hermes.md` say how in each harness.
 
-Where `$1` says "dry run", run steps 1 and 2 for the next leg, print the dry-run block in step 2, and file nothing.
+Where `$1` says "dry run", run steps 1 to 3, print the dry-run block in step 3, and file nothing.
 
-## 1. Write the leg's brief
+## 1. Triage at every wake
 
-Fill `assets/leg-brief.template.md` for the next leg, every heading answered: the goal, the files, the pass lines, what not to touch, the budget and the harness. A brief with an empty heading doesn't go out; ask the designer the one thing missing.
+A wake is any turn while legs are out: a card done or stopped, a message from the designer, a held leg's resume time. Rank every leg that's waiting, in this order:
+
+1. **What blocks other work.** A leg whose result other legs need goes first. A leg waiting on the designer, a client or a review stays parked, and its lane stays free.
+2. **What the designer needs next.** Their next review or decision, so their next look is always ready.
+3. **What the client was promised.** A date someone outside the crew holds outranks a nice-to-have.
+4. **Everything else waits.**
+
+Then mark each leg **heavy** or **light**. Heavy legs churn: drawing in Paper, a build that runs the dev server, a long review. Light legs are short: a line of docs, a quick check, a small fix.
+
+## 2. Write the brief
+
+Fill `assets/leg-brief.template.md` for each leg you mean to file, every heading answered, its weight included. A brief with an empty heading doesn't go out; ask the designer the one thing missing.
 
 Copy into the goal what the leg starts from: the earlier legs' results it needs. The hand starts in a fresh context, so the brief is all it knows.
 
-## 2. Read the fuel
+## 3. Read the fuel
 
-Read the fuel before every card, never once for the whole voyage. Run `node <skill dir>/scripts/fuel-gate.mjs`. It prints one line that starts with `FILE` or `HOLD`.
+Read the fuel at every wake, before any card. Run `node <skill dir>/scripts/fuel-gate.mjs`. It prints one line that starts with `FILE` or `HOLD`.
 
-- **`FILE`:** go to step 3.
-- **`HOLD` with a resume time:** go to step 4.
+- **`FILE`:** the line ends with the road's width, such as `road: 2 heavy lanes, 4 light (on pace, 30% of the window gone)`. Go to step 4.
+- **`HOLD` with a resume time:** the seat is at 85% or more. File nothing, let running legs finish, and go to step 5 for every waiting leg.
 - **`HOLD` that resumes after the meter reads again:** the reading is missing, stale or unreadable. Run the meter as the harness file says, then read the fuel again. Where the meter can't run, stop and tell the designer why.
+
+The road narrows to one heavy lane at 60% of the five-hour window, and earlier whenever the window is being spent faster than its hours pass. That's what spreads the fuel over the whole window.
 
 On a dry run, print this block and stop:
 
 ```markdown
-**Leg:** <n of total, the brief's title>
 **Fuel:** <the line the check printed, verbatim>
-**Would:** <file it to the hand | hold it until the resume time>
+**Would file:** <each leg, its hand and weight, in triage order>
+**Would hold:** <each leg, and its one-line reason>
 ```
 
-## 3. File the card
+## 4. File into the free lanes
 
-File the card yourself, right after the fuel read, with the brief as its body. Never link it to an earlier card or set it to start when another finishes: a card set to follow another goes out on its own when that one is done, and that skips the fuel read. The order of the legs comes from filing each one only after the last one's result is back.
+Count the cards already running by weight. File the top-ranked waiting legs while a lane of their weight is free, right after this wake's fuel read, with the brief as each card's body. Never link a card to an earlier one or set it to start when another finishes: a card set to follow another goes out on its own, past the triage and the fuel read.
 
-A leg and its review are one card. The hand sends the card on to the reviewer the brief's Review line names when it finishes, the reviewer sends it back with findings or closes it, and the card is done only when its review passed. Never file a review as a card of its own, and never close a card for a hand or a reviewer.
+A leg and its review are one card. The hand sends the card on to the reviewer the brief's Review line names when it finishes, the reviewer sends it back with findings or closes it, and the card is done only when its review passed. Never file a review as a card of its own, and never close a card for a hand or a reviewer. A review stays in its leg's lane.
 
 Two legs that change the same files never run at once, and only one leg that drives a browser runs at a time.
 
-## 4. Hold the card
+## 5. Hold the rest, with a reason
 
-Don't file it. Tell the designer in one line which leg is held, the fuel line, and when it resumes, in the designer's local time. At that time, read the fuel again from step 2 and file only on a `FILE`.
+Every leg not filed gets one line where the harness file says, so nobody reads it as stuck: `held · <leg> · <reason>`, such as "waiting on board A's review", "no heavy lane free" or "fuel at 86%, resumes 14:02". Give a fuel hold's resume time in the designer's local time. Held isn't stalled: the next wake decides again.
 
-## 5. Take the result
+## 6. Take the result
 
-When the card comes back, read the result against the leg's pass lines. A card with a review comes back done only once its review passed; one the reviewer stopped after its third failed round comes back stopped, and that stops the voyage: bring the designer the blocker and the one change you'd try. A leg that passes is done; write down what the next leg needs from it, and go to step 1 for the next leg. Where the leg made a commit for a pull request, raise it through `open-pr` once the review has passed; merging stays with the person.
+When a card comes back, read the result against the leg's pass lines. A card with a review comes back done only once its review passed; one the reviewer stopped after its third failed round comes back stopped, and that stops the voyage: bring the designer the blocker and the one change you'd try. A leg that passes is done; write down what later legs need from it. Where the leg made a commit for a pull request, raise it through `open-pr` once the review has passed; merging stays with the person. Then go back to step 1.
 
 A leg with no review that fails goes back to its hand once, with the failing lines. The same failure twice stops the voyage the same way.
 
@@ -78,10 +92,11 @@ When the last leg is done, the gate goes to `wrap-gate`.
 
 ## Fuel questions
 
-When the designer asks how much fuel is left, read it and answer with the numbers: the five-hour window's percent used and its reset, the week's percent used and its reset, and how old the reading is. Where the seat has no five-hour window, say so.
+When the designer asks how much fuel is left, read it and answer with the numbers: the five-hour window's percent used and its reset, the week's percent used and its reset, the road's width, and how old the reading is. Where the seat has no five-hour window, say so.
 
 ## Stops
 
 - Never files a card at or past 85% of the five-hour window, or into the week's last 15%.
+- Never runs more heavy or light legs at once than the road's lanes allow.
 - Never files a card that follows another on its own.
 - Never does a leg's work itself, never files a separate review card, and never merges.
