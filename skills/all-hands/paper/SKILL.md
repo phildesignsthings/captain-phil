@@ -3,8 +3,8 @@ name: paper
 description: >-
   Draw in Paper Desktop through the paper MCP, from any hand: plans, flows, diagrams and boards of
   options as well as screens. Orient in the file, read what the code already ships before drawing
-  a screen, gate a fresh design direction behind a written brief, build in small writes,
-  screenshot to review, and work the comment threads.
+  a screen, gate a fresh design direction behind a written brief, build each board in one write,
+  screenshot it once, and work the comment threads.
 when_to_use: >-
   Use when any hand would rather draw something out than describe it: a plan, a user flow, a
   diagram, a board of options or a screen. For screens, also use when iterating on a board,
@@ -38,12 +38,14 @@ metadata:
 
 Any hand uses Paper to draw something out rather than describe it: a plan, a flow, a diagram, a board of options, or a screen. Screens are the designer's main use, and steps 2 and 3 apply only to them.
 
-The short version: orient with `get_basic_info`, read what the code already built when the board is a screen, post a brief and wait where the work is a fresh design direction, then build one visual group per `write_html` call and screenshot after each.
+The short version: orient with `get_basic_info`, read what the code already built when the board is a screen, post a brief and wait where the work is a fresh design direction, then build each board in one `write_jsx` call and screenshot it once.
+
+**Every Paper call rereads the whole session, so the call count is the cost.** Thirty small writes and ten screenshots cost several times what the same page costs written as section 4 says.
 
 ## 1. Open every session this way
 
-1. Load Paper's own instructions once per session with `get_guide({ topic: "paper-mcp-instructions" })`. Reload it where a long thread may have compressed it.
-2. Orient with `get_basic_info` — artboards, dimensions, loaded fonts, existing tokens — and read focus with `get_selection`.
+1. Load Paper's own instructions once per session with `get_guide({ topic: "paper-mcp-instructions" })`, for its quality bars. Section 4 replaces its build cadence: it says to write one small group per call and screenshot often, so a person can watch, and nobody watches a hand draw.
+2. Orient with `get_basic_info` — artboards, dimensions, loaded fonts, existing tokens — and read focus with `get_selection`. Read a page you'll change once, with `get_tree_summary` on its artboards, and keep that map for the session.
 3. Call `get_font_family_info` before the first typographic style. An unavailable family or weight breaks the design in silence, so prefer a family the file has loaded.
 4. Bind the right file and page. The first call makes a file sticky, `open_file` rebinds it, and passing `fileId` on one call reads another file without rebinding. `open_file` also takes `pageId`, which is how the active page changes.
 5. Open the file whose scope the work belongs to, rather than adding a page to the nearest one. A scope with its own device or its own audience is its own file, and each file carries its own divider set.
@@ -79,14 +81,21 @@ Post a design brief **before any mutation call**, and wait for the answer. This 
 
 The brief carries six things, in this order: mood candidates, the chosen mood, the palette, the type scale, the direction, and what step 2 found — the components the board reuses and the ones it invents.
 
-## 4. Build
+## 4. Build: a page in one write
 
-1. Write small and often — one visual group per `write_html` call, with `targetNodeId` and `mode: "insert-children"`. A card with a header, four rows and a footer is six calls, so the designer watches it build.
+`references/one-write.md` is a worked example: a screen board and its notes in one call. Read it before your first write in a session.
+
+1. Plan the page before any call: its boards and notes, their numbers from section 5, their copy. Then write them as top-level frames into the page's root node (`rootNodeId` from `get_basic_info`, `mode: "insert-children"`). Each frame becomes an artboard, placed by its own `position: absolute`, `left` and `top` and given a fixed height, so nothing needs `create_artboard` or moving afterwards. Repeated rows and notes come from data arrays and `.map`. Write a page in one call, or one call per band where the page is big.
 2. Style with real CSS: flex layouts and containers, `var(--token)` inline, and no utility classes. Units are `px` for font size, `em` for tracking, `px` for line height.
-3. Reuse rather than re-author — `duplicate_nodes` plus `set_text_content`, `update_styles` or `delete_nodes`, or an `<x-paper-clone node-id="…">` inside `write_html`. Paper also has components, in public beta: an instance follows its main component and keeps its own overrides. The paper MCP works them through `write_jsx_component`, `get_jsx_component`, `export_jsx_component`, `set_component_link`, `update_props` and `reset_overrides`. Read https://paper.design/docs/components and the shipped tool schemas before making or editing one, because this skill holds no components workflow yet.
-4. Reorder and reparent with `move_nodes`, which preserves node IDs and keeps existing references valid. Never delete and rewrite a subtree to change its structure.
-5. Screenshot after each meaningful group and review it: spacing, typography, contrast, alignment, artboard fit, repetition. Shoot at 1x, and use `scale: 2` only to read small text.
-6. Call `finish_working_on_nodes` when you pause or finish.
+3. Never read back what you just wrote. The write returns every node's ID beside its layer name, and the JSX is already in your context.
+4. Screenshot each finished screen board once, at 1x, one call at a time, and review it: spacing, type, contrast, alignment, fit, repetition. Fix everything it shows in one more call: a `write_jsx` in `replace` mode on the part that's wrong, or one `update_styles` with every change in its list. A third pass needs a reason you can name.
+5. Batch the small tools too: `update_styles`, `set_text_content`, `rename_nodes` and `delete_nodes` each take a list, so one call per kind of change, never one per node.
+6. Check a whole page with an image tool once, at the end of the leg, never board by board. A screenshot you already took is the check.
+7. Reuse rather than re-author, with `duplicate_nodes` plus the batched edits above. Paper also has components, in public beta, worked through `write_jsx_component`, `get_jsx_component`, `export_jsx_component`, `set_component_link`, `update_props` and `reset_overrides`. Read https://paper.design/docs/components and the shipped tool schemas before making or editing one, because this skill holds no components workflow yet.
+8. Reorder and reparent with `move_nodes`, which preserves node IDs and keeps existing references valid. Never delete and rewrite a subtree to change its structure.
+9. Call `finish_working_on_nodes` when you pause or finish.
+
+Write in small groups only when a person is watching live and asks to see it build.
 
 Consume tokens the file already holds rather than recreating them, per `references/paper.md` § Tokens. Read that section in full before writing any token, because a value overwrite restyles every node bound to it across the whole file.
 
@@ -94,7 +103,7 @@ Consume tokens the file already holds rather than recreating them, per `referenc
 
 A page the person reviews (a board of options, finished work or a plan) follows `show-me` § 4 for how it reads: sticky notes, the summary, rows. Where its rules and this section's differ, `show-me` wins.
 
-A page reads **left to right for the flow and top to bottom for a screen's states**. Clone a board the page already holds with `<x-paper-clone>` rather than re-deriving the numbers. The board sizes below are for screens. A plan, flow or diagram keeps the same reading order, the band headers and the note rules, and sizes its boxes to what they hold.
+A page reads **left to right for the flow and top to bottom for a screen's states**. Take a board's numbers from one the page already holds, off the tree map from section 1, rather than re-deriving them. The board sizes below are for screens. A plan, flow or diagram keeps the same reading order, the band headers and the note rules, and sizes its boxes to what they hold.
 
 | What | Value |
 |---|---|
@@ -128,8 +137,8 @@ The rules the numbers do not carry:
 
 ## 6. Pick the mode
 
-- **A plan, a flow or a diagram** — skip steps 2 and 3, give it its own page, and build it a group at a time, left to right in the order it happens. One box holds one step or one idea, and an arrow or a note says what links two boxes. Lay the page out as `show-me` § 4 says.
-- **From scratch** — run the step 3 gate, then build section by section.
+- **A plan, a flow or a diagram** — skip steps 2 and 3, give it its own page, and write each lane or band in one call, left to right in the order it happens. One box holds one step or one idea, and an arrow or a note says what links two boxes. Lay the page out as `show-me` § 4 says.
+- **From scratch** — run the step 3 gate, then build each board in one write.
 - **Iterating on coded screens** — run step 2 against the screen, mock variations on the canvas, and screenshot-compare. Touch no code until the designer picks a direction.
 - **Reproducing coded UI** — build it 1:1 as labelled cards, with no invented variants, grouped by screen, in gated passes the designer reviews between.
 - **Reading a design into code** — take exact values from `get_jsx`, `get_computed_styles` and `get_fill_image`, and translate Paper's CSS output into this repo's conventions rather than pasting it. **Never build code from a screenshot**; a screenshot verifies a result. A line-height comes out of Paper as px and goes into a React Native theme as a ratio, per `references/paper.md` § Tokens.

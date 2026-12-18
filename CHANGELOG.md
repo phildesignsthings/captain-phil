@@ -62,3 +62,11 @@ Ten skills say what to do in plain words, and keep how Claude Code and Hermes ea
 - **Sub-agent briefs go through Hermes word for word.** Hermes refuses a sub-agent goal that holds a placeholder of more than one word in angle brackets, such as `<test plan path>`, so a bot had to reword `review-build`'s brief to send it. The briefs in `audit-design`, `drift-check`, `review-build`, `tidy-comments` and `verify-ui` write those placeholders in square brackets, and the guard fails one that doesn't. `review-build`'s brief changed, so the next review offers to reinstall your Claude Code reviewer agent.
 
 **`update` is enough.** No skill is added or removed.
+
+## Lasting the five-hour window
+
+A crew that shares one seat ran out of usage in its first hours, almost all of it the model rereading its own session one small step at a time. These changes let it last the whole window.
+
+- **`paper` writes a page in one call.** Boards and notes go into the page's root node as top-level frames in one `write_jsx`, each placed by its own `left` and `top`. Rows and notes come from data arrays, each finished screen gets one screenshot, and an image check runs once at the end of a leg. The new `references/one-write.md` shows a review page in three calls. This replaces Paper's own advice to write one small group per call, which is meant for a person watching. `show-me` and `designer-mode` point at it. On a fixed test board (one screen, three notes, a summary; two runs each), the calls fell from 41 to 13 and the tokens from 1.5M to 0.6M.
+
+**`update` is enough.** No skill is added or removed.

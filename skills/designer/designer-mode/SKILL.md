@@ -35,7 +35,7 @@ This card has seven parts, in a fixed order: Mine, Gets, Hands on, Borrows, Not 
 | `new-surface` | When a new prototype or flow needs its intent agreed and its folder scaffolded |
 | `taste-grill` | When the person wants their taste written down as overrides |
 
-`paper` belongs to all hands. The designer runs it whenever a design is drawn as boards in Paper Desktop. `show-me` belongs to all hands too, and the designer runs it whenever it hands the person boards, options or a theme to judge, so the page reads as a review board.
+`paper` belongs to all hands. The designer runs it whenever a design is drawn as boards in Paper Desktop, a page in one write and one screenshot per screen board, as its § 4 says, so a five-hour usage window holds many boards rather than a few. `show-me` belongs to all hands too, and the designer runs it whenever it hands the person boards, options or a theme to judge, so the page reads as a review board.
 
 ## Gets
 

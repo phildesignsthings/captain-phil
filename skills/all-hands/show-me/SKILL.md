@@ -111,7 +111,8 @@ The page reads like a page of text: left to right, then down.
 
 1. **Show only what the user needs to judge.** Leave out the evidence that led you there; it lives in the record.
 2. **Cap the page at about twenty boards.** Past that, cut it, or split it into pages by row.
-3. **Give one link straight to the page,** from the `paper` skill's handoff, paired with the file and page names.
+3. **Draw it on a budget,** as `paper` § 4 says: the page in one write, or one per row, one screenshot per finished screen, and one look at the whole page at the end.
+4. **Give one link straight to the page,** from the `paper` skill's handoff, paired with the file and page names.
 
 ### Before handing it over
 
