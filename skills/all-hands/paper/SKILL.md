@@ -44,15 +44,15 @@ The short version: orient with `get_basic_info`, read what the code already buil
 
 ## 1. Open every session this way
 
-1. Load Paper's own instructions once per session with `get_guide({ topic: "paper-mcp-instructions" })`, for its quality bars. Section 4 replaces its build cadence: it says to write one small group per call and screenshot often, so a person can watch, and nobody watches a hand draw.
+1. Skip Paper's `get_guide`. It says to write small, write often and never batch a whole section, which is the call-heavy way section 4 replaces. If a host or a person loads it anyway, read section 4 again right after it, so its cadence doesn't win.
 2. Orient with `get_basic_info` — artboards, dimensions, loaded fonts, existing tokens — and read focus with `get_selection`. Read a page you'll change once, with `get_tree_summary` on its artboards, and keep that map for the session.
 3. Call `get_font_family_info` before the first typographic style. An unavailable family or weight breaks the design in silence, so prefer a family the file has loaded.
-4. Bind the right file and page. The first call makes a file sticky, `open_file` rebinds it, and passing `fileId` on one call reads another file without rebinding. `open_file` also takes `pageId`, which is how the active page changes.
+4. Bind the right file and page. The first call makes a file sticky, `open_file` rebinds it, and passing `fileId` on one call reads another file without rebinding. `open_file` also takes `pageId`, but it only picks the page when it opens the file: on a file that's already open, the active page stays where it was.
 5. Open the file whose scope the work belongs to, rather than adding a page to the nearest one. A scope with its own device or its own audience is its own file, and each file carries its own divider set.
 6. Give new work its own page, named so the name says what it is and when it was made, and create it under the divider that matches how settled the work is. Fresh output goes under the first divider and never under a later one. Promotion is the designer dragging the page, so never move one yourself.
 7. Ask which page the work belongs on where the file carries no dividers, rather than inventing a structure for somebody else's file.
 
-**Paper lays out and screenshots the active page alone.** Every node on an inactive page reports `0×0`, which reads exactly like a broken layout. Switch pages yourself rather than assuming the designer left the right one open.
+**Paper lays out and screenshots the active page alone.** Every node on an inactive page reports `0×0`, which reads exactly like a broken layout. You can still write there: a write into the inactive page's `rootNodeId` lands, as long as every top-level frame is absolute with a fixed height, as section 4 already says. To lay out or screenshot that page, ask the designer to open it, because no call switches the page of an open file.
 
 **Rule out the two impostors before blaming the MCP.** An inactive page reports `0×0`, and a stale node ID reports `childCount: 0` — both read as a board that emptied itself. Confirm against `get_basic_info` before believing a loss, then restart the session, because a long agent session is Paper's own first fix. Both traps are written up in `references/paper.md` § Gotchas.
 
@@ -85,12 +85,12 @@ The brief carries six things, in this order: mood candidates, the chosen mood, t
 
 `references/one-write.md` is a worked example: a screen board and its notes in one call. Read it before your first write in a session.
 
-1. Plan the page before any call: its boards and notes, their numbers from section 5, their copy. Then write them as top-level frames into the page's root node (`rootNodeId` from `get_basic_info`, `mode: "insert-children"`). Each frame becomes an artboard, placed by its own `position: absolute`, `left` and `top` and given a fixed height, so nothing needs `create_artboard` or moving afterwards. Repeated rows and notes come from data arrays and `.map`. Write a page in one call, or one call per band where the page is big.
+1. Plan the page before any call: its boards and notes, their numbers from section 5, their copy. Then write them as top-level frames into the page's root node (`rootNodeId` from `get_basic_info`, `mode: "insert-children"`). Each frame becomes an artboard, placed by its own `position: absolute`, `left` and `top` and given a fixed height, so nothing needs `create_artboard` or moving afterwards. Repeated rows and notes come from data arrays and `.map`. The write is the `const`s, then ONE JSX fragment as the last statement; Paper rejects a fragment wrapped in an IIFE or a `{}` expression. Write a page in one call, or one call per band where the page is big.
 2. Style with real CSS: flex layouts and containers, `var(--token)` inline, and no utility classes. Units are `px` for font size, `em` for tracking, `px` for line height.
 3. Never read back what you just wrote. The write returns every node's ID beside its layer name, and the JSX is already in your context.
-4. Screenshot each finished screen board once, at 1x, one call at a time, and review it: spacing, type, contrast, alignment, fit, repetition. Fix everything it shows in one more call: a `write_jsx` in `replace` mode on the part that's wrong, or one `update_styles` with every change in its list. A third pass needs a reason you can name.
+4. Screenshot each finished screen board once, at 1x, one call at a time, on the board's own node ID, and review it: spacing, type, contrast, alignment, fit, repetition. Fix everything it shows in one more call: a `write_jsx` in `replace` mode on the part that's wrong, or one `update_styles` with every change in its list. A third pass needs a reason you can name.
 5. Batch the small tools too: `update_styles`, `set_text_content`, `rename_nodes` and `delete_nodes` each take a list, so one call per kind of change, never one per node.
-6. Check a whole page with an image tool once, at the end of the leg, never board by board. A screenshot you already took is the check.
+6. Never screenshot the page itself: `get_screenshot` refuses a page's root node, so "one screenshot" always means one board. The board shots you already took are the page's check, so take no extra ones at the end.
 7. Reuse rather than re-author, with `duplicate_nodes` plus the batched edits above. Paper also has components, in public beta, worked through `write_jsx_component`, `get_jsx_component`, `export_jsx_component`, `set_component_link`, `update_props` and `reset_overrides`. Read https://paper.design/docs/components and the shipped tool schemas before making or editing one, because this skill holds no components workflow yet.
 8. Reorder and reparent with `move_nodes`, which preserves node IDs and keeps existing references valid. Never delete and rewrite a subtree to change its structure.
 9. Call `finish_working_on_nodes` when you pause or finish.
