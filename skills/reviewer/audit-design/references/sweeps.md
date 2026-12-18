@@ -17,7 +17,8 @@ A finding whose subject is any of the three is withdrawn on scope.
 ## Paper MCP facts the list relies on
 
 - **Pass `fileId` on every call.** An omitted `fileId` targets whichever file was opened last.
-- **Only the active page lays out.** Every node on an inactive page reports 0×0 and screenshots return nothing; switch with `open_file({ fileId, pageId })` first.
+- **Only the active page lays out.** Every node on an inactive page reports 0×0 and screenshots return nothing. `open_file({ fileId, pageId })` doesn't switch pages on a file that's already open, so ask the person to open the page before the sweep.
+- **`get_screenshot` refuses a page's root node.** Shoot boards, one per call.
 - **`get_screenshot` calls run one at a time.** Parallel calls wedge the renderer for the whole page until Paper Desktop relaunches; reads keep working, which is how you tell a wedge from a stuck document.
 - **Every read except `get_screenshot` is parallel-safe.** `find_nodes`, `get_jsx`, `get_tree_summary` and `get_computed_styles` batch freely in one message.
 - **`find_nodes` stops at 200 matches** and flags `truncated`. It is a predicate tool: query for the thing that must not exist and expect zero.
