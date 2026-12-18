@@ -47,3 +47,7 @@ The hand bots run with the `cronjob` toolset off, which `setup-bot` writes, so t
 ## Fuel questions
 
 The captain-phil plugin's `fuel_left` tool reads the same file and returns each window's percent used and left, its reset and the reading's age in minutes. On a seat with no five-hour window, `session` is `null` and a `note` says so.
+
+## Measuring the crew
+
+`hermes captain-phil crew-report` prints each hand's day: sessions, tokens, tool calls, cards done, tokens per finished card, the start load and the context per call, read from `hermes sessions export` and `hermes kanban list --json`. Run `hermes captain-phil crew-report --sample` on a schedule as the bots' user, every 15 minutes say, and the report adds the day's fuel readings, the road's width and the running legs by weight, so the pacing shows over the window.
