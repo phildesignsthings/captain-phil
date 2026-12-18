@@ -14,7 +14,7 @@ metadata:
   suite: captain-phil
   hand: designer
   borrows: [new-screen, design-checks, record-design, start-project]
-  model: strong
+  model: fast
 ---
 
 # Designer mode
@@ -81,4 +81,4 @@ The designer drives no other harness.
 
 ## Model
 
-Strong. Design calls are judgment work, and each package's config maps the tier to a real model.
+Fast. Drawing boards to a settled brief is many small steps that each reread the session, so the fast tier lets a five-hour window hold far more of them. Each package's config maps the tier to a real model. A fresh direction still stops at the brief gate in `paper`, so the person signs off the design call itself.

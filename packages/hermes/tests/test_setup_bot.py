@@ -90,6 +90,15 @@ class RealDriver(unittest.TestCase):
         self.assertEqual(self.flat["model.default"], tiers["strong"])
         self.assertEqual(self.flat["model.provider"], tiers["provider"])
 
+    def test_paper_tools_load_up_front_for_the_hands_that_draw(self):
+        for hand in ("designer", "reviewer"):
+            with self.subTest(hand=hand):
+                flat = setup_bot.flatten(setup_bot.expected_config(REPO, hand))
+                self.assertEqual(flat["tools.tool_search.enabled"], "off")
+        for hand in ("builder", "scribe", "first-mate", "navigator"):
+            with self.subTest(hand=hand):
+                self.assertNotIn("tools", setup_bot.expected_config(REPO, hand))
+
     def test_every_bot_expects_the_one_host_dispatcher(self):
         # One gateway per host runs the dispatcher, so no bot owns one and none turns it off.
         self.assertIs(self.cfg["kanban"]["dispatch_in_gateway"], True)
@@ -97,7 +106,7 @@ class RealDriver(unittest.TestCase):
 
     def test_every_hand_drives_a_config(self):
         tiers = setup_bot.load_tiers()
-        want = {"first-mate": "strong", "navigator": "strong", "designer": "strong", "builder": "fast", "reviewer": "strong", "scribe": "fast"}
+        want = {"first-mate": "strong", "navigator": "strong", "designer": "fast", "builder": "fast", "reviewer": "strong", "scribe": "fast"}
         for hand, tier in want.items():
             with self.subTest(hand=hand):
                 cfg = setup_bot.expected_config(REPO, hand)
