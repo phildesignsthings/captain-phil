@@ -6,9 +6,11 @@ house_style: true
 
 A worked example of `SKILL.md` § 4: a review page with a lo-fi phone Settings screen, two sticky notes beside it and a summary, written in one Paper call and checked against Paper Desktop. Built the old way, with an artboard and a small write per group and a screenshot after each, the same kind of page took about forty calls in a test run.
 
-The file is open and the page is active, from section 1. `get_basic_info` gave the page's `rootNodeId`, here `root_node_Pa1`. The numbers come from section 5's table.
+The file is open, from section 1. `get_basic_info` gave the page's `rootNodeId`, here `root_node_Pa1`. The page doesn't have to be the active one: the write lands on an inactive page too, because every frame is absolute with a fixed height. The numbers come from section 5's table.
 
 ## 1. Write the page
+
+The `jsx` is a short script: the `const`s first, then ONE JSX fragment as the last statement, as below. Never wrap the fragment in an IIFE (`(() => { … return <>…</>; })()`) or in a `{ … }` expression, because Paper rejects both.
 
 Every top-level frame becomes its own artboard, placed by its own `left` and `top`. Give each one a fixed height: Paper can't measure a `fit-content` frame on a page nobody is viewing, so it moves the frames it can't place to an empty spot and says so in the call's `note`. Set the notes to `fit-content` afterwards, in one `update_styles`, if their text needs it. Rows and notes come from data arrays. Every slot that has to line up across rows gets a fixed width and `flexShrink: 0`, and the label takes `minWidth: 0`, per `references/paper.md` § Gotchas.
 
@@ -58,7 +60,7 @@ The call returns every node's ID beside its layer name (`A1 Settings`, `Row · S
 
 ## 2. Look once, fix once
 
-1. `get_screenshot({ fileId, nodeId: <the ID of A1 Settings> })` at 1x. Trace a line down the icons and the values: the fixed slots hold them in lanes. The notes and the summary are plain text and need no shot of their own.
+1. `get_screenshot({ fileId, nodeId: <the ID of A1 Settings> })` at 1x, on the board, never on `root_node_Pa1`: `get_screenshot` refuses a page's root node. Trace a line down the icons and the values: the fixed slots hold them in lanes. The notes and the summary are plain text and need no shot of their own.
 2. If something's off, fix all of it in one call. A wrong row is a `write_jsx` in `replace` mode on that row's ID. Spacing on several nodes is one `update_styles` whose list holds every node.
 3. `finish_working_on_nodes({ fileId })`.
 
