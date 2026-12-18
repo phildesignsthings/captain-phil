@@ -43,39 +43,133 @@ def guard_script(plugin_dir: Path | None = None) -> Path | None:
 SHELL_TOOLS = {"terminal", "process_manage"}
 
 # `claude -p`, `claude --print` or `claude --print=<x>` where `claude` is the command: at the
-# start, after a separator or `$(`, or as the script of `bash -c` / `zsh -lc` / `sh -c`. It may
+# start, after a separator, `(`, a backtick or `$(`, or after a `bash -c`, `zsh -lc` or `sh -c`
+# anywhere in the text (the shell named as a whole word, so `./deploy.sh -c` isn't one). It may
 # sit behind any `VAR=value`, `env` (with its flags), `exec`, `command`, `nohup`, `time`,
-# `timeout <n>`, `sudo [-u <user>]`, `xargs [flags]`, `caffeinate [flags]`, `npx [flags]` or the
-# shell words `then`, `do`, `else` and `{`, and be named, given by path, or be the npx package
-# `@anthropic-ai/claude-code`. Its flags may come before -p, up to a `--`, after which the words
-# belong to the command it starts. This catches a bot sliding back into the habit, not one set on
-# getting round it: text that only names the command, inside quotes or after `grep`, passes.
+# `timeout <n>`, `sudo [-u <user>]`, `xargs [flags]` (`-I {}` and its other flags that take a
+# value included), `caffeinate [flags]`, `npx [flags]` or the shell words `then`, `do`, `else`
+# and `{`, and be named, given by path, or be the npx package `@anthropic-ai/claude-code`. Its
+# flags may come before -p, up to a `--`, after which the words belong to the command it starts.
+# This catches a bot sliding back into the habit, not one set on getting round it: text that only
+# names the command, inside quotes or after `grep`, passes, unless a separator or a `sh -c` sits
+# right before it. Those block, inside quotes too (`echo "a; claude -p"`, a commit message that
+# names a `bash -c 'claude -p'` run): the `sh -c` opener isn't tied to a command position, so a
+# run wrapped in `tmux new-window "bash -lc '…'"`, `ssh` or `watch` is still caught.
 FLAGS = r"(?:\s+-[^\s;&|]+(?:\s+\d+)?)*"
+# A value after an xargs flag: a quoted string or one word, such as `{}`, `%` or `'\n'`.
+VALUE = r"(?:'[^']*'|\"[^\"]*\"|[^\s;&|]+)"
+# xargs flags that take their value as the next word (BSD and GNU), plus FLAGS's own shapes.
+XARGS_FLAGS = (
+    r"(?:\s+(?:-[adEIJLnPRSs]\s+" + VALUE
+    + r"|--(?:arg-file|delimiter|max-args|max-chars|max-procs|process-slot-var)\s+" + VALUE
+    + r"|-[^\s;&|]+(?:\s+\d+)?))*"
+)
 BARE_CLAUDE = re.compile(
-    r"(?:^|[;&|(`\n]|\$\(|\b(?:ba|z|da)?sh(?:\s+-[A-Za-z]+)*?\s+-[A-Za-z]*c[A-Za-z]*\s+['\"]?)\s*"
+    r"(?:^|[;&|(`\n]|\$\(|(?<![\w.-])(?:ba|z|da)?sh(?:\s+-[A-Za-z]+)*?\s+-[A-Za-z]*c[A-Za-z]*\s+['\"]?)\s*"
     r"(?:(?:[A-Za-z_][A-Za-z0-9_]*=\S*|env(?:\s+-u\s+\S+|\s+-[A-Za-z-]+)*|exec|command|nohup|time"
-    r"|timeout\s+\S+|sudo(?:\s+-u\s+\S+|\s+-[A-Za-z]+)*|xargs" + FLAGS + r"|caffeinate" + FLAGS
+    r"|timeout\s+\S+|sudo(?:\s+-u\s+\S+|\s+-[A-Za-z]+)*|xargs" + XARGS_FLAGS + r"|caffeinate" + FLAGS
     + r"|npx" + FLAGS + r"|then|do|else|\{)\s+)*"
     r"(?:\S*/)?claude(?:-code(?:@[^\s;&|]+)?)?(?:\s+(?!--(?:\s|$))[^\s;&|]+)*?"
     r"\s+(?:-p|--print(?:=[^\s;&|)]*)?)(?=\s|$|[;&|)'\"])"
 )
 
-# A heredoc's body is text for the command it feeds, so its lines are dropped before the search.
-# `<<EOF`, `<<'EOF'`, `<<"EOF"` and `<<-EOF` (whose closing line may be indented with tabs).
-HEREDOC = re.compile(r"(?<!<)<<(?!<)(-?)\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\2")
+
+def heredoc_word(text: str, i: int) -> tuple[bool, str, int]:
+    """The heredoc that opens at text[i], just past `<<`: (tab strip, closing word, end)."""
+    strip = text.startswith("-", i)
+    i += strip
+    while i < len(text) and text[i] in " \t":
+        i += 1
+    word = []
+    while i < len(text) and text[i] not in " \t\n;&|<>()":
+        if text[i] == "\\" and i + 1 < len(text):
+            word.append(text[i + 1])
+            i += 2
+        elif text[i] in "'\"":
+            end = text.find(text[i], i + 1)
+            end = len(text) if end < 0 else end
+            word.append(text[i + 1 : end].replace("\\", "") if text[i] == '"' else text[i + 1 : end])
+            i = end + 1
+        else:
+            word.append(text[i])
+            i += 1
+    return strip, "".join(word), i
+
+
+def past_quote(text: str, i: int) -> int:
+    """Where the quoted string opening at text[i] ends; the end of the text if it never closes."""
+    if text[i] == "'":
+        end = text.find("'", i + 1)
+        return len(text) if end < 0 else end + 1
+    i += 1
+    while i < len(text):
+        if text[i] == "\\":
+            i += 2
+        elif text[i] == '"':
+            return i + 1
+        else:
+            i += 1
+    return len(text)
+
+
+def past_arithmetic(text: str, i: int) -> int:
+    """Where the `((` at text[i] closes; the end of the text if it never does."""
+    depth = 0
+    for j in range(i, len(text)):
+        depth += {"(": 1, ")": -1}.get(text[j], 0)
+        if depth == 0:
+            return j + 1
+    return len(text)
+
+
+def past_bodies(text: str, i: int, pending: list[tuple[bool, str]]) -> int:
+    """Skip the bodies of the heredocs opened on the line before text[i], in order."""
+    for strip, word in pending:
+        while i < len(text):
+            end = text.find("\n", i)
+            end = len(text) if end < 0 else end
+            line, i = text[i:end], end + 1
+            if (line.lstrip("\t") if strip else line) == word:
+                break
+    return min(i, len(text))
 
 
 def without_heredoc_bodies(text: str) -> str:
-    kept, closing = [], []
-    for line in text.split("\n"):
-        if closing:
-            dash, word = closing[0]
-            if (line.lstrip("\t") if dash else line) == word:
-                closing.pop(0)
-            continue
-        kept.append(line)
-        closing = [(m.group(1), m.group(3)) for m in HEREDOC.finditer(line)]
-    return "\n".join(kept)
+    """The text with every heredoc's body dropped, since a body is text for the command it feeds.
+
+    It reads the text the way the shell does, so a `<<` inside quotes, a comment or `$((…))`
+    opens nothing, and the closing word may be quoted any way (`<<'EOF'`, `<<"EOF"`, `<<\\EOF`).
+    A body starts on the line after its opener, and `<<-` lets the closing line be indented with
+    tabs. Every heredoc on a line is followed, in order. A `<<<` here-string opens nothing, since a
+    closing word can't start with `<`. Anything it can't read, such as a quote that never closes,
+    opens no heredoc, so the text stays in the search.
+    """
+    kept, start, pending, i = [], 0, [], 0
+    while i < len(text):
+        c = text[i]
+        if c == "\n":
+            i += 1
+            if pending:
+                kept.append(text[start:i])
+                i = start = past_bodies(text, i, pending)
+                pending = []
+        elif c == "\\":
+            i += 2
+        elif c in "'\"":
+            i = past_quote(text, i)
+        elif c == "#" and (i == 0 or text[i - 1] in " \t\n;&|()"):
+            end = text.find("\n", i)
+            i = len(text) if end < 0 else end
+        elif text.startswith("((", i):
+            i = past_arithmetic(text, i)
+        elif text.startswith("<<", i):
+            strip, word, i = heredoc_word(text, i + 2)
+            if word:
+                pending.append((strip, word))
+        else:
+            i += 1
+    kept.append(text[start:])
+    return "".join(kept)
 
 CLAUDE_MESSAGE = (
     "Blocked: run Claude Code with the claude_code tool, never `claude -p` from the terminal. A hand "
