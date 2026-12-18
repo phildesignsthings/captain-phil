@@ -20,7 +20,7 @@ node <release checkout>/packages/shared/fuel-meter.mjs
 
 It needs tmux and a Claude Code login on the same seat as the bots, because the usage screen it reads is Claude Code's. It never answers a folder-trust question, and it stops with an error where one appears.
 
-Any runner on that seat that starts `claude -p --output-format stream-json --verbose` can keep the reading fresh between scheduled reads: pipe the run's output through `node <release checkout>/packages/shared/fuel-meter.mjs --events -`, or point `--events` at a finished run's log. The meter writes the run's `rate_limit_event` only when it's newer than the reading already in the file.
+A Claude Code run on that seat can keep the reading fresh between scheduled reads. Start it with the plugin's `claude_code` tool, never `claude -p` from the terminal (Running Claude Code in `captain-phil-mode`'s Hermes harness reference), and put `--output-format stream-json --verbose` in its `args`. Once `claude_code(action="wait")` returns, point the meter at the run's log, the path in the result's `log`: `node <release checkout>/packages/shared/fuel-meter.mjs --events <that run.log>`. The meter writes the run's `rate_limit_event` only when it's newer than the reading already in the file.
 
 ## Filing a card
 
