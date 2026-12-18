@@ -109,7 +109,7 @@ The page reads like a page of text: left to right, then down.
 
 ### Lean
 
-1. **Show only what the user needs to judge.** Leave out the evidence that led you there; it lives in the record.
+1. **Show only what the user needs to judge.** Leave out the evidence that led you there; it lives in the record. A pattern that repeats across screens gets two or three examples and one line naming the rest, never a redraw on every screen.
 2. **Cap the page at about twenty boards.** Past that, cut it, or split it into pages by row.
 3. **Draw it on a budget,** as `paper` § 4 says: the page in one write, or one per row, and one screenshot per finished screen board. There is no whole-page shot, because `get_screenshot` refuses a page's root node.
 4. **Give one link straight to the page,** from the `paper` skill's handoff, paired with the file and page names.
