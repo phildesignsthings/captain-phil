@@ -210,6 +210,10 @@ def load_tiers() -> dict:
     return json.loads(TIERS_PATH.read_text(encoding="utf-8"))
 
 
+# The hands that draw in Paper all day: the designer makes boards, and the reviewer audits them.
+PAPER_HANDS = ("designer", "reviewer")
+
+
 # -- The config -----------------------------------------------------------------------------
 
 
@@ -236,7 +240,16 @@ def expected_config(release, hand: str, tiers: dict | None = None) -> dict:
     if not model_name:
         raise SetupError(f"tiers.json maps no model to the {driver['model']} tier")
 
+    extra: dict = {}
+    if hand in PAPER_HANDS:
+        # Paper's tools load up front, not behind the tool_search bridge: on a hand that draws,
+        # the bridge doubled every Paper call into a tool_call wrapper step (docs:
+        # user-guide/features/tool-search, "Configuration": `off` disables it, so every schema
+        # loads eagerly).
+        extra["tools"] = {"tool_search": {"enabled": "off"}}
+
     return {
+        **extra,
         "model": {
             # docs: user-guide/managed-scope ("model.default"); user-guide/configuring-models
             "provider": tiers["provider"],
