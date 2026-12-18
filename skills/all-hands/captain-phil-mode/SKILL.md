@@ -107,6 +107,15 @@ This covers a decision, a sign-off, a request for a file or a login, and any "th
 
 Invoke `grill-me` before any other tool call. Its first step lists what counts as a correction and says what to send.
 
+### When a job starts from a card
+
+Every step rereads the whole session, so what a job reads stays in it until the end.
+
+1. Read the card's brief and its newest comment. Read an older comment only where one of those points at it. Where the thread runs past a screen, post one comment summing it up, so the next run reads that instead.
+2. Read the plan section and the rules the brief names, never the whole plan.
+3. Read a file once, and only the part you need, by line range or search. Keep what you learned instead of reading it again.
+4. Send a long log or a command's full output to a file, and read back only the lines that matter.
+
 ### Before making more than one of anything
 
 1. Show the designer one finished example first: one screen of a flow, one entry in a report, one board on a page, one section of a skill.

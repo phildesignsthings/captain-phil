@@ -50,7 +50,7 @@ Then mark each leg **heavy** or **light**. Heavy legs churn: drawing in Paper, a
 
 Fill `assets/leg-brief.template.md` for each leg you mean to file, every heading answered, its weight included. A brief with an empty heading doesn't go out; ask the designer the one thing missing.
 
-Copy into the goal what the leg starts from: the earlier legs' results it needs. The hand starts in a fresh context, so the brief is all it knows.
+Copy into the goal what the leg starts from: the earlier legs' results it needs. The hand starts in a fresh context, so the brief is all it knows. Keep it to what the leg needs: the plan's section for this leg, the rules it touches, and a few lines summing up any long thread, never the whole plan or every comment.
 
 ## 3. Read the fuel
 
