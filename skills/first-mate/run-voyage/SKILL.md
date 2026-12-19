@@ -57,8 +57,9 @@ Copy into the goal what the leg starts from: the earlier legs' results it needs.
 Read the fuel at every wake, before any card. Run `node <skill dir>/scripts/fuel-gate.mjs`. It prints one line that starts with `FILE` or `HOLD`.
 
 - **`FILE`:** the line ends with the road's width, such as `road: 2 heavy lanes, 4 light (on pace, 30% of the window gone)`. Go to step 4.
+- **`FILE` on a stale reading:** the reading is more than 30 minutes old but under 6 hours, so the check decided on it anyway, says `stale reading` and keeps the road to one heavy lane and two light. File as for `FILE`, and run the meter as the harness file says so the next wake reads fresh. Where it can't run, say so in the wake's note.
 - **`HOLD` with a resume time:** the seat is at 85% or more. File nothing, let running legs finish, and go to step 5 for every waiting leg.
-- **`HOLD` that resumes after the meter reads again:** the reading is missing, stale or unreadable. Run the meter as the harness file says, then read the fuel again. Where the meter can't run, stop and tell the designer why.
+- **`HOLD` that resumes after the meter reads again:** the reading is missing, more than 6 hours old or unreadable. Run the meter as the harness file says, then read the fuel again. Where the meter can't run, stop and tell the designer why.
 
 The road narrows to one heavy lane at 60% of the five-hour window, and earlier whenever the window is being spent faster than its hours pass. That's what spreads the fuel over the whole window.
 

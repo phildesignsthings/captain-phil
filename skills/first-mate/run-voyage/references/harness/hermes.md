@@ -12,13 +12,13 @@ Run `node <skill dir>/scripts/fuel-gate.mjs` with the terminal tool. When a skil
 
 ## Running the fuel meter
 
-The meter is `packages/shared/fuel-meter.mjs` in the suite's release checkout; the skills folder a bot reads doesn't carry it. On a hand bot's host it runs on a schedule as the bots' user, so the first mate only reads its file. Where the reading is stale or missing, run it with the terminal tool:
+The meter is `packages/shared/fuel-meter.mjs` in the suite's release checkout; the skills folder a bot reads doesn't carry it. On a hand bot's host it runs on a schedule as the bots' user, in the session that holds the seat's Claude Code login, so the first mate only reads its file. Where the reading is stale or missing, you can try it with the terminal tool:
 
 ```sh
 node <release checkout>/packages/shared/fuel-meter.mjs
 ```
 
-It needs tmux and a Claude Code login on the same seat as the bots, because the usage screen it reads is Claude Code's. It never answers a folder-trust question, and it stops with an error where one appears.
+It needs tmux and a Claude Code login on the same seat as the bots, because the usage screen it reads is Claude Code's. The terminal tool's shell usually has no login: Hermes keeps credentials out of the tools' environment [user-guide/security, "Environment Variable Passthrough"], and the keychain is locked to a gateway that runs as a service. There the meter stops at once with "isn't signed in to a plan in this shell" and writes nothing. That's the schedule's job, not yours: the check runs on the last reading for up to 6 hours, and past that, tell the designer the meter's schedule has stopped. It never answers a folder-trust question, and it stops with an error where one appears.
 
 A Claude Code run on that seat can keep the reading fresh between scheduled reads. Start it with the plugin's `claude_code` tool, never `claude -p` from the terminal (Running Claude Code in `captain-phil-mode`'s Hermes harness reference), and put `--output-format stream-json --verbose` in its `args`. Once `claude_code(action="wait")` returns, point the meter at the run's log, the path in the result's `log`: `node <release checkout>/packages/shared/fuel-meter.mjs --events <that run.log>`. The meter writes the run's `rate_limit_event` only when it's newer than the reading already in the file.
 
