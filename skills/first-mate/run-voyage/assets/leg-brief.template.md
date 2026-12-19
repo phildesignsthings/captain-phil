@@ -16,6 +16,8 @@
 
 <Numbered checks, each one a person or a script can run and answer yes or no. The leg is done when every line passes.>
 
+<Where the repo keeps scope or workflow docs (a `scope/` folder, or files that write down the product's steps and stories), the last line is always this one, with the repo's own folder in place of `scope/`: "Scope: the PR's Scope line names the IDs changed, or none (cosmetic), and any behavior change has its matching scope/ edit in the same PR." A repo with no such docs leaves it out.>
+
 ## Don't touch
 
 <What this leg leaves alone: files another leg holds, the trunk, anything shared, anything that sends or merges.>
