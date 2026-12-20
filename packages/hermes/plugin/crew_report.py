@@ -40,6 +40,7 @@ SAMPLES_ENV = "CAPTAIN_PHIL_CREW_SAMPLES"
 PLUGIN_DIR = Path(__file__).resolve().parent
 WEIGHT = re.compile(r"\*\*Weight:\*\*\s*(heavy|light)", re.I)
 ROAD = re.compile(r"road: (\d+) heavy lanes?, (\d+) light")
+ROAD_IN_ALL = re.compile(r"road: (\d+) lanes? in all")
 
 
 def hermes_bin() -> str:
@@ -145,7 +146,13 @@ def take_sample(run=run_cmd, now: datetime | None = None) -> dict:
     if gate:
         line = subprocess.run(["node", str(gate)], capture_output=True, text=True, timeout=60).stdout
         found = ROAD.search(line)
-        road = {"heavy": int(found[1]), "light": int(found[2])} if found else ("hold" if line.startswith("HOLD") else None)
+        single = ROAD_IN_ALL.search(line)
+        if found:
+            road = {"heavy": int(found[1]), "light": int(found[2])}
+        elif single:
+            road = {"heavy": 1, "light": 1, "total": int(single[1])}
+        else:
+            road = "hold" if line.startswith("HOLD") else None
     lanes: dict = {}
     for card in running_cards(run):
         found = WEIGHT.search(card.get("body") or "")
@@ -172,6 +179,16 @@ def fmt(n) -> str:
     return f"{n / 1e6:.1f}M" if n >= 1e6 else f"{n / 1e3:.0f}k" if n >= 1e3 else str(n)
 
 
+def road_text(road) -> str:
+    if isinstance(road, str):
+        return road
+    if not road:
+        return "-"
+    if road.get("total"):
+        return f"{road['total']} in all"
+    return f"{road['heavy']} heavy, {road['light']} light"
+
+
 def report(day: datetime, rows: list[dict], samples: list[dict]) -> str:
     lines = [f"Crew usage, {day.date().isoformat()}", ""]
     head = ("hand", "sessions", "tokens", "tool calls", "cards done", "tokens/card", "start load", "context/call")
@@ -182,7 +199,7 @@ def report(day: datetime, rows: list[dict], samples: list[dict]) -> str:
         lines.append(" | ".join(cells))
     lines += ["", "Fuel and lanes over the day:" if samples else "Fuel and lanes: no samples (run crew-report --sample on a schedule)."]
     for s in samples:
-        road = s["road"] if isinstance(s["road"], str) else (f"{s['road']['heavy']} heavy, {s['road']['light']} light" if s["road"] else "-")
+        road = road_text(s["road"])
         running = ", ".join(f"{h} {'/'.join(f'{n} {w}' for w, n in sorted(ws.items()))}" for h, ws in sorted(s["running"].items())) or "none"
         lines.append(f"  {s['at'][11:16]}  five-hour {s['five_hour_used']}%, week {s['week_used']}%  road {road}  running: {running}")
     return "\n".join(lines)

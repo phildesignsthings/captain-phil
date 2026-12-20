@@ -16,11 +16,12 @@ The seat's usage is the voyage's fuel. Every hand, every inner run and the desig
 | A window whose reset passed two minutes ago or more | Reads that window as 0%, because it has turned over since the reading |
 | No five-hour window in the reading | Judges on the week alone; some plans show only a weekly window |
 | A reading more than 30 minutes old but no more than 6 hours | Decides on it anyway by the rules above, says `stale reading` on the line, and keeps a filed card to the narrow road |
-| A reading more than 6 hours old, one dated more than 2 minutes ahead of the clock, no reading, or one that can't be read | Holds the card until the meter reads again |
+| A reading more than 6 hours old | Decides on it anyway by the rules above, and keeps the road to one lane in all, heavy or light |
+| A reading dated more than 2 minutes ahead of the clock, no reading, or one that can't be read | Holds the card until the meter reads again |
 
 Where both windows hold a card, it resumes two minutes after the later of the two resets. The two minutes give the seat's own count time to turn over, so a card never goes out on the old window.
 
-A stale reading is a fallback, so a meter that can't read for a while doesn't stop the voyage. A window whose reset has passed since the reading still reads as 0%, and the narrow road keeps the spend low until a fresh reading comes in.
+A stale reading is a fallback, so a meter that can't read for a while doesn't stop the voyage. A window whose reset has passed since the reading still reads as 0%, and the narrow road keeps the spend low until a fresh reading comes in. Past 6 hours the voyage slows to one leg at a time instead of stopping.
 
 ## The road
 
@@ -32,6 +33,7 @@ A filed card's line also says how many legs may run at once, by weight, so the f
 | More than 15 points ahead of pace, such as 36% used an hour in | 1 | 2 |
 | 60% or more, whatever the pace | 1 | 2 |
 | A stale reading, 30 minutes to 6 hours old | 1 | 2 |
+| A reading more than 6 hours old | 1, shared with light | 1, shared with heavy |
 | 85% or more | held | held |
 
 A seat with no five-hour window, or a reading with no reset time, can't be paced, and keeps two heavy lanes and four light ones.
@@ -64,6 +66,7 @@ The meter ships with the suite's packages, not with this skill, and runs on a sc
 |:---|:---|:---|
 | `FILE · five-hour window at 40%, week at 62%, reading 3 minutes old · road: 2 heavy lanes, 4 light (on pace, 43% of the window gone)` | 0 | File into a free lane |
 | `FILE · five-hour window at 9%, week at 30%, stale reading 90 minutes old, past the 30-minute limit, used as the fallback for up to 6 hours; run the meter again · road: 1 heavy lane, 2 light (stale reading)` | 0 | File into the narrow road, and run the meter |
+| `FILE · five-hour window at 0%, week at 40%, stale reading 420 minutes old, past the 6-hour fallback, so one lane in all; run the meter again · road: 1 lane in all, heavy or light (no reading in 6 hours)` | 0 | Run one leg at a time, and run the meter |
 | `HOLD · the five-hour window is at 86%, at or past the 85% line · resumes 2026-12-16T09:02:00.000Z` | 1 | Hold it until that time, then read again |
 | `HOLD · no fuel reading at <path>: the meter hasn't run yet · resumes after the meter reads again` | 1 | Run the meter, then read again |
 

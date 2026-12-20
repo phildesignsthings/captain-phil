@@ -15,8 +15,10 @@
 //   - A seat with no five-hour window (session null) is judged on the week alone.
 //   - A reading older than 30 minutes is stale. Up to 6 hours old it is still the fallback: the
 //     rules above run on it, the line says it's stale, and a filed card gets the narrow road.
-//   - A reading older than 6 hours, one dated more than 2 minutes ahead of the clock, a missing
-//     file or a malformed one holds the card, with no resume time, until the meter runs again.
+//   - Past 6 hours the rules still run on it, but the road is one lane in all, heavy or light, so a
+//     meter that stopped reading slows the voyage to one leg rather than stopping it.
+//   - A reading dated more than 2 minutes ahead of the clock, a missing file or a malformed one
+//     holds the card, with no resume time, until the meter runs again.
 //   - A filed card also gets the road's width: 2 heavy lanes and 4 light ones, narrowed to 1 and 2
 //     at 60% of the five-hour window, when the window's percent used runs more than 15 points
 //     ahead of the percent of its five hours gone, or when the reading is stale.
@@ -40,7 +42,7 @@ export const RESUME_AFTER_MINUTES = 2;
 const RESUME_AFTER_MS = RESUME_AFTER_MINUTES * 60_000;
 export const NARROW_AT = 60;
 export const PACE_SLACK = 15;
-export const LANES = { open: { heavy: 2, light: 4 }, narrow: { heavy: 1, light: 2 } };
+export const LANES = { open: { heavy: 2, light: 4 }, narrow: { heavy: 1, light: 2 }, single: { heavy: 1, light: 1, total: 1 } };
 const WINDOW_MS = 5 * 60 * 60_000;
 
 export function fuelPath(env = process.env, home = homedir()) {
@@ -90,10 +92,15 @@ export function decide(reading, now = new Date()) {
     return hold(`the fuel reading is malformed (${error.message}); run the meter again`);
   }
   if (tooFarAhead(readAt, t)) return hold(`the fuel reading is dated ${minutes(-age)} ahead of the clock, more than the ${MAX_AHEAD_MINUTES} minutes allowed; check the clock and run the meter again`);
-  if (age > FALLBACK_MAX_AGE_MINUTES) return hold(`the fuel reading is ${minutes(age)} old, past the ${FALLBACK_MAX_AGE_MINUTES / 60}-hour limit even for a stale reading; run the meter again`);
   // A stale reading still decides, so a meter that can't read doesn't stop the voyage, but it
-  // says so on every line and keeps the road narrow until a fresh reading comes in.
-  const stale = age > MAX_AGE_MINUTES ? `stale reading ${minutes(age)} old, past the ${MAX_AGE_MINUTES}-minute limit, used as the fallback for up to ${FALLBACK_MAX_AGE_MINUTES / 60} hours; run the meter again` : null;
+  // says so on every line and keeps the road narrow until a fresh reading comes in. Past 6 hours
+  // the road is one lane in all.
+  const tooOld = age > FALLBACK_MAX_AGE_MINUTES;
+  const stale = tooOld
+    ? `stale reading ${minutes(age)} old, past the ${FALLBACK_MAX_AGE_MINUTES / 60}-hour fallback, so one lane in all; run the meter again`
+    : age > MAX_AGE_MINUTES
+      ? `stale reading ${minutes(age)} old, past the ${MAX_AGE_MINUTES}-minute limit, used as the fallback for up to ${FALLBACK_MAX_AGE_MINUTES / 60} hours; run the meter again`
+      : null;
 
   const held = [];
   if (session && session.used >= HOLD_AT) held.push({ why: `the five-hour window is at ${session.used}%, at or past the ${HOLD_AT}% line`, at: session.resets });
@@ -105,7 +112,9 @@ export function decide(reading, now = new Date()) {
   }
   const five = session ? `five-hour window at ${session.used}%` : "no five-hour window on this seat";
   const fresh = stale ?? (Math.round(age * 10) < 0 ? `reading dated ${minutes(-age)} ahead of the clock` : `reading ${minutes(Math.max(age, 0))} old`);
-  const width = stale ? { ...LANES.narrow, why: "stale reading" } : road(session, t);
+  const width = tooOld
+    ? { ...LANES.single, why: `no reading in ${FALLBACK_MAX_AGE_MINUTES / 60} hours` }
+    : stale ? { ...LANES.narrow, why: "stale reading" } : road(session, t);
   return { verdict: "file", reason: `${five}, week at ${week.used}%, ${fresh}`, resumes_at: null, road: width, stale: Boolean(stale) };
 }
 
@@ -121,7 +130,9 @@ export function road(session, t) {
   return { ...LANES.open, why: gone === null ? "no reset time to pace against" : `on pace${pace}` };
 }
 
-const lanesLine = (r) => `road: ${r.heavy} heavy ${r.heavy === 1 ? "lane" : "lanes"}, ${r.light} light (${r.why})`;
+const lanesLine = (r) => r.total
+  ? `road: ${r.total} ${r.total === 1 ? "lane" : "lanes"} in all, heavy or light (${r.why})`
+  : `road: ${r.heavy} heavy ${r.heavy === 1 ? "lane" : "lanes"}, ${r.light} light (${r.why})`;
 
 export function check(path, now = new Date()) {
   let text;

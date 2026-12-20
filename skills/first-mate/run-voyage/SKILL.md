@@ -57,9 +57,10 @@ Copy into the goal what the leg starts from: the earlier legs' results it needs.
 Read the fuel at every wake, before any card. Run `node <skill dir>/scripts/fuel-gate.mjs`. It prints one line that starts with `FILE` or `HOLD`.
 
 - **`FILE`:** the line ends with the road's width, such as `road: 2 heavy lanes, 4 light (on pace, 30% of the window gone)`. Go to step 4.
-- **`FILE` on a stale reading:** the reading is more than 30 minutes old but under 6 hours, so the check decided on it anyway, says `stale reading` and keeps the road to one heavy lane and two light. File as for `FILE`, and run the meter as the harness file says so the next wake reads fresh. Where it can't run, say so in the wake's note.
+- **`FILE` on a stale reading:** the reading is more than 30 minutes old but under 6 hours, so the check decided on it anyway, says `stale reading` and keeps the road to one heavy lane and two light. File as for `FILE`, and take a fresh reading as the harness file says so the next wake reads fresh. Where it can't, say so in the wake's note.
+- **`FILE` on one lane in all:** the reading is more than 6 hours old. The check still decided on it, and the road is one leg at a time, heavy or light, so the voyage slows rather than stops. Take a fresh reading as the harness file says, and tell the designer the meter has stopped reading.
 - **`HOLD` with a resume time:** the seat is at 85% or more. File nothing, let running legs finish, and go to step 5 for every waiting leg.
-- **`HOLD` that resumes after the meter reads again:** the reading is missing, more than 6 hours old or unreadable. Run the meter as the harness file says, then read the fuel again. Where the meter can't run, stop and tell the designer why.
+- **`HOLD` that resumes after the meter reads again:** the reading is missing, unreadable or dated ahead of the clock. Take a fresh reading as the harness file says, then read the fuel again. Where it can't be taken, stop and tell the designer why.
 
 The road narrows to one heavy lane at 60% of the five-hour window, and earlier whenever the window is being spent faster than its hours pass. That's what spreads the fuel over the whole window.
 
@@ -73,7 +74,7 @@ On a dry run, print this block and stop:
 
 ## 4. File into the free lanes
 
-Count the cards already running by weight. File the top-ranked waiting legs while a lane of their weight is free, right after this wake's fuel read, with the brief as each card's body. Never link a card to an earlier one or set it to start when another finishes: a card set to follow another goes out on its own, past the triage and the fuel read.
+Count the cards already running by weight. File the top-ranked waiting legs while a lane of their weight is free, right after this wake's fuel read, with the brief as each card's body. Where the road says `lanes in all`, count every running leg against that number, whatever its weight. Never link a card to an earlier one or set it to start when another finishes: a card set to follow another goes out on its own, past the triage and the fuel read.
 
 A leg and its review are one card. The hand sends the card on to the reviewer the brief's Review line names when it finishes, the reviewer sends it back with findings or closes it, and the card is done only when its review passed. Never file a review as a card of its own, and never close a card for a hand or a reviewer. A review stays in its leg's lane.
 

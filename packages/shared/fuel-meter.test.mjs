@@ -572,8 +572,8 @@ test("the age limits compare the reading's real age, not the age rounded to a mi
   assert.equal(old.stale, true);
   assert.match(old.reason, /stale reading 30\.4 minutes old/);
   assert.equal(decide(fuel(10, 10, { read_at: at(-30) }), NOW).stale, false);
-  assert.equal(decide(fuel(10, 10, { read_at: at(-360.4) }), NOW).verdict, "hold");
-  assert.equal(decide(fuel(10, 10, { read_at: at(-360) }), NOW).verdict, "file");
+  assert.equal(decide(fuel(10, 10, { read_at: at(-360.4) }), NOW).road.total, 1);
+  assert.equal(decide(fuel(10, 10, { read_at: at(-360) }), NOW).road.total, undefined);
 });
 
 test("a reading slightly ahead of the clock says how far ahead it is", () => {
@@ -636,11 +636,32 @@ test("a stale reading whose window has turned over reads that window as 0%", () 
   assert.equal(decide(turned, NOW).verdict, "file");
 });
 
-test("a reading older than 6 hours holds the card until the meter runs again", () => {
+test("a reading older than 6 hours still files, on one lane in all, rather than stopping the voyage", () => {
+  // The evening the meter stopped: the last reading was over 4 hours old and still aging.
   const got = decide(fuel(10, 10, { read_at: at(-7 * 60) }), NOW);
+  assert.equal(got.verdict, "file");
+  assert.equal(got.stale, true);
+  assert.match(got.reason, /stale reading 420 minutes old, past the 6-hour fallback, so one lane in all; run the meter again$/);
+  assert.deepEqual(got.road, { heavy: 1, light: 1, total: 1, why: "no reading in 6 hours" });
+});
+
+test("a reading older than 6 hours past a line still holds", () => {
+  const got = decide(fuel(10, 90, { read_at: at(-7 * 60) }), NOW);
   assert.equal(got.verdict, "hold");
-  assert.equal(got.resumes_at, null);
-  assert.match(got.reason, /420 minutes old, past the 6-hour limit/);
+  assert.match(got.reason, /the week is at 90%.*; stale reading 420 minutes old/);
+});
+
+test("the check prints one lane in all for a reading past 6 hours", () => {
+  const dir = scratch();
+  try {
+    const file = join(dir, "fuel.json");
+    writeFileSync(file, JSON.stringify(fuel(10, 10, { read_at: at(-7 * 60) })));
+    const got = run(GATE, ["--fuel", file], CLOCK);
+    assert.equal(got.status, 0, got.stderr);
+    assert.match(got.stdout, /^FILE · .* · road: 1 lane in all, heavy or light \(no reading in 6 hours\)$/m);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("a malformed reading holds the card", () => {
