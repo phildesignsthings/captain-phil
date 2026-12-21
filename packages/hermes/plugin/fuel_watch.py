@@ -17,6 +17,8 @@ the run's `rate_limit_event` to the meter (`--events -`), which costs a sliver.
 The watch prints its line once per stale stretch: it notes the stale reading's `read_at` in
 `fuel-watch.json` beside the fuel file, and stays quiet until a newer reading comes in and goes
 stale in turn. Empty output means nothing to say, so a no-agent cron job delivers only the line.
+The line says what the first mate does on that reading from run-voyage's fuel check itself
+(fuel.gate), so it never says the crew runs while the check holds.
 
   CAPTAIN_PHIL_FUEL_CWD  the folder the meter opens Claude Code in, ~/fuel by default. Claude Code
                          must already trust it: the meter never answers the trust question.
@@ -53,7 +55,6 @@ except ImportError:  # run as a script, from a cron job
     import fuel  # type: ignore[no-redef]
 
 STALE_MINUTES = 60
-FALLBACK_HOURS = 6
 READ_WAIT = 150
 PING_PROMPT = "Reply with one word: ok"
 STATE_NAME = "fuel-watch.json"
@@ -117,7 +118,7 @@ def read_script(folder: Path, node: str, meter: Path, claude: str, cwd: str, out
 
 
 def take_reading(wait_seconds: int = READ_WAIT) -> dict:
-    """Run the meter in a new window of the crew session and wait. {"ok", "via" or "error", "log"}."""
+    """Run the meter in a new window of the crew session and wait. {"ok", and "via" or "error"}."""
     name = claude_run.session_name()
     tmux = claude_run.find_bin("tmux")
     if not tmux:
@@ -147,21 +148,24 @@ def take_reading(wait_seconds: int = READ_WAIT) -> dict:
         capture_output=True, text=True,
     )
     if opened.returncode != 0:
+        shutil.rmtree(folder, ignore_errors=True)
         return {"ok": False, "error": f"the {name} tmux session wouldn't open a window ({opened.stderr.strip()})"}
     done = folder / "exit"
     deadline = time.monotonic() + wait_seconds
     while not done.is_file() and time.monotonic() < deadline:
         time.sleep(1)
     log = (folder / "read.log").read_text(encoding="utf-8", errors="replace") if (folder / "read.log").is_file() else ""
-    if not done.is_file():
-        return {"ok": False, "error": f"the read in the {name} session gave no answer in {wait_seconds}s", "log": str(folder)}
-    code = done.read_text(encoding="utf-8").strip()
+    code = done.read_text(encoding="utf-8").strip() if done.is_file() else None
     via = (folder / "via").read_text(encoding="utf-8").strip() if (folder / "via").is_file() else None
+    # Every read drops its folder, failed or not: a watch every 15 minutes with the meter down
+    # would leave 96 a day. The error carries the log's last line instead.
+    shutil.rmtree(folder, ignore_errors=True)
+    if code is None:
+        return {"ok": False, "error": f"the read in the {name} session gave no answer in {wait_seconds}s"}
     if code == "0" and via:
-        shutil.rmtree(folder, ignore_errors=True)
         return {"ok": True, "via": via}
     last = next((line for line in reversed(log.splitlines()) if line.strip()), "no output")
-    return {"ok": False, "error": f"no reading, from either the usage screen or a one-word run: {last[:200]}", "log": str(folder)}
+    return {"ok": False, "error": f"no reading, from either the usage screen or a one-word run: {last[:200]}"}
 
 
 def fuel_read(args: dict | None = None) -> str:
@@ -195,18 +199,30 @@ def _span(minutes: float) -> str:
     return f"{minutes / 60:.1f} hours"
 
 
-def stale_line(reading: dict, failed: str | None, stale_minutes: int = STALE_MINUTES) -> str | None:
-    """The 🚧 line for a reading more than `stale_minutes` old, or None while it's fresh enough."""
+def _then(checked: dict) -> str:
+    """What the first mate does on this reading, in the fuel check's own words."""
+    if checked["verdict"] == "file":
+        return f"the first mate files cards on {checked['road_text'] or 'the road the fuel check gives'}"
+    if checked["verdict"] == "hold":
+        until = f"until {_local(checked['resumes'])}" if checked["resumes"] else "until the meter reads again"
+        return f"the first mate holds every card {until} ({checked['reason']})"
+    return f"the fuel check couldn't say what the first mate does ({checked['reason']})"
+
+
+def stale_line(reading: dict, checked: dict, failed: str | None, stale_minutes: int = STALE_MINUTES) -> str | None:
+    """The 🚧 line for a reading more than `stale_minutes` old, or None while it's fresh enough.
+
+    `checked` is the fuel check's verdict on the reading (fuel.gate), so the line says what the
+    gate does rather than guessing it from the reading's age.
+    """
+    failure = f" Fresh read failed: {failed}" if failed else ""
     if "error" in reading:
-        why = reading["error"]
-        return f"🚧 fuel: no usable reading ({why}), so the first mate holds every card." + (f" Fresh read failed: {failed}" if failed else "")
+        return f"🚧 fuel: no usable reading ({reading['error']}), so {_then(checked)}.{failure}"
     age = reading["age_minutes"]
     if age <= stale_minutes:
         return None
-    road = "one lane in all" if age > FALLBACK_HOURS * 60 else "the narrow road"
-    line = (f"🚧 fuel: the last reading is {_span(age)} old (taken {_local(reading['read_at'])}, via "
-            f"{reading.get('read_via', 'the meter')}), so the first mate runs on {road} until a fresh one comes in.")
-    return line + (f" Fresh read failed: {failed}" if failed else "")
+    return (f"🚧 fuel: the last reading is {_span(age)} old (taken {_local(reading['read_at'])}, via "
+            f"{reading.get('read_via', 'the meter')}), so {_then(checked)}.{failure}")
 
 
 def watch(read: bool = True, stale_minutes: int = STALE_MINUTES, feed_file: Path | None = None, now: datetime | None = None) -> str:
@@ -222,7 +238,7 @@ def watch(read: bool = True, stale_minutes: int = STALE_MINUTES, feed_file: Path
         state = json.loads(state_path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         state = {}
-    line = stale_line(reading, failed, stale_minutes)
+    line = stale_line(reading, fuel.gate(path, now=now, node=node_bin() or "node"), failed, stale_minutes)
     key = reading.get("read_at") or reading.get("error")
     if line is None:
         state_path.unlink(missing_ok=True)

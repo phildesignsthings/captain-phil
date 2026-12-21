@@ -648,7 +648,8 @@ test("a reading older than 6 hours still files, on one lane in all, rather than 
 test("a reading older than 6 hours past a line still holds", () => {
   const got = decide(fuel(10, 90, { read_at: at(-7 * 60) }), NOW);
   assert.equal(got.verdict, "hold");
-  assert.match(got.reason, /the week is at 90%.*; stale reading 420 minutes old/);
+  assert.match(got.reason, /the week is at 90%.*; stale reading 420 minutes old, past the 6-hour fallback; run the meter again$/);
+  assert.doesNotMatch(got.reason, /lane/, "a held card's line never names a road");
 });
 
 test("the check prints one lane in all for a reading past 6 hours", () => {

@@ -9,12 +9,12 @@ import tempfile
 import unittest
 from argparse import Namespace
 from contextlib import redirect_stdout
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from support import REPO  # noqa: F401  (puts the plugin on the path)
 
-from plugin import crew_report
+from plugin import crew_report, fuel
 
 DAY = datetime(2026, 12, 17).astimezone()
 NOON = (DAY + timedelta(hours=12)).timestamp()
@@ -100,7 +100,44 @@ class Command(unittest.TestCase):
         sample = crew_report.take_sample(fake_hermes({}, [], running))
         self.assertEqual(sample["running"], {"designer": {"heavy": 1}, "builder": {"unmarked": 1}})
         self.assertIsNone(sample["five_hour_used"], "no reading, so no number")
-        self.assertIn(sample["road"], ("hold", None), "the fuel check holds with no reading")
+        self.assertEqual(sample["road"], "hold", "the fuel check holds with no reading")
+
+    def test_a_sample_past_six_hours_records_one_lane_in_all(self):
+        now = datetime(2026, 12, 17, 18, 0, tzinfo=timezone.utc)
+        Path(os.environ["CAPTAIN_PHIL_FUEL"]).write_text(json.dumps({
+            "read_at": (now - timedelta(hours=7)).isoformat(),
+            "session": {"used_percent": 10, "resets_at": None},
+            "week": {"used_percent": 40, "resets_at": None},
+        }), encoding="utf-8")
+        sample = crew_report.take_sample(fake_hermes({}, [], []), now=now)
+        self.assertEqual(sample["road"], {"heavy": 1, "light": 1, "total": 1})
+        self.assertIn("road 1 in all  running: none", crew_report.report(DAY, [], [sample]))
+
+
+class GateLine(unittest.TestCase):
+    def test_one_lane_in_all_reads_as_a_total(self):
+        got = fuel.parse_gate("FILE · five-hour window at 0%, week at 40%, stale reading 420 minutes old · "
+                              "road: 1 lane in all, heavy or light (no reading in 6 hours)")
+        self.assertEqual(got["verdict"], "file")
+        self.assertEqual(got["road"], {"heavy": 1, "light": 1, "total": 1})
+        self.assertEqual(got["road_text"], "1 lane in all, heavy or light (no reading in 6 hours)")
+
+    def test_heavy_and_light_lanes_read_as_two_numbers(self):
+        got = fuel.parse_gate("FILE · five-hour window at 9%, week at 30%, reading 5 minutes old · road: 2 heavy lanes, 4 light (on pace)")
+        self.assertEqual(got["road"], {"heavy": 2, "light": 4})
+
+    def test_a_hold_has_no_road_and_keeps_its_reason_and_resume_time(self):
+        got = fuel.parse_gate("HOLD · the week is at 90%, inside the 15% kept for the designer · resumes 2026-12-22T08:02:00.000Z")
+        self.assertEqual((got["verdict"], got["road"]), ("hold", None))
+        self.assertEqual(got["reason"], "the week is at 90%, inside the 15% kept for the designer")
+        self.assertEqual(got["resumes"], "2026-12-22T08:02:00.000Z")
+
+    def test_anything_else_has_no_verdict(self):
+        self.assertIsNone(fuel.parse_gate("node: command not found")["verdict"])
+
+    def test_a_hold_with_no_resume_time_has_none(self):
+        got = fuel.parse_gate("HOLD · no fuel reading at /x/fuel.json: the meter hasn't run yet · resumes after the meter reads again")
+        self.assertIsNone(got["resumes"])
 
 
 if __name__ == "__main__":

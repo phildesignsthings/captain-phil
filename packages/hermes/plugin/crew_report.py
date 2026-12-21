@@ -37,10 +37,7 @@ from . import fuel
 
 HANDS = ("first-mate", "navigator", "designer", "builder", "reviewer", "scribe")
 SAMPLES_ENV = "CAPTAIN_PHIL_CREW_SAMPLES"
-PLUGIN_DIR = Path(__file__).resolve().parent
 WEIGHT = re.compile(r"\*\*Weight:\*\*\s*(heavy|light)", re.I)
-ROAD = re.compile(r"road: (\d+) heavy lanes?, (\d+) light")
-ROAD_IN_ALL = re.compile(r"road: (\d+) lanes? in all")
 
 
 def hermes_bin() -> str:
@@ -53,15 +50,6 @@ def run_cmd(argv: list[str]) -> str:
 
 def samples_path() -> Path:
     return Path(os.environ.get(SAMPLES_ENV) or Path.home() / ".config" / "captain-phil" / "crew-samples.jsonl").expanduser()
-
-
-def fuel_gate() -> Path | None:
-    # The repo keeps skills two folders above the plugin; the built package keeps them beside it.
-    for root in (PLUGIN_DIR.parents[1], PLUGIN_DIR.parent):
-        script = root / "skills" / "first-mate" / "run-voyage" / "scripts" / "fuel-gate.mjs"
-        if script.is_file():
-            return script
-    return None
 
 
 # -- Reading -----------------------------------------------------------------------------------
@@ -141,18 +129,8 @@ def day_samples(path: Path, start: float, end: float) -> list[dict]:
 def take_sample(run=run_cmd, now: datetime | None = None) -> dict:
     now = now or datetime.now(timezone.utc)
     reading = json.loads(fuel.fuel_left({}))
-    road = None
-    gate = fuel_gate()
-    if gate:
-        line = subprocess.run(["node", str(gate)], capture_output=True, text=True, timeout=60).stdout
-        found = ROAD.search(line)
-        single = ROAD_IN_ALL.search(line)
-        if found:
-            road = {"heavy": int(found[1]), "light": int(found[2])}
-        elif single:
-            road = {"heavy": 1, "light": 1, "total": int(single[1])}
-        else:
-            road = "hold" if line.startswith("HOLD") else None
+    checked = fuel.gate(now=now)
+    road = checked["road"] if checked["verdict"] == "file" else "hold" if checked["verdict"] == "hold" else None
     lanes: dict = {}
     for card in running_cards(run):
         found = WEIGHT.search(card.get("body") or "")

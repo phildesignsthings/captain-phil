@@ -24,6 +24,7 @@ from support import REPO  # noqa: F401  puts the plugin on the path
 from plugin import fuel_watch
 
 TMUX = shutil.which("tmux", path=os.pathsep.join([os.environ.get("PATH", ""), "/opt/homebrew/bin", "/usr/local/bin"]))
+NODE = shutil.which("node") or "node"
 NOW = datetime(2026, 12, 19, 19, 18, tzinfo=timezone.utc)
 
 FAKE_METER = """#!/bin/sh
@@ -54,12 +55,12 @@ echo '{"type":"rate_limit_event","rate_limit_info":{}}'
 """
 
 
-def reading(minutes_old: float, via: str = "rate_limit_event") -> dict:
+def reading(minutes_old: float, via: str = "rate_limit_event", week: float = 40) -> dict:
     return {
         "read_at": (NOW - timedelta(minutes=minutes_old)).isoformat().replace("+00:00", "Z"),
         "read_via": via,
         "session": {"used_percent": 7, "resets_at": None},
-        "week": {"used_percent": 40, "resets_at": None},
+        "week": {"used_percent": week, "resets_at": None},
     }
 
 
@@ -141,14 +142,21 @@ class TakeReading(Base):
         self.assertIn("--events - --out", text)
 
     @unittest.skipUnless(TMUX, "tmux isn't installed")
-    def test_a_read_that_fails_both_ways_says_so_and_keeps_its_log(self):
+    def test_a_read_that_fails_both_ways_says_why_and_leaves_no_run_folder(self):
         self.session(usage="no")
         os.environ["CAPTAIN_PHIL_CLAUDE"] = "/usr/bin/true"
         got = fuel_watch.take_reading(wait_seconds=20)
         self.assertFalse(got["ok"])
-        self.assertIn("no reading, from either the usage screen or a one-word run", got["error"])
-        self.assertTrue(Path(got["log"]).is_dir())
+        self.assertIn("no reading, from either the usage screen or a one-word run: no rate_limit_event", got["error"])
+        self.assertEqual(list((self.root / "runs").iterdir()), [])
         self.assertFalse(self.fuel.exists())
+
+    @unittest.skipUnless(TMUX, "tmux isn't installed")
+    def test_a_read_that_gives_no_answer_in_time_leaves_no_run_folder(self):
+        self.session(usage="ok")
+        got = fuel_watch.take_reading(wait_seconds=0)
+        self.assertIn("gave no answer in 0s", got["error"])
+        self.assertEqual(list((self.root / "runs").iterdir()), [])
 
     @unittest.skipUnless(TMUX, "tmux isn't installed")
     def test_no_crew_session_names_the_fix(self):
@@ -179,9 +187,14 @@ class TakeReading(Base):
 
 
 class Watch(Base):
-    def tick(self, minutes_old=None, **kwargs) -> str:
+    def setUp(self):
+        super().setUp()
+        # The line asks run-voyage's fuel check, which needs a real Node, not the meter's stand-in.
+        os.environ["CAPTAIN_PHIL_NODE"] = NODE
+
+    def tick(self, minutes_old=None, week=40, **kwargs) -> str:
         if minutes_old is not None:
-            self.fuel.write_text(json.dumps(reading(minutes_old)), encoding="utf-8")
+            self.fuel.write_text(json.dumps(reading(minutes_old, week=week)), encoding="utf-8")
         return fuel_watch.watch(read=False, now=NOW, **kwargs)
 
     def test_a_reading_under_an_hour_old_says_nothing(self):
@@ -191,7 +204,7 @@ class Watch(Base):
         line = self.tick(245)
         self.assertTrue(line.startswith("🚧 fuel: the last reading is 4.1 hours old"), line)
         self.assertIn("via rate_limit_event", line)
-        self.assertIn("the narrow road", line)
+        self.assertIn("so the first mate files cards on 1 heavy lane, 2 light (stale reading).", line)
         self.assertEqual(line.count("\n"), 0)
         self.assertEqual(self.tick(), "")
         self.assertEqual(self.tick(), "")
@@ -207,7 +220,19 @@ class Watch(Base):
         self.assertTrue(self.tick(120))
 
     def test_past_six_hours_the_line_says_one_lane(self):
-        self.assertIn("one lane in all", self.tick(7 * 60))
+        self.assertIn("files cards on 1 lane in all, heavy or light (no reading in 6 hours)", self.tick(7 * 60))
+
+    def test_a_stale_reading_the_fuel_check_holds_never_says_the_crew_runs(self):
+        line = self.tick(120, week=90)
+        self.assertIn("so the first mate holds every card until the meter reads again", line)
+        self.assertIn("the week is at 90%", line)
+        self.assertNotIn("files cards", line)
+        self.assertNotIn("narrow road", line)
+
+    def test_past_six_hours_a_week_at_85_still_holds(self):
+        line = self.tick(7 * 60, week=86)
+        self.assertIn("holds every card", line)
+        self.assertNotIn("lane in all", line)
 
     def test_no_reading_at_all_says_every_card_holds(self):
         line = self.tick()

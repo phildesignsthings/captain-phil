@@ -94,17 +94,17 @@ export function decide(reading, now = new Date()) {
   if (tooFarAhead(readAt, t)) return hold(`the fuel reading is dated ${minutes(-age)} ahead of the clock, more than the ${MAX_AHEAD_MINUTES} minutes allowed; check the clock and run the meter again`);
   // A stale reading still decides, so a meter that can't read doesn't stop the voyage, but it
   // says so on every line and keeps the road narrow until a fresh reading comes in. Past 6 hours
-  // the road is one lane in all.
+  // the road is one lane in all, and a held card's line never says so.
+  const held = [];
+  if (session && session.used >= HOLD_AT) held.push({ why: `the five-hour window is at ${session.used}%, at or past the ${HOLD_AT}% line`, at: session.resets });
+  if (week.used >= 100 - WEEK_RESERVE) held.push({ why: `the week is at ${week.used}%, inside the ${WEEK_RESERVE}% kept for the designer`, at: week.resets });
   const tooOld = age > FALLBACK_MAX_AGE_MINUTES;
   const stale = tooOld
-    ? `stale reading ${minutes(age)} old, past the ${FALLBACK_MAX_AGE_MINUTES / 60}-hour fallback, so one lane in all; run the meter again`
+    ? `stale reading ${minutes(age)} old, past the ${FALLBACK_MAX_AGE_MINUTES / 60}-hour fallback${held.length ? "" : ", so one lane in all"}; run the meter again`
     : age > MAX_AGE_MINUTES
       ? `stale reading ${minutes(age)} old, past the ${MAX_AGE_MINUTES}-minute limit, used as the fallback for up to ${FALLBACK_MAX_AGE_MINUTES / 60} hours; run the meter again`
       : null;
 
-  const held = [];
-  if (session && session.used >= HOLD_AT) held.push({ why: `the five-hour window is at ${session.used}%, at or past the ${HOLD_AT}% line`, at: session.resets });
-  if (week.used >= 100 - WEEK_RESERVE) held.push({ why: `the week is at ${week.used}%, inside the ${WEEK_RESERVE}% kept for the designer`, at: week.resets });
   if (held.length) {
     const times = held.map((h) => h.at);
     const resumes = times.includes(null) ? null : new Date(Math.max(...times) + RESUME_AFTER_MS).toISOString();
