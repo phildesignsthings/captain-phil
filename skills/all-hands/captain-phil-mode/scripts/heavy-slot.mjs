@@ -96,12 +96,14 @@ function abandoned(lock, mtimeMs) {
   return statSync(lock).mtimeMs === mtimeMs && lockPid(lock) === pid;
 }
 
-// The grave's name comes from the stale lock's own time, and a grave holding a pid file isn't
-// empty, so a second breaker working from the same reading can't move the lock that replaced it.
+// The grave's name comes from the stale lock's own time, and a file goes in before the move so no
+// grave is empty: a second breaker working from the same reading can't move the replacement lock.
 function breakStale(lock) {
   try {
     const { mtimeMs } = statSync(lock);
-    if (Date.now() - mtimeMs > LOCK_STALE_MS || abandoned(lock, mtimeMs)) renameSync(lock, `${lock}-stale-${mtimeMs}`);
+    if (Date.now() - mtimeMs <= LOCK_STALE_MS && !abandoned(lock, mtimeMs)) return;
+    writeFileSync(join(lock, "broken"), "");
+    renameSync(lock, `${lock}-stale-${mtimeMs}`);
   } catch (error) {
     if (!["ENOENT", "ENOTEMPTY", "EEXIST"].includes(error.code)) throw error;
   }

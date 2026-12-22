@@ -2,7 +2,7 @@
 // `node --test packages/shared/`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, symlinkSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, symlinkSync, rmSync, readdirSync, utimesSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { tmpdir } from "node:os";
 import { spawn, spawnSync } from "node:child_process";
@@ -128,6 +128,18 @@ test("a held lock doesn't keep take waiting long past its --wait", (t) => {
   assert.ok(Date.now() - began < 10_000, `it took ${Date.now() - began} ms`);
   assert.equal(got.status, 1, got.stderr);
   assert.match(got.stdout, /^BUSY · the slot lock is held.* · run take again\n$/);
+});
+
+test("a broken lock that named no process leaves a grave no later break can replace", (t) => {
+  const { dir, run } = slots(t);
+  const lock = join(dir, "slots", "lock");
+  mkdirSync(lock, { recursive: true });
+  const old = new Date(Date.now() - 60_000);
+  utimesSync(lock, old, old);
+  assert.equal(run("take", "t_1", "--wait", "0").status, 0);
+  const graves = readdirSync(join(dir, "slots")).filter((name) => name.startsWith("lock-stale-"));
+  assert.equal(graves.length, 1);
+  assert.notDeepEqual(readdirSync(join(dir, "slots", graves[0])), []);
 });
 
 test("it runs through a symlinked skill folder", (t) => {

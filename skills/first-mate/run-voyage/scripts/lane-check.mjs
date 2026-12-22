@@ -17,10 +17,10 @@
 //   - With --paper, for a leg that draws in Paper, the leg is held while any live card holds Paper,
 //     because the app is one shared desktop process. A [paper] tag among the title's tags or
 //     **Paper:** yes in the brief holds it. Otherwise **Paper:** no doesn't. Otherwise the card holds
-//     when the brief's **Hand:** line says designer or the assignee is designer, and doesn't when the
-//     line names the navigator, builder, reviewer or scribe. A card with neither a Hand line nor a
-//     Paper tag or mark holds too, unless it's running and assigned to the navigator, builder or
-//     scribe: review moves a card off its designer.
+//     when the brief's **Hand:** line says designer or the assignee is designer. Failing both, it
+//     doesn't when the line names the navigator, builder, reviewer or scribe. A card with neither a
+//     Hand line nor a Paper tag or mark holds too, unless it's running and assigned to the
+//     navigator, builder or scribe: review moves a card off its designer.
 //   - The first mate's own cards route and hold no lane (assignee `first-mate`, or --first-mate).
 //   - The road comes from fuel-gate.mjs: 2 heavy lanes and 4 light, 1 and 2 at 60% of the
 //     five-hour window or ahead of pace. A fuel HOLD prints as it is.
