@@ -47,9 +47,11 @@ A wake is any turn while legs are out: a card done or stopped, a message from th
 
 Then mark each leg **heavy** or **light**. Heavy legs churn: drawing in Paper, a build that runs the dev server, a long review. Light legs are short: a line of docs, a quick check, a small fix. The weight goes on the card when it's filed, as a `[heavy]` or `[light]` tag at the start of its title, so any first mate can count it without reading the brief.
 
+Mark each leg that draws in Paper too. The Paper app is one shared desktop process, so at most one leg draws in it at a time across the whole crew. Such a leg is filed with `[paper]` right after its weight tag, as in `[heavy] [paper] Leg 2 of 4: draw the empty states`, and its brief's Paper line says yes.
+
 ## 2. Write the brief
 
-Fill `assets/leg-brief.template.md` for each leg you mean to file, every heading answered, its weight included. A brief with an empty heading doesn't go out; ask the designer the one thing missing.
+Fill `assets/leg-brief.template.md` for each leg you mean to file, every heading answered, its weight and Paper lines included. A brief with an empty heading doesn't go out; ask the designer the one thing missing.
 
 Copy into the goal what the leg starts from: the earlier legs' results it needs. The hand starts in a fresh context, so the brief is all it knows. Keep it to what the leg needs: the plan's section for this leg, the rules it touches, and a few lines summing up any long thread, never the whole plan or every comment.
 
@@ -77,7 +79,9 @@ On a dry run, print this block and stop:
 
 The lanes belong to the whole board, not to this gate. Other gates' first mates file legs too, and a first mate that counts only its own chain lets every gate fill the road at once. Before filing a leg, or waking a held one, run `node <skill dir>/scripts/lane-check.mjs --weight <heavy|light>` with the board's cards on stdin (the harness file says how to list them). It counts every running or in-review card by its tag, whichever first mate filed it, against the road's width from the fuel, and prints one line that starts with `FILE` or `HOLD`. An untagged card counts as heavy. Where the road says `lanes in all`, count every running leg against that number, whatever its weight.
 
-File the top-ranked waiting legs while the check says `FILE`, right after this wake's fuel read, with the brief as each card's body and the weight tag on its title. Never link a card to an earlier one or set it to start when another finishes: a card set to follow another goes out on its own, past the triage and the fuel read.
+Pass `--paper` as well when the leg being filed or woken draws in Paper. The check then holds it while any running or in-review card holds Paper, and says who. A card holds Paper when its title has the `[paper]` tag, its brief says `**Paper:** yes`, or it is the designer's and its brief doesn't say `**Paper:** no`. Where there is no shared board to check, keep the same rule among your own legs.
+
+File the top-ranked waiting legs while the check says `FILE`, right after this wake's fuel read, with the brief as each card's body and its tags on its title. Never link a card to an earlier one or set it to start when another finishes: a card set to follow another goes out on its own, past the triage and the fuel read.
 
 A leg and its review are one card. The hand sends the card on to the reviewer the brief's Review line names when it finishes, the reviewer sends it back with findings or closes it, and the card is done only when its review passed. Never file a review as a card of its own, and never close a card for a hand or a reviewer. A review stays in its leg's lane.
 
@@ -103,5 +107,6 @@ When the designer asks how much fuel is left, read it and answer with the number
 
 - Never files a card at or past 85% of the five-hour window, or into the week's last 15%.
 - Never runs more heavy or light legs at once than the road's lanes allow, counted across the whole board, not just this gate.
+- Never runs two legs that draw in Paper at once, across the whole crew.
 - Never files a card that follows another on its own.
 - Never does a leg's work itself, never files a separate review card, and never merges.

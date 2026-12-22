@@ -80,5 +80,6 @@ A crew that shares one seat ran out of usage in its first hours, almost all of i
 - **The fuel meter reads the usage screen during a promotion.** A promotion adds a suffix such as ` · 2x` to the window headings, so every read failed with no week block. Both headings read with or without one, and a heading the meter can't read is an error, never a missing five-hour window.
 - **The lane check holds to one lane in all.** On a reading more than 6 hours old the road is one leg, heavy or light, and `lane-check.mjs` counts every live leg against it instead of letting one heavy and one light leg run together.
 - **A board with a broken entry holds the leg.** An entry that isn't a card, such as `null`, prints `HOLD · the board can't be read` instead of crashing the lane check.
+- **One leg draws in Paper at a time.** The Paper app is one shared desktop process. A leg that draws in it is filed with `[paper]` after its weight tag, the leg brief gains a Paper line, and `lane-check.mjs --paper` holds the leg while any running or in-review card holds Paper. A designer's card that doesn't say `**Paper:** no` counts as holding it.
 
 **`update` is enough.** No skill is added or removed.

@@ -99,6 +99,54 @@ test("a board with an entry that isn't a card can't be read", () => {
   }
 });
 
+const PAPER_HELD = /^HOLD · waiting for a lane: Paper is in use across the board \(t_p /;
+
+test("a leg that draws in Paper is held while any live card holds Paper", () => {
+  const fuel = decide(reading(30), NOW);
+  const holders = [
+    card("t_p", "builder", "[light] [paper] Leg 1 of 2: draw a flow"),
+    card("t_p", "builder", "[light] Leg 1 of 2: draw a flow", "review", "**Paper:** yes"),
+    card("t_p", "designer", "[light] Leg 1 of 2: a board nobody marked"),
+    card("t_p", "designer", "[light] [paper] Leg 1 of 2: draw", "running", "**Paper:** no"),
+  ];
+  for (const holder of holders) {
+    const got = decideLane("heavy", [holder], fuel, undefined, true);
+    assert.equal(got.verdict, "hold", `${holder.assignee} ${holder.title} ${holder.body}`);
+    assert.match(got.line, PAPER_HELD);
+    assert.equal(decideLane("heavy", [holder], fuel).verdict, "file", "a leg without --paper is unaffected");
+  }
+  const others = [
+    card("t_1", "designer", "[light] a line of copy", "running", "**Paper:** no"),
+    card("t_2", "builder", "[light] a fix"),
+    card("t_3", "designer", "[light] [paper] draw", "done"),
+    card("t_4", "first-mate", "[paper] Run the gate", "running", "**Paper:** yes"),
+  ];
+  assert.equal(decideLane("light", others, fuel, undefined, true).verdict, "file");
+  // The weight and fuel rules still apply to a Paper leg, and the second tag leaves the weight first.
+  assert.deepEqual(weightOf(card("a", "x", "[light] [paper] draw")), { weight: "light", tagged: true });
+  assert.match(decideLane("heavy", crowded.slice(2, 5), decide(reading(30), NOW), undefined, true).line, /3 of 2 heavy lanes in use/);
+  assert.match(decideLane("light", [], decide(reading(90), NOW), undefined, true).line, /^HOLD · the five-hour window is at 90%/);
+});
+
+test("the script takes --paper anywhere among its flags", () => {
+  const dir = mkdtempSync(join(tmpdir(), "lane-check-"));
+  try {
+    const fuel = join(dir, "fuel.json");
+    writeFileSync(fuel, JSON.stringify(reading(30)));
+    const env = { ...process.env, CAPTAIN_PHIL_FUEL_NOW: NOW.toISOString() };
+    const board = JSON.stringify([card("t_p", "builder", "[heavy] [paper] draw")]);
+    const run = (args) => spawnSync(process.execPath, [LANES, ...args], { input: board, encoding: "utf8", env });
+    for (const args of [["--paper", "--weight", "heavy", "--fuel", fuel], ["--weight", "heavy", "--paper", "--fuel", fuel]]) {
+      const held = run(args);
+      assert.equal(held.status, 1, held.stderr);
+      assert.match(held.stdout, PAPER_HELD);
+    }
+    assert.equal(run(["--weight", "heavy", "--fuel", fuel]).status, 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("the board reads as a list or as a list tool's tasks", () => {
   assert.equal(readBoard('{"tasks":[{"id":"t_1"}]}').length, 1);
   assert.equal(readBoard("[]").length, 0);
