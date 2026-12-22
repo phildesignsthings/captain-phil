@@ -117,10 +117,10 @@ function tryTake(dir, card) {
   ];
 }
 
-const describe = (dir) =>
+const describe = (dir, sep = " ") =>
   SLOTS.map((n) => {
     const owner = holder(dir, n);
-    return `slot ${n} ${owner ? `${owner.card} since ${owner.at}` : "free"}`;
+    return `slot ${n}${sep}${owner ? `${owner.card} since ${owner.at}` : "free"}`;
   });
 
 async function take(dir, card, waitSeconds) {
@@ -154,7 +154,7 @@ async function main(argv, env = process.env) {
   const dir = slotsDir(env);
   const named = Boolean(card) && !card.startsWith("--");
   if (command === "status" && argv.length === 1) {
-    console.log(describe(dir).join("\n").replace(/^(slot \d) /gm, "$1 · "));
+    console.log(describe(dir, " · ").join("\n"));
     return 0;
   }
   if (command === "release" && named && argv.length === 2) return release(dir, card);
