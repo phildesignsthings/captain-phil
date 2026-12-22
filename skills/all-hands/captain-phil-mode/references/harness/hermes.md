@@ -21,7 +21,17 @@ In chat, the greeting is the first reply of a new session. A kanban worker carri
 
 ## The hooks
 
-Hermes doesn't run a skill's frontmatter hooks, so the two asking hooks don't run in a Hermes session. Keep the asking checklist by hand. The Captain Phil plugin's `pre_tool_call` hook keeps pirate words out of `git commit` and `gh pr create` text.
+Hermes doesn't run a skill's frontmatter hooks, so the two asking hooks don't run in a Hermes session. Keep the asking checklist by hand. The Captain Phil plugin's `pre_tool_call` hook keeps pirate words out of `git commit` and `gh pr create` text, and blocks a `claude -p` started from the terminal (Running Claude Code, below).
+
+## Running Claude Code
+
+A hand bot runs Claude Code only through the plugin's `claude_code` tool, never `claude` from the terminal tool. The bot runs under the host gateway, a LaunchDaemon, which can't read the bots' keychain, so a `claude -p` from its terminal isn't logged in, and the token in the bots' `.env` doesn't reach the terminal either. `claude_code` starts the run in a new window of the `crew` tmux session, opened in the bots' logged-in macOS account, where the Claude login and the claude.ai connectors live.
+
+- **Start a run** with `claude_code(action="start", prompt=..., cwd=..., args=[...])`, naming every MCP tool the run may use in `args` as `--allowedTools`. When it comes back `running`, call `claude_code(action="wait", run=<id>)`.
+- **When the result's `via` is `direct`,** its `note` says the `crew` session is missing, so the run had no connectors. Don't use its output for work that needs them, and try no other route: no `claude` in the terminal, no `tmux send-keys`, no token pasted in. End the card with `kanban_block(kind="capability", reason="crew tmux session missing: the captain reopens it")`.
+- **The plugin's hook** catches a bot sliding back into the habit, not one set on getting round it. In the terminal tool's command and in input typed into a process with `process_manage`, it blocks `claude -p`, `claude --print` and `claude --print=<x>` where `claude` is the command, named or by path, or is the npx package `@anthropic-ai/claude-code`. That's at the start of a line, after `;`, `&`, `|`, `(`, a backtick or `$(`, or as the script of `bash -c`, `zsh -lc` or `sh -c`, behind any of `VAR=value`, `env`, `exec`, `command`, `nohup`, `time`, `timeout <n>`, `sudo [-u <user>]`, `xargs [flags]`, `caffeinate [flags]`, `npx [flags]`, `then`, `do`, `else` and `{`. Its message says to use the `claude_code` tool and how to block the card. `claude auth status`, `claude mcp list`, a `-p` after `--` (it belongs to the command `claude mcp add` starts), a heredoc's body and text that only names the command pass.
+- **Not covered:** `execute_code`, `tmux send-keys`, `browser_exec` and any other tool that runs code on the host; other wrappers (`script`, `expect`, `osascript`, `ssh`, a shell script on disk, a heredoc or here-string fed to a shell); and a command split up or built by the shell (quotes inside the word, a variable or alias for `claude`). The rule above still holds for all of them.
+- **`lock-check`'s `crew_session` line** says whether the session is open and its Claude Code is logged in to claude.ai, and on a miss names the fix. Only the captain can do it, in the bots' account's own Terminal: `tmux new -s crew`, `claude`, `/login`, detach with Ctrl-b d.
 
 ## Model tiers
 

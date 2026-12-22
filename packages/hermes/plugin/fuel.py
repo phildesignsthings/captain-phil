@@ -17,6 +17,9 @@ anything but null or an object, is still an error, and so is a null week.
 Any other key the meter adds is passed through. The file sits at CAPTAIN_PHIL_FUEL, or at
 ~/.config/captain-phil/fuel.json in the bots' user's home.
 
+`gate()` asks run-voyage's fuel check (fuel-gate.mjs) for its verdict on the same file, so the
+plugin's tools say what the first mate does without restating the check's rules.
+
 A handler returns a JSON string, and an error is returned as {"error": ...}, never raised
 (docs: developer-guide/adding-tools, "Key Rules").
 """
@@ -25,10 +28,15 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 
 ENV = "CAPTAIN_PHIL_FUEL"
+PLUGIN_DIR = Path(__file__).resolve().parent
+ROAD = re.compile(r"road: (\d+) heavy lanes?, (\d+) light")
+ROAD_IN_ALL = re.compile(r"road: (\d+) lanes? in all")
 WINDOWS = ("session", "week")
 NO_SESSION = "This seat has no five-hour window, so only the week limits it."
 
@@ -89,6 +97,58 @@ def fuel_left(args: dict | None = None, path: Path | None = None, now: datetime 
     age = ((now or datetime.now(timezone.utc)) - read_at).total_seconds() / 60
     out.update({"age_minutes": round(age), "source": str(path)})
     return json.dumps(out)
+
+
+def gate_script() -> Path | None:
+    # The repo keeps skills three folders above the plugin; the built package keeps them beside it.
+    for root in (PLUGIN_DIR.parents[2], PLUGIN_DIR.parent):
+        script = root / "skills" / "first-mate" / "run-voyage" / "scripts" / "fuel-gate.mjs"
+        if script.is_file():
+            return script
+    return None
+
+
+def parse_gate(line: str) -> dict:
+    """The fuel check's line as {"verdict": "file", "hold" or None, "reason", "road", "road_text", "resumes"}."""
+    line = line.strip()
+    parts = line.split(" · ")
+    verdict = parts[0].lower() if parts[0] in ("FILE", "HOLD") else None
+    tail = parts[2] if len(parts) > 2 else ""
+    resumes = re.fullmatch(r"resumes (\d{4}-\d\d-\d\dT\S+)", tail)
+    road = None
+    found = ROAD.search(line)
+    single = ROAD_IN_ALL.search(line)
+    if found:
+        road = {"heavy": int(found[1]), "light": int(found[2])}
+    elif single:
+        road = {"heavy": 1, "light": 1, "total": int(single[1])}
+    return {
+        "verdict": verdict,
+        "reason": parts[1] if verdict and len(parts) > 1 else (line or "no answer"),
+        "road": road if verdict == "file" else None,
+        "road_text": tail.removeprefix("road: ") if verdict == "file" and tail.startswith("road: ") else None,
+        "resumes": resumes[1] if verdict == "hold" and resumes else None,
+    }
+
+
+def gate(path: Path | None = None, now: datetime | None = None, node: str = "node") -> dict:
+    """The fuel check's verdict on the reading at `path`, from fuel-gate.mjs itself (parse_gate's shape).
+
+    `now` pins the check's clock (CAPTAIN_PHIL_FUEL_NOW). A check that can't run comes back with
+    verdict None and the reason.
+    """
+    script = gate_script()
+    if not script:
+        return parse_gate("run-voyage's fuel-gate.mjs isn't beside this plugin")
+    env = dict(os.environ)
+    if now:
+        env["CAPTAIN_PHIL_FUEL_NOW"] = now.astimezone(timezone.utc).isoformat()
+    try:
+        got = subprocess.run([node, str(script), "--fuel", str(path or fuel_path())],
+                             capture_output=True, text=True, timeout=60, env=env)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        return parse_gate(f"the fuel check couldn't run: {error}")
+    return parse_gate(got.stdout or got.stderr)
 
 
 def handle(args: dict, **kwargs) -> str:

@@ -23,6 +23,11 @@ from plugin import claude_run
 TMUX = shutil.which("tmux", path=os.pathsep.join([os.environ.get("PATH", ""), "/opt/homebrew/bin", "/usr/local/bin"]))
 
 FAKE_CLAUDE = """#!/bin/sh
+if [ "$1" = auth ]; then
+  # With the token, the login a run would get from it; without, the keychain's, from auth.json.
+  if [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ]; then echo '{"loggedIn": true, "authMethod": "oauth_token"}'; exit 0; fi
+  cat "$(dirname "$0")/auth.json"; exit 0
+fi
 prompt=$(cat)
 for a in "$@"; do echo "arg: $a"; done
 echo "token: ${CLAUDE_CODE_OAUTH_TOKEN:-unset}"
@@ -44,6 +49,9 @@ class ClaudeCode(unittest.TestCase):
         fake = root / "claude"
         fake.write_text(FAKE_CLAUDE, encoding="utf-8")
         fake.chmod(0o755)
+        self.auth = root / "auth.json"
+        self.auth.write_text('{"loggedIn": true, "authMethod": "claude.ai", "subscriptionType": "team"}', encoding="utf-8")
+        self.runs = root / "runs"
         env = {
             "TMUX_TMPDIR": str(self.sockets),
             "CAPTAIN_PHIL_RUNS": str(root / "runs"),
@@ -142,6 +150,59 @@ class ClaudeCode(unittest.TestCase):
         self.assertEqual(done["exit_code"], 3)
         self.assertEqual(done["via"], out["via"])
         self.assertIn("prompt: a slow one, then fail", done["output"])
+
+    # The crew session check lock-check runs.
+
+    @unittest.skipUnless(TMUX, "tmux isn't installed")
+    def test_crew_login_passes_a_session_logged_in_to_claude_ai_without_the_token(self):
+        self.session("crew")
+        ok, detail = claude_run.crew_login(wait_seconds=20)
+        self.assertTrue(ok, detail)
+        self.assertEqual(detail, "the crew tmux session's Claude Code is logged in to claude.ai (team)")
+        # It cleans up after itself: no folder left behind, and the window closed.
+        self.assertEqual(list(self.runs.iterdir()) if self.runs.exists() else [], [])
+        time.sleep(0.5)
+        self.assertEqual(len(self.windows("crew")), 1)
+
+    @unittest.skipUnless(TMUX, "tmux isn't installed")
+    def test_crew_login_with_no_session_names_the_fix(self):
+        self.session("crewman")
+        ok, detail = claude_run.crew_login(wait_seconds=5)
+        self.assertFalse(ok)
+        self.assertIn("no crew tmux session", detail)
+        self.assertIn("`tmux new -s crew`", detail)
+        self.assertIn("not over ssh", detail)
+
+    @unittest.skipUnless(TMUX, "tmux isn't installed")
+    def test_crew_login_logged_out_names_the_fix(self):
+        self.auth.write_text('{"loggedIn": false}', encoding="utf-8")
+        self.session("crew")
+        ok, detail = claude_run.crew_login(wait_seconds=20)
+        self.assertFalse(ok)
+        self.assertIn("isn't logged in", detail)
+        self.assertIn("`/login`", detail)
+
+    @unittest.skipUnless(TMUX, "tmux isn't installed")
+    def test_crew_login_wants_the_claude_ai_login_the_connectors_need(self):
+        self.auth.write_text('{"loggedIn": true, "authMethod": "api_key"}', encoding="utf-8")
+        self.session("crew")
+        ok, detail = claude_run.crew_login(wait_seconds=20)
+        self.assertFalse(ok)
+        self.assertIn("'api_key', which carries no claude.ai connectors", detail)
+
+    @unittest.skipUnless(TMUX, "tmux isn't installed")
+    def test_crew_login_reads_the_session_name_from_the_environment(self):
+        os.environ[claude_run.SESSION_ENV] = "deck"
+        self.session("crew")
+        ok, detail = claude_run.crew_login(wait_seconds=5)
+        self.assertFalse(ok)
+        self.assertIn("no deck tmux session", detail)
+
+    def test_crew_login_without_tmux_names_the_fix(self):
+        with mock.patch.object(claude_run, "find_bin", return_value=None):
+            ok, detail = claude_run.crew_login(wait_seconds=1)
+        self.assertFalse(ok)
+        self.assertIn("tmux isn't installed", detail)
 
     def test_bad_calls_come_back_as_errors(self):
         self.assertIn("prompt", self.call(action="start")["error"])

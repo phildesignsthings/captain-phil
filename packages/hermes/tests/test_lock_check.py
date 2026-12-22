@@ -70,6 +70,8 @@ class World:
 
         self.suite = sorted(lock_check.skills_under(self.expected["skills"]["external_dirs"]))
         self.locked = list(self.suite)
+        # The crew session's answer; claude_run's own tests run the real check against tmux.
+        self.crew_answer = (True, "the crew tmux session's Claude Code is logged in to claude.ai (team)")
 
         make_readonly(self.release)
         make_readonly(self.managed)
@@ -86,6 +88,9 @@ class World:
     def owner(self, path):
         return self.owners.get(Path(path), os.getuid())
 
+    def crew(self):
+        return self.crew_answer
+
     def bot(self):
         return lock_check.Bot(
             home=self.home, release=self.release, managed_dir=self.managed, launcher=self.launcher,
@@ -93,7 +98,7 @@ class World:
         )
 
     def run(self):
-        return {r.check: r for r in lock_check.run_checks(self.bot(), status=self.status, owner=self.owner)}
+        return {r.check: r for r in lock_check.run_checks(self.bot(), status=self.status, owner=self.owner, crew=self.crew)}
 
     def misses(self):
         return sorted(c for c, r in self.run().items() if not r.ok)
@@ -451,6 +456,18 @@ class LockCheck(unittest.TestCase):
         self.assertOnlyMiss("dispatcher", also=("managed_dir", "config_keys"))
         self.assertIn("kanban.review_dispatch is False for the host, want True", self.w.run()["dispatcher"].detail)
 
+    def test_crew_session(self):
+        self.w.crew_answer = (False, "no crew tmux session, so a hand's Claude Code run has no login and no connectors. Fix: ...")
+        self.assertOnlyMiss("crew_session")
+        self.assertIn("no crew tmux session", self.w.run()["crew_session"].detail)
+
+    def test_crew_session_check_that_raises_is_a_miss(self):
+        def boom():
+            raise OSError("no space left")
+        self.w.crew = boom
+        self.assertOnlyMiss("crew_session")
+        self.assertIn("no space left", self.w.run()["crew_session"].detail)
+
     def test_the_default_profile_is_the_profiles_folders_parent(self):
         self.assertEqual(setup_bot.default_home(self.w.home), self.w.root)
         self.assertEqual(setup_bot.default_home(self.w.root), self.w.root)
@@ -462,14 +479,14 @@ class LockCheck(unittest.TestCase):
     def run_command(self, hand):
         args = Namespace(hand=hand, release=str(self.w.release), managed_dir=str(self.w.managed),
                          launcher=str(self.w.launcher), default_home=None)
-        originals = lock_check.curator_status, lock_check.owner_uid
-        lock_check.curator_status, lock_check.owner_uid = self.w.status, self.w.owner
+        originals = lock_check.curator_status, lock_check.owner_uid, lock_check.crew_status
+        lock_check.curator_status, lock_check.owner_uid, lock_check.crew_status = self.w.status, self.w.owner, self.w.crew
         try:
             out = io.StringIO()
             with redirect_stdout(out):
                 code = lock_check.run(args, self.w.home)
         finally:
-            lock_check.curator_status, lock_check.owner_uid = originals
+            lock_check.curator_status, lock_check.owner_uid, lock_check.crew_status = originals
         return code, out.getvalue()
 
     def test_the_command_exits_non_zero_on_a_miss(self):
@@ -482,19 +499,19 @@ class LockCheck(unittest.TestCase):
         code, out = self.run_command(None)
         self.assertEqual(code, 0, out)
         self.assertIn(f"lock-check: {len(lock_check.CHECKS)} ok, 0 misses", out)
-        self.assertEqual(len(lock_check.CHECKS), 14)
+        self.assertEqual(len(lock_check.CHECKS), 15)
 
     def test_the_command_checks_the_host_launcher_by_default(self):
         args = Namespace(hand=None, release=str(self.w.release), managed_dir=str(self.w.managed),
                          launcher=None, default_home=None)
-        originals = lock_check.curator_status, lock_check.owner_uid
-        lock_check.curator_status, lock_check.owner_uid = self.w.status, self.w.owner
+        originals = lock_check.curator_status, lock_check.owner_uid, lock_check.crew_status
+        lock_check.curator_status, lock_check.owner_uid, lock_check.crew_status = self.w.status, self.w.owner, self.w.crew
         try:
             out = io.StringIO()
             with redirect_stdout(out):
                 lock_check.run(args, self.w.home)
         finally:
-            lock_check.curator_status, lock_check.owner_uid = originals
+            lock_check.curator_status, lock_check.owner_uid, lock_check.crew_status = originals
         self.assertIn("/Library/LaunchDaemons/com.captain-phil.gateway.plist", out.getvalue())
 
 

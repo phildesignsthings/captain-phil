@@ -17,6 +17,9 @@ A run's folder holds `prompt.md`, `run.sh`, `run.log` and, once the run ends, `e
 exit code: the marker `wait` looks for. A handler returns a JSON string, and an error is returned
 as {"error": ...}, never raised (docs: developer-guide/adding-tools, "Key Rules").
 
+lock-check's crew_session line asks `crew_login()` whether the session is open and its Claude Code
+is logged in to claude.ai, the same way, from a new window without the token.
+
 For a smoke run outside Hermes, `python3 claude_run.py '<the tool's arguments as JSON>'` prints
 what the tool would return.
 """
@@ -213,6 +216,73 @@ def wait(args: dict) -> dict:
         "output_truncated": len(text) > OUTPUT_CHARS,
     })
     return out
+
+
+OPEN_SESSION = (
+    "in the bots' account's own Terminal, logged in at the screen and not over ssh, run "
+    "`tmux new -s {name}`, start `claude`, `/login` with the team's Claude account, then detach "
+    "with Ctrl-b d"
+)
+LOGIN_WAIT = 30
+
+
+def crew_login(wait_seconds: int = LOGIN_WAIT) -> tuple[bool, str]:
+    """Whether the crew session exists and its Claude Code is logged in to claude.ai, and the fix if not.
+
+    It asks `claude auth status` from a new window of the session, without the token, as a run does,
+    because only that window reads the keychain login the connectors need."""
+    name = session_name()
+    fix = OPEN_SESSION.format(name=name)
+    tmux = find_bin("tmux")
+    if not tmux:
+        return False, f"tmux isn't installed, so there's no {name} session for Claude Code runs. Install tmux, then {fix}"
+    if not crew_session(tmux, name):
+        return False, f"no {name} tmux session, so a hand's Claude Code run has no login and no connectors. Fix: {fix}"
+    claude = claude_bin()
+    if not claude:
+        return False, "Claude Code isn't installed for this user: no `claude` on PATH or in ~/.local/bin"
+
+    folder = runs_dir() / ("auth-" + time.strftime("%Y%m%d-%H%M%S") + "-" + secrets.token_hex(3))
+    folder.mkdir(parents=True)
+    out, done = folder / "status.json", folder / "exit"
+    q = shlex.quote
+    script = "\n".join([
+        "#!/bin/sh",
+        f"export PATH={q(os.pathsep.join(os.path.expanduser(p) for p in EXTRA_BIN))}:\"$PATH\"",
+        f"env -u {TOKEN_ENV} {q(claude)} auth status --json > {q(str(out))} 2>&1",
+        f"echo $? > {q(str(done))}.tmp && mv {q(str(done))}.tmp {q(str(done))}",
+        "",
+    ])
+    (folder / "auth.sh").write_text(script, encoding="utf-8")
+    try:
+        opened = subprocess.run(
+            [tmux, "new-window", "-d", "-t", f"={name}:", "-n", f"claude-auth-{folder.name[-6:]}",
+             f"/bin/sh {q(str(folder / 'auth.sh'))}"],
+            capture_output=True, text=True,
+        )
+        if opened.returncode != 0:
+            return False, f"the {name} tmux session wouldn't open a window ({opened.stderr.strip()}). Fix: close it, then {fix}"
+        deadline = time.monotonic() + wait_seconds
+        while not done.is_file() and time.monotonic() < deadline:
+            time.sleep(0.5)
+        if not done.is_file():
+            return False, f"`claude auth status` in the {name} session gave no answer in {wait_seconds}s"
+        text = out.read_text(encoding="utf-8", errors="replace") if out.is_file() else ""
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+    try:
+        status = json.loads(text[text.index("{"):])
+    except ValueError:
+        return False, f"`claude auth status` in the {name} session didn't answer in JSON: {text.strip()[:160]!r}"
+    method = status.get("authMethod")
+    relogin = (f"Fix: in the {name} session, start `claude` and `/login` with the team's Claude account. A session "
+               f"opened over ssh can't read that login, so if it was, close it, then {fix}")
+    if status.get("loggedIn") is not True:
+        return False, f"Claude Code in the {name} session isn't logged in. {relogin}"
+    if method != "claude.ai":
+        return False, f"Claude Code in the {name} session is logged in by {method!r}, which carries no claude.ai connectors. {relogin}"
+    plan = status.get("subscriptionType")
+    return True, f"the {name} tmux session's Claude Code is logged in to claude.ai" + (f" ({plan})" if plan else "")
 
 
 def claude_code(args: dict | None = None) -> str:

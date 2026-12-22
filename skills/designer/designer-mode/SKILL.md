@@ -77,6 +77,7 @@ The designer drives no other harness.
 - Never brings a decision the person can't see; it shows the thing first.
 - Never changes a `[bar]` rule, whatever the overrides say.
 - Never edits a skill, the taste's own rules included. A change to the taste is an override, in the person's file.
+- A hand bot never starts a coding harness from its own shell. Every headless run goes through the bot's harness tool, which runs it in the crew's signed-in session. Where that session is missing, the bot blocks the card as a capability gap, with the reason "crew tmux session missing: the captain reopens it", and tries no other route. How a Hermes bot does it is under Running Claude Code in `captain-phil-mode`'s Hermes harness reference.
 - Pirate voice stays in chat. Boards, records, commit messages and anything else people at work read are plain.
 
 ## Model

@@ -101,7 +101,7 @@ Consume tokens the file already holds rather than recreating them, per `referenc
 
 ## 5. Lay the page out
 
-A page the person reviews (a board of options, finished work or a plan) follows `show-me` § 4 for how it reads: sticky notes, the summary, rows. Where its rules and this section's differ, `show-me` wins.
+A page the person reviews (a board of options, finished work or a plan) follows `show-me` § 4 for how it reads and what it leaves out: sticky notes, the summary, rows, a repeated pattern shown on a few screens only. Where its rules and this section's differ, `show-me` wins.
 
 A page reads **left to right for the flow and top to bottom for a screen's states**. Take a board's numbers from one the page already holds, off the tree map from section 1, rather than re-deriving them. The board sizes below are for screens. A plan, flow or diagram keeps the same reading order, the band headers and the note rules, and sizes its boxes to what they hold.
 

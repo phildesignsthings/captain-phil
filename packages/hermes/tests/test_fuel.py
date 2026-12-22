@@ -12,7 +12,7 @@ from pathlib import Path
 from unittest import mock
 
 from support import REPO  # puts the plugin on the path
-from plugin import fuel, hook
+from plugin import fuel, fuel_watch, hook
 
 NOW = datetime(2026, 12, 15, 12, 0, tzinfo=timezone.utc)
 
@@ -146,7 +146,9 @@ class Registration(unittest.TestCase):
         ctx = mock.Mock()
         plugin.register(ctx)
         calls = {c.kwargs["name"]: c.kwargs for c in ctx.register_tool.call_args_list}
-        self.assertEqual(sorted(calls), ["claude_code", "fuel_left"])
+        self.assertEqual(sorted(calls), ["claude_code", "fuel_left", "fuel_read"])
+        self.assertEqual(calls["fuel_read"]["schema"]["name"], "fuel_read")
+        self.assertIs(calls["fuel_read"]["handler"], fuel_watch.handle)
         kwargs = calls["fuel_left"]
         self.assertEqual(kwargs["name"], "fuel_left")
         self.assertEqual(kwargs["schema"]["name"], "fuel_left")

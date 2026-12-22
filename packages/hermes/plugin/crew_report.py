@@ -37,11 +37,9 @@ from . import fuel
 
 HANDS = ("first-mate", "navigator", "designer", "builder", "reviewer", "scribe")
 SAMPLES_ENV = "CAPTAIN_PHIL_CREW_SAMPLES"
-PLUGIN_DIR = Path(__file__).resolve().parent
 WEIGHT = re.compile(r"\*\*Weight:\*\*\s*(heavy|light)", re.I)
 # The tag run-voyage puts at the start of a leg's title; the brief's Weight line is the fallback.
 TITLE_WEIGHT = re.compile(r"^\s*\[(heavy|light)\]", re.I)
-ROAD = re.compile(r"road: (\d+) heavy lanes?, (\d+) light")
 
 
 def hermes_bin() -> str:
@@ -54,15 +52,6 @@ def run_cmd(argv: list[str]) -> str:
 
 def samples_path() -> Path:
     return Path(os.environ.get(SAMPLES_ENV) or Path.home() / ".config" / "captain-phil" / "crew-samples.jsonl").expanduser()
-
-
-def fuel_gate() -> Path | None:
-    # The repo keeps skills two folders above the plugin; the built package keeps them beside it.
-    for root in (PLUGIN_DIR.parents[1], PLUGIN_DIR.parent):
-        script = root / "skills" / "first-mate" / "run-voyage" / "scripts" / "fuel-gate.mjs"
-        if script.is_file():
-            return script
-    return None
 
 
 # -- Reading -----------------------------------------------------------------------------------
@@ -142,12 +131,8 @@ def day_samples(path: Path, start: float, end: float) -> list[dict]:
 def take_sample(run=run_cmd, now: datetime | None = None) -> dict:
     now = now or datetime.now(timezone.utc)
     reading = json.loads(fuel.fuel_left({}))
-    road = None
-    gate = fuel_gate()
-    if gate:
-        line = subprocess.run(["node", str(gate)], capture_output=True, text=True, timeout=60).stdout
-        found = ROAD.search(line)
-        road = {"heavy": int(found[1]), "light": int(found[2])} if found else ("hold" if line.startswith("HOLD") else None)
+    checked = fuel.gate(now=now)
+    road = checked["road"] if checked["verdict"] == "file" else "hold" if checked["verdict"] == "hold" else None
     lanes: dict = {}
     for card in running_cards(run):
         found = TITLE_WEIGHT.search(card.get("title") or "") or WEIGHT.search(card.get("body") or "")
@@ -174,6 +159,16 @@ def fmt(n) -> str:
     return f"{n / 1e6:.1f}M" if n >= 1e6 else f"{n / 1e3:.0f}k" if n >= 1e3 else str(n)
 
 
+def road_text(road) -> str:
+    if isinstance(road, str):
+        return road
+    if not road:
+        return "-"
+    if road.get("total"):
+        return f"{road['total']} in all"
+    return f"{road['heavy']} heavy, {road['light']} light"
+
+
 def report(day: datetime, rows: list[dict], samples: list[dict]) -> str:
     lines = [f"Crew usage, {day.date().isoformat()}", ""]
     head = ("hand", "sessions", "tokens", "tool calls", "cards done", "tokens/card", "start load", "context/call")
@@ -184,7 +179,7 @@ def report(day: datetime, rows: list[dict], samples: list[dict]) -> str:
         lines.append(" | ".join(cells))
     lines += ["", "Fuel and lanes over the day:" if samples else "Fuel and lanes: no samples (run crew-report --sample on a schedule)."]
     for s in samples:
-        road = s["road"] if isinstance(s["road"], str) else (f"{s['road']['heavy']} heavy, {s['road']['light']} light" if s["road"] else "-")
+        road = road_text(s["road"])
         running = ", ".join(f"{h} {'/'.join(f'{n} {w}' for w, n in sorted(ws.items()))}" for h, ws in sorted(s["running"].items())) or "none"
         lines.append(f"  {s['at'][11:16]}  five-hour {s['five_hour_used']}%, week {s['week_used']}%  road {road}  running: {running}")
     return "\n".join(lines)
