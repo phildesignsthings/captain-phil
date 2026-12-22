@@ -22,6 +22,8 @@ const WITH_SESSION = join(HERE, "fixtures", "usage-session.txt");
 // A real capture of the Usage tab from a harness that wasn't signed in (Claude Code 2.1.351): the
 // session's cost and the plugin footprint, and no plan usage. The plugin's name is a stand-in.
 const SIGNED_OUT = join(HERE, "fixtures", "usage-signed-out.txt");
+// The screen during a usage promotion, which adds a suffix to the window headings.
+const PROMO = join(HERE, "fixtures", "usage-promo.txt");
 const screen = (file) => readFileSync(file, "utf8");
 
 // 23:23 on Dec 15 in Chicago, when the real capture was made.
@@ -68,6 +70,28 @@ test("a screen with no week block is an error", () => {
 test("a per-model week block is never read as the whole week", () => {
   const fableOnly = screen(WEEK_ONLY).replace("Current week (all models)", "Current week (Opus)");
   assert.throws(() => parseUsage(fableOnly, CAPTURED), /Current week \(all models\)/);
+});
+
+// 09:22 on Dec 22 in Chicago.
+const PROMOTED = new Date("2026-12-22T15:22:00Z");
+
+test("headings with a suffix read as their windows", () => {
+  assert.deepEqual(parseUsage(screen(PROMO), PROMOTED), {
+    session: { used_percent: 11, resets_at: "2026-12-22T18:40:00.000Z" },
+    week: { used_percent: 9, resets_at: "2026-12-25T04:00:00.000Z" },
+  });
+});
+
+test("a five-hour heading that can't be read is an error, never a missing window", () => {
+  const broken = screen(PROMO).replace("Current session · 2x", "Current session (2x)");
+  assert.throws(() => parseUsage(broken, PROMOTED), /Current session/);
+});
+
+test("a per-model week with a suffix is never read as the whole week", () => {
+  const perModel = screen(PROMO).replace("Current week (Fable)", "Current week (Fable) · 2x");
+  assert.equal(parseUsage(perModel, PROMOTED).week.used_percent, 9);
+  const fableOnly = perModel.replace("Current week (all models)", "Current week (Opus)");
+  assert.throws(() => parseUsage(fableOnly, PROMOTED), /no "Current week \(all models\)" block/);
 });
 
 // ── Reset times ─────────────────────────────────────────────────────────────

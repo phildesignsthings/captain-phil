@@ -33,7 +33,9 @@
 // `session` is the five-hour window. It is null when the screen has no "Current session" block, or
 // the event no `five_hour` window, which is how a plan with no five-hour window shows; a window
 // that's there but can't be read is an error. `week` is "Current week (all models)", or the event's
-// `seven_day`; a per-model week is never read in its place.
+// `seven_day`; a per-model week is never read in its place. Either screen heading may carry a " · "
+// suffix, as a usage promotion adds. A line that starts with a window's name but isn't that heading
+// is an error, never a missing window.
 //
 // A reading replaces the file only when it is newer than the one there. A file that's missing,
 // unreadable or dated more than two minutes ahead of the clock is always replaced. The limit and
@@ -133,10 +135,13 @@ function block(lines, heading) {
 }
 
 // One window's block: its percent used and its reset. A missing block is null where the window is
-// optional, and an error where it's required. A block that's there but unreadable is always an
-// error, so a changed screen never reads as a missing window.
+// optional, and an error where it's required. A heading or block that's there but unreadable is
+// always an error, so a changed screen never reads as a missing window.
 function usageWindow(lines, label, { required, now }) {
-  const body = block(lines, new RegExp(`^${label.replace(/[()]/g, "\\$&")}$`));
+  const heading = new RegExp(`^${label.replace(/[()]/g, "\\$&")}(?: · .*)?$`);
+  const odd = lines.map((l) => l.trim()).find((l) => l.startsWith(label) && !heading.test(l));
+  if (odd) throw new Error(`The usage screen has a "${label}" heading this meter can't read: "${odd}"`);
+  const body = block(lines, heading);
   if (!body) {
     if (required) throw new Error(`The usage screen has no "${label}" block`);
     return null;
