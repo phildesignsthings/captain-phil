@@ -107,6 +107,29 @@ test("bad usage exits 2", (t) => {
   }
 });
 
+test("a lock left by a process that has exited is broken at once", (t) => {
+  const { dir, run, owner } = slots(t);
+  const gone = spawnSync(process.execPath, ["-e", ""]).pid;
+  mkdirSync(join(dir, "slots", "lock"), { recursive: true });
+  writeFileSync(join(dir, "slots", "lock", "pid"), String(gone));
+  const began = Date.now();
+  const got = run("take", "t_1", "--wait", "0");
+  assert.ok(Date.now() - began < 10_000, `it took ${Date.now() - began} ms`);
+  assert.equal(got.status, 0, got.stderr);
+  assert.match(got.stdout, /^TAKEN · slot 1 · t_1/);
+  assert.equal(owner(1), "t_1");
+});
+
+test("a held lock doesn't keep take waiting long past its --wait", (t) => {
+  const { dir, run } = slots(t);
+  mkdirSync(join(dir, "slots", "lock"), { recursive: true });
+  const began = Date.now();
+  const got = run("take", "t_1", "--wait", "0");
+  assert.ok(Date.now() - began < 10_000, `it took ${Date.now() - began} ms`);
+  assert.equal(got.status, 1, got.stderr);
+  assert.match(got.stdout, /^BUSY · the slot lock is held.* · run take again\n$/);
+});
+
 test("it runs through a symlinked skill folder", (t) => {
   const { dir, env } = slots(t);
   const link = join(dir, "linked");
