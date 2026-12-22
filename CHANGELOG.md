@@ -81,5 +81,6 @@ A crew that shares one seat ran out of usage in its first hours, almost all of i
 - **The lane check holds to one lane in all.** On a reading more than 6 hours old the road is one leg, heavy or light, and `lane-check.mjs` counts every live leg against it instead of letting one heavy and one light leg run together.
 - **A board with a broken entry holds the leg.** An entry that isn't a card, such as `null`, prints `HOLD · the board can't be read` instead of crashing the lane check.
 - **One leg draws in Paper at a time.** The Paper app is one shared desktop process. A leg that draws in it is filed with `[paper]` after its weight tag, the leg brief gains a Paper line, and `lane-check.mjs --paper` holds the leg while any running or in-review card holds Paper. A designer's card that doesn't say `**Paper:** no` counts as holding it.
+- **Two heavy test steps at a time per machine.** A full test suite run, a recorded check run or a map or screen shot sweep waits for one of two slots, taken with `captain-phil-mode`'s new `scripts/heavy-slot.mjs` and released after, pass or fail. A slot older than 3 hours is taken over. Hands still write code in parallel.
 
 **`update` is enough.** No skill is added or removed.
