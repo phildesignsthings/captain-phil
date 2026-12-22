@@ -67,6 +67,38 @@ test("a fuel hold prints as it is", () => {
   assert.match(decideLane("light", [], decide(reading(90), NOW)).line, /^HOLD · the five-hour window is at 90%/);
 });
 
+test("past six hours one leg of either weight fills the road", () => {
+  const old = decide({ ...reading(30), read_at: "2026-12-17T22:00:00Z" }, NOW);
+  const light = [card("t_1", "scribe", "[light] a line of docs")];
+  const heavy = [card("t_2", "designer", "[heavy] draw")];
+  for (const [weight, cards] of [["heavy", light], ["light", heavy]]) {
+    const got = decideLane(weight, cards, old);
+    assert.equal(got.verdict, "hold", `${weight} beside ${cards[0].title}`);
+    assert.match(got.line, /^HOLD · waiting for a lane: 1 of 1 lane in use across the board, heavy or light \(t_/);
+    assert.match(got.line, /road: 1 lane in all, heavy or light \(no reading in 6 hours\)$/);
+  }
+  const free = decideLane("heavy", [], old);
+  assert.equal(free.verdict, "file");
+  assert.match(free.line, /^FILE · heavy lane free: 0 of 1 lane in use across the board, heavy or light · road: 1 lane in all/);
+});
+
+test("a board with an entry that isn't a card can't be read", () => {
+  const dir = mkdtempSync(join(tmpdir(), "lane-check-"));
+  try {
+    const fuel = join(dir, "fuel.json");
+    writeFileSync(fuel, JSON.stringify(reading(30)));
+    const env = { ...process.env, CAPTAIN_PHIL_FUEL_NOW: NOW.toISOString() };
+    const run = spawnSync(process.execPath, [LANES, "--weight", "heavy", "--fuel", fuel], { input: "[null]", encoding: "utf8", env });
+    assert.equal(run.status, 1, run.stderr);
+    assert.match(run.stdout, /^HOLD · the board can't be read \(/, run.stderr);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  for (const board of ["[null]", "[1]", "[[]]", '["t_1"]', '{"tasks":[null]}', '[{"id":"t_1"},null]']) {
+    assert.throws(() => readBoard(board), /isn't a card/, board);
+  }
+});
+
 test("the board reads as a list or as a list tool's tasks", () => {
   assert.equal(readBoard('{"tasks":[{"id":"t_1"}]}').length, 1);
   assert.equal(readBoard("[]").length, 0);

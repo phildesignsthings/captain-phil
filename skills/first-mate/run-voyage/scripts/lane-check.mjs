@@ -17,13 +17,14 @@
 //   - The first mate's own cards route and hold no lane (assignee `first-mate`, or --first-mate).
 //   - The road comes from fuel-gate.mjs: 2 heavy lanes and 4 light, 1 and 2 at 60% of the
 //     five-hour window or ahead of pace. A fuel HOLD prints as it is.
-//   - A board that can't be read holds the leg.
+//   - Where the road is one lane in all, every live leg counts against it, whatever its weight.
+//   - A board that can't be read holds the leg, and so does one with an entry that isn't a card.
 //
 // Prints one line. Exits 0 on FILE, 1 on HOLD, 2 on bad usage.
 import { readFileSync, realpathSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { check, fuelPath } from "./fuel-gate.mjs";
+import { check, fuelPath, lanesLine } from "./fuel-gate.mjs";
 import { fuelNow } from "./fuel-clock.mjs";
 
 export const WEIGHTS = ["heavy", "light"];
@@ -52,17 +53,19 @@ export function inUse(cards, firstMate = "first-mate") {
 const named = (cards) =>
   cards.map((c) => `${c.id} ${c.assignee ?? "nobody"}${c.tagged ? "" : ", untagged"}`).join(", ");
 
-const roadLine = (r) => `road: ${r.heavy} heavy ${r.heavy === 1 ? "lane" : "lanes"}, ${r.light} light (${r.why})`;
-
 // The verdict for one leg of `weight`: { verdict: "file" | "hold", line }.
 export function decideLane(weight, cards, fuel, firstMate) {
   if (fuel.verdict !== "file") return { verdict: "hold", line: `HOLD · ${fuel.reason} · ${fuel.resumes_at ? `resumes ${fuel.resumes_at}` : "resumes after the meter reads again"}` };
-  const busy = inUse(cards, firstMate)[weight];
-  const width = fuel.road[weight];
+  const lanes = inUse(cards, firstMate);
+  const { total } = fuel.road;
+  const busy = total ? WEIGHTS.flatMap((w) => lanes[w]) : lanes[weight];
+  const width = total ?? fuel.road[weight];
+  const kind = total ? "" : `${weight} `;
+  const shared = total ? ", heavy or light" : "";
   const who = busy.length ? ` (${named(busy)})` : "";
-  const count = `${busy.length} of ${width} ${weight} ${width === 1 ? "lane" : "lanes"} in use across the board${who}`;
-  if (busy.length >= width) return { verdict: "hold", line: `HOLD · ${HELD_REASON}: ${count} · ${roadLine(fuel.road)}` };
-  return { verdict: "file", line: `FILE · ${weight} lane free: ${count} · ${roadLine(fuel.road)}` };
+  const count = `${busy.length} of ${width} ${kind}${width === 1 ? "lane" : "lanes"} in use across the board${shared}${who}`;
+  if (busy.length >= width) return { verdict: "hold", line: `HOLD · ${HELD_REASON}: ${count} · ${lanesLine(fuel.road)}` };
+  return { verdict: "file", line: `FILE · ${weight} lane free: ${count} · ${lanesLine(fuel.road)}` };
 }
 
 // Nothing on stdin is a failed list, not an empty board: an empty board reads as `[]`.
@@ -71,6 +74,7 @@ export function readBoard(text) {
   const parsed = JSON.parse(text);
   const cards = Array.isArray(parsed) ? parsed : parsed?.tasks;
   if (!Array.isArray(cards)) throw new Error("it isn't a list of cards");
+  if (!cards.every((c) => c && typeof c === "object" && !Array.isArray(c))) throw new Error("an entry isn't a card");
   return cards;
 }
 

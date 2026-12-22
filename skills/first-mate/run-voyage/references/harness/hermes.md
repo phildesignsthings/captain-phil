@@ -44,13 +44,15 @@ A gateway agent that files a card from a chat is subscribed to that card's compl
 Every gate has its own first mate card, and the lanes belong to the whole board, so the count reads every card on it, not the gate's own legs. Tag each leg's weight at the start of its `kanban_create` title, `[heavy] Leg 2 of 4: draw the empty states`, beside the brief's **Weight:** line: a title is what every list shows. Then, before filing a leg or waking a held one, pipe the board into the lane check:
 
 - **From a chat**, where the first mate has the CLI: `hermes kanban list --json | node <skill dir>/scripts/lane-check.mjs --weight heavy`.
-- **From a dispatched card**, the usual case on a crew's board: the worker gets no `kanban_list` tool, and `hermes kanban list` refuses inside a worker because it updates the board as it lists (Hermes 1.0.5). Read the board's database read-only instead; the dispatcher sets `HERMES_KANBAN_DB` in every worker [user-guide/features/kanban, "How workers interact with the board"]:
+- **From a dispatched card**, the usual case on a crew's board: the worker gets no `kanban_list` tool (the Hermes docs still say `kanban_list` is available through the same toolset [user-guide/features/kanban, "How workers interact with the board"], and this is what was observed on 1.0.5 instead), and `hermes kanban list` refuses inside a worker because it updates the board as it lists (Hermes 1.0.5). Read the board's database read-only instead; the dispatcher sets `HERMES_KANBAN_DB` in every worker [user-guide/features/kanban-worker-lanes, "2. A spawn mechanism"]:
 
 ```sh
 sqlite3 -readonly "$HERMES_KANBAN_DB" "select json_group_array(json_object('id', id, 'title', title, 'body', body, 'assignee', assignee, 'status', status)) from tasks where status in ('running', 'review')" | node <skill dir>/scripts/lane-check.mjs --weight heavy
 ```
 
 The query prints `[]` for an empty board, so a read that fails prints nothing and the check holds the leg. Where the first mate's bot isn't named `first-mate`, pass `--first-mate <its name>` so its own cards hold no lane.
+
+Two first mates that run the check in the same minute can both see a free lane and both file.
 
 ## Holding a card
 
@@ -62,7 +64,7 @@ The hand bots run with the `cronjob` toolset off, which `setup-bot` writes, so a
 
 ## Hermes' own caps
 
-Hermes has two documented concurrency caps on the dispatcher: `kanban.max_in_progress`, the most cards running on a board at once, and `kanban.max_in_progress_per_profile`, the most any one bot runs at once [user-guide/features/kanban, the config table under "Scheduled parks wake on their deadline"]. Neither knows a leg's weight or the fuel, so they can't stand in for the lane check. As a backstop, the per-bot cap stops any one hand running three legs at once, and the dispatcher enforces it on every spawn, read live with no gateway restart. Set it as the bots' user on the default profile, where the host gateway reads its kanban keys:
+Hermes has two documented concurrency caps on the dispatcher: `kanban.max_in_progress`, the most cards running on a board at once, and `kanban.max_in_progress_per_profile`, the most any one bot runs at once [user-guide/features/kanban, the config table under "Concurrency, scheduling, and child promotion config"]. Neither knows a leg's weight or the fuel, so they can't stand in for the lane check. As a backstop, the per-bot cap stops any one hand running three legs at once, and the dispatcher enforces it on every spawn, read live with no gateway restart. Set it as the bots' user on the default profile, where the host gateway reads its kanban keys:
 
 ```sh
 hermes config set kanban.max_in_progress_per_profile 2
