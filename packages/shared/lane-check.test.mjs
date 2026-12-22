@@ -28,7 +28,7 @@ const crowded = [
   card("t_2", "designer", "[heavy] Leg 1 of 2: redraw the schedule board"),
   card("t_3", "builder", "Leg 3 of 5: check the build in the simulator", "running", "**Weight:** heavy"),
   card("t_4", "builder", "[heavy] Leg 2 of 3: capture the screens"),
-  card("t_5", "builder", "[heavy] Leg 1 of 1: fix the loop", "review"),
+  card("t_5", "builder", "[heavy] Leg 1 of 1: fix the loop", "review", "**Hand:** builder"),
   card("t_6", "navigator", "[light] Leg 1 of 3: map the gates"),
   card("t_7", "first-mate", "Run the schedules gate"),
   card("t_8", "designer", "[heavy] Leg 3 of 4: the error states", "done"),
@@ -126,6 +126,32 @@ test("a leg that draws in Paper is held while any live card holds Paper", () => 
   assert.deepEqual(weightOf(card("a", "x", "[light] [paper] draw")), { weight: "light", tagged: true });
   assert.match(decideLane("heavy", crowded.slice(2, 5), decide(reading(30), NOW), undefined, true).line, /3 of 2 heavy lanes in use/);
   assert.match(decideLane("light", [], decide(reading(90), NOW), undefined, true).line, /^HOLD · the five-hour window is at 90%/);
+});
+
+test("a designer's leg holds Paper through review, when the card has moved to the reviewer", () => {
+  const fuel = decide(reading(30), NOW);
+  const verdict = (status, body) =>
+    decideLane("heavy", [card("t_p", "reviewer", "[light] Leg 1 of 2: a board nobody marked", status, body)], fuel, undefined, true).verdict;
+  assert.equal(verdict("review", "**Hand:** designer"), "hold", "designer brief in review");
+  assert.equal(verdict("running", "**Hand:** designer"), "hold", "designer brief while the reviewer runs it");
+  assert.equal(verdict("review", ""), "hold", "no Hand line in review");
+});
+
+test("a card with no Hand line or Paper mark is let go only while a navigator, builder or scribe runs it", () => {
+  const fuel = decide(reading(30), NOW);
+  const verdict = (assignee, status, body = "") =>
+    decideLane("heavy", [card("t_p", assignee, "[light] a leg", status, body)], fuel, undefined, true).verdict;
+  for (const assignee of ["navigator", "builder", "scribe"]) {
+    assert.equal(verdict(assignee, "running"), "file", `${assignee} running`);
+    assert.equal(verdict(assignee, "review"), "hold", `${assignee} in review`);
+  }
+  for (const assignee of ["reviewer", "another", undefined]) {
+    assert.equal(verdict(assignee, "running"), "hold", `${assignee} running`);
+  }
+  for (const hand of ["navigator", "builder", "reviewer", "scribe"]) {
+    assert.equal(verdict("reviewer", "review", `**Hand:** ${hand}`), "file", `${hand} brief`);
+  }
+  assert.equal(verdict("designer", "running", "**Hand:** builder"), "hold", "assigned to the designer");
 });
 
 test("the script takes --paper anywhere among its flags", () => {
