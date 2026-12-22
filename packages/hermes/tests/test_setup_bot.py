@@ -375,6 +375,18 @@ class Writing(unittest.TestCase):
                 written = safe_load((self.home / "config.yaml").read_text(encoding="utf-8"))
                 self.assertNotIn("mcp_servers", written)
 
+    def test_the_first_mates_sheet_prints_the_fuel_watch_and_no_other_hands_does(self):
+        printed = self.run_setup(hand="first-mate")
+        at = printed.index("6. The fuel watch")
+        steps = printed[at:]
+        self.assertIn("plugin/fuel_watch.py watch --feed-file ~/.config/captain-phil/feed.log", steps)
+        self.assertIn('cron create "every 15m" --name captain-phil-fuel-watch', steps)
+        self.assertIn("--no-agent --script captain-phil-fuel-watch.sh", steps)
+        self.assertIn("mkdir -p ~/fuel", steps)
+        for hand in ("builder", "reviewer"):
+            with self.subTest(hand=hand):
+                self.assertNotIn("fuel watch", self.run_setup(hand=hand))
+
     def test_the_manifest_command_runs_and_lock_check_reads_it(self):
         root = Path(self.tmp.name) / "release"
         write_skill(root, "all-hands", "captain-phil-mode")

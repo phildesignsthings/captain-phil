@@ -12,15 +12,16 @@ Run `node <skill dir>/scripts/fuel-gate.mjs` with the terminal tool. When a skil
 
 ## Running the fuel meter
 
-The meter is `packages/shared/fuel-meter.mjs` in the suite's release checkout; the skills folder a bot reads doesn't carry it. On a hand bot's host it runs on a schedule as the bots' user, so the first mate only reads its file. Where the reading is stale or missing, run it with the terminal tool:
+The meter is `packages/shared/fuel-meter.mjs` in the suite's release checkout; the skills folder a bot reads doesn't carry it. It needs tmux and a Claude Code login on the same seat as the bots, because the usage screen it reads is Claude Code's. Neither the terminal tool nor the gateway's own jobs have that login: Hermes keeps credentials out of the tools' environment [user-guide/security, "Environment Variable Passthrough"], and the keychain is locked to a gateway that runs as a service. Run there, the meter stops at once with "isn't signed in to a plan in this shell" and writes nothing. Only the crew's tmux session, opened in the bots' user's logged-in account, has the login.
 
-```sh
-node <release checkout>/packages/shared/fuel-meter.mjs
-```
+So two things in the captain-phil plugin run it there, in a new window of that session, the way `claude_code` runs Claude Code:
 
-It needs tmux and a Claude Code login on the same seat as the bots, because the usage screen it reads is Claude Code's. It never answers a folder-trust question, and it stops with an error where one appears.
+- **The `fuel_read` tool**, when the check says the reading is stale or missing. It reads the usage screen; where that gives nothing, it sends one word to the cheapest model and reads the run's `rate_limit_event`, which costs a sliver of usage. Then it returns what `fuel_left` does, plus `fresh_read`: how the reading was taken, or why it failed. Never run the meter from the terminal tool.
+- **The fuel watch**, `hermes captain-phil fuel-watch`, on a schedule: a no-agent cron job on the default profile, every 15 minutes [user-guide/features/cron, "No-agent mode (script-only jobs)"]. `setup-bot first-mate` prints its script and its `cron create` line. Each run takes a fresh reading the same way. When the reading is still more than an hour old after that, it prints one 🚧 line saying how old it is and what the fuel check does on it (files, and on how many lanes, or holds, and why), and appends it to `--feed-file` too. A failed read leaves no run folder behind; the line carries the reason. It prints that line once per stale reading, so a meter that stays down posts once, not every 15 minutes. With the cron job's output delivered to the crew's feed, that one line is how the designer hears.
 
-A Claude Code run on that seat can keep the reading fresh between scheduled reads. Start it with the plugin's `claude_code` tool, never `claude -p` from the terminal (Running Claude Code in `captain-phil-mode`'s Hermes harness reference), and put `--output-format stream-json --verbose` in its `args`. Once `claude_code(action="wait")` returns, point the meter at the run's log, the path in the result's `log`: `node <release checkout>/packages/shared/fuel-meter.mjs --events <that run.log>`. The meter writes the run's `rate_limit_event` only when it's newer than the reading already in the file.
+Both need the meter's folder (`~/fuel`, or `CAPTAIN_PHIL_FUEL_CWD`) to exist and be trusted by Claude Code in that session: the meter never answers the trust question. Where the session is gone, both say so and name the fix, and the check runs on the last reading: the narrow road up to 6 hours, one lane in all past that, and the 85% holds still hold at any age.
+
+A Claude Code run on that seat also keeps the reading fresh between scheduled reads. Start it with the plugin's `claude_code` tool, never `claude -p` from the terminal (Running Claude Code in `captain-phil-mode`'s Hermes harness reference), and put `--output-format stream-json --verbose` in its `args`. Once `claude_code(action="wait")` returns, point the meter at the run's log, the path in the result's `log`: `node <release checkout>/packages/shared/fuel-meter.mjs --events <that run.log>`. The meter writes the run's `rate_limit_event` only when it's newer than the reading already in the file.
 
 ## Filing a card
 
@@ -46,7 +47,7 @@ The hand bots run with the `cronjob` toolset off, which `setup-bot` writes, so t
 
 ## Fuel questions
 
-The captain-phil plugin's `fuel_left` tool reads the same file and returns each window's percent used and left, its reset and the reading's age in minutes. On a seat with no five-hour window, `session` is `null` and a `note` says so.
+The captain-phil plugin's `fuel_left` tool reads the same file and returns each window's percent used and left, its reset and the reading's age in minutes. On a seat with no five-hour window, `session` is `null` and a `note` says so. Where the reading is old, `fuel_read` takes a fresh one first and returns the same answer.
 
 ## Measuring the crew
 
