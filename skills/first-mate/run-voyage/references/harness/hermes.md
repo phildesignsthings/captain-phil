@@ -41,13 +41,13 @@ A gateway agent that files a card from a chat is subscribed to that card's compl
 
 ## Counting the lanes
 
-Every gate has its own first mate card, and the lanes belong to the whole board, so the count reads every card on it, not the gate's own legs. Tag each leg's weight at the start of its `kanban_create` title, `[heavy] Leg 2 of 4: draw the empty states`, beside the brief's **Weight:** line: a title is what every list shows. Then, before filing a leg or waking a held one, pipe the board into the lane check:
+Every gate has its own first mate card, and the lanes belong to the whole board, so the count reads every card on it, not the gate's own legs. Tag each leg's weight at the start of its `kanban_create` title, with `[paper]` right after it where the leg draws in Paper, `[heavy] [paper] Leg 2 of 4: draw the empty states`, beside the brief's **Weight:** and **Paper:** lines: a title is what every list shows. Then, before filing a leg or waking a held one, pipe the board into the lane check. The examples are for that Paper leg; leave `--paper` off a leg that doesn't draw in Paper:
 
-- **From a chat**, where the first mate has the CLI: `hermes kanban list --json | node <skill dir>/scripts/lane-check.mjs --weight heavy`.
+- **From a chat**, where the first mate has the CLI: `hermes kanban list --json | node <skill dir>/scripts/lane-check.mjs --weight heavy --paper`.
 - **From a dispatched card**, the usual case on a crew's board: the worker gets no `kanban_list` tool (seen on Hermes 1.0.5, though the docs still say `kanban_list` is available through the same toolset [user-guide/features/kanban, "How workers interact with the board"]), and `hermes kanban list` refuses inside a worker because it updates the board as it lists (Hermes 1.0.5). Read the board's database read-only instead; the dispatcher sets `HERMES_KANBAN_DB` in every worker [user-guide/features/kanban-worker-lanes, "2. A spawn mechanism"]:
 
 ```sh
-sqlite3 -readonly "$HERMES_KANBAN_DB" "select json_group_array(json_object('id', id, 'title', title, 'body', body, 'assignee', assignee, 'status', status)) from tasks where status in ('running', 'review')" | node <skill dir>/scripts/lane-check.mjs --weight heavy
+sqlite3 -readonly "$HERMES_KANBAN_DB" "select json_group_array(json_object('id', id, 'title', title, 'body', body, 'assignee', assignee, 'status', status)) from tasks where status in ('running', 'review')" | node <skill dir>/scripts/lane-check.mjs --weight heavy --paper
 ```
 
 The query prints `[]` for an empty board, so a read that fails prints nothing and the check holds the leg. Where the first mate's bot isn't named `first-mate`, pass `--first-mate <its name>` so its own cards hold no lane.

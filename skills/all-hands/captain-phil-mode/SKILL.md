@@ -35,6 +35,7 @@ A design call loads `design-process`; anything that animates loads `motion`.
 
 ## Hard rules
 
+- **Take a slot before a heavy step:** a full test suite run, a recorded check run, or a map or screen shot sweep. Run `scripts/heavy-slot.mjs take <card>` from this skill's folder with node, with `--wait` under your shell's time limit, and again while it exits 1. Run `release <card>` after, even when the run failed. Where there is no card, name the job. Writing code needs no slot.
 - **Run the matching checklist every time you take its action,** for the rest of the session, and skip only the steps whose condition is false. Skipping a step is a failure even when the work is right.
 - **The bar never bends.** A `[bar]` rule in the default taste holds whatever the designer's overrides or a product's design file say. Overrides change `[style]` rules only.
 - **In a design review, the merged taste outranks the copy a spec wrote.**
