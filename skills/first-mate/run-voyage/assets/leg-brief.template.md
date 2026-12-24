@@ -1,7 +1,8 @@
-# Leg <n> of <total>: <title>
+# [<heavy or light>] <[paper] where the leg draws in Paper, else nothing> Leg <n> of <total>: <title>
 
 **Hand:** <the hand that takes it: navigator, designer, builder, reviewer or scribe>
 **Weight:** <heavy (drawing in Paper, a build that runs the dev server, a long review) or light (a line of docs, a quick check, a small fix)>
+**Paper:** <yes or no>
 **Review:** <the hand that reviews the work and the test plan it reviews against, or "none" and why>
 
 ## Goal

@@ -13,11 +13,15 @@
 //   - A window turns over two minutes after its reset, and from then reads 0%. The two minutes let
 //     the seat's own count catch up, so a card never goes out on the old window.
 //   - A seat with no five-hour window (session null) is judged on the week alone.
-//   - A reading older than 30 minutes, one dated more than 2 minutes ahead of the clock, a missing
-//     file or a malformed one holds the card, with no resume time, until the meter runs again.
+//   - A reading older than 30 minutes is stale. Up to 6 hours old it is still the fallback: the
+//     rules above run on it, the line says it's stale, and a filed card gets the narrow road.
+//   - Past 6 hours the rules still run on it, but the road is one lane in all, heavy or light, so a
+//     meter that stopped reading slows the voyage to one leg rather than stopping it.
+//   - A reading dated more than 2 minutes ahead of the clock, a missing file or a malformed one
+//     holds the card, with no resume time, until the meter runs again.
 //   - A filed card also gets the road's width: 2 heavy lanes and 4 light ones, narrowed to 1 and 2
-//     at 60% of the five-hour window, or when the window's percent used runs more than 15 points
-//     ahead of the percent of its five hours gone.
+//     at 60% of the five-hour window, when the window's percent used runs more than 15 points
+//     ahead of the percent of its five hours gone, or when the reading is stale.
 //
 // The 2-minute limit and the clock come from fuel-clock.mjs, which the meter reads too, so a
 // reading held here as future-dated is one the meter replaces. CAPTAIN_PHIL_FUEL_NOW, an ISO time,
@@ -33,11 +37,12 @@ import { MAX_AHEAD_MINUTES, tooFarAhead, fuelNow } from "./fuel-clock.mjs";
 export const HOLD_AT = 85;
 export const WEEK_RESERVE = 15;
 export const MAX_AGE_MINUTES = 30;
+export const FALLBACK_MAX_AGE_MINUTES = 6 * 60;
 export const RESUME_AFTER_MINUTES = 2;
 const RESUME_AFTER_MS = RESUME_AFTER_MINUTES * 60_000;
 export const NARROW_AT = 60;
 export const PACE_SLACK = 15;
-export const LANES = { open: { heavy: 2, light: 4 }, narrow: { heavy: 1, light: 2 } };
+export const LANES = { open: { heavy: 2, light: 4 }, narrow: { heavy: 1, light: 2 }, single: { heavy: 1, light: 1, total: 1 } };
 const WINDOW_MS = 5 * 60 * 60_000;
 
 export function fuelPath(env = process.env, home = homedir()) {
@@ -87,19 +92,30 @@ export function decide(reading, now = new Date()) {
     return hold(`the fuel reading is malformed (${error.message}); run the meter again`);
   }
   if (tooFarAhead(readAt, t)) return hold(`the fuel reading is dated ${minutes(-age)} ahead of the clock, more than the ${MAX_AHEAD_MINUTES} minutes allowed; check the clock and run the meter again`);
-  if (age > MAX_AGE_MINUTES) return hold(`the fuel reading is ${minutes(age)} old, past the ${MAX_AGE_MINUTES}-minute limit; run the meter again`);
-
+  // A stale reading still decides, so a meter that can't read doesn't stop the voyage, but it
+  // says so on every line and keeps the road narrow until a fresh reading comes in. Past 6 hours
+  // the road is one lane in all, and a held card's line never says so.
   const held = [];
   if (session && session.used >= HOLD_AT) held.push({ why: `the five-hour window is at ${session.used}%, at or past the ${HOLD_AT}% line`, at: session.resets });
   if (week.used >= 100 - WEEK_RESERVE) held.push({ why: `the week is at ${week.used}%, inside the ${WEEK_RESERVE}% kept for the designer`, at: week.resets });
+  const tooOld = age > FALLBACK_MAX_AGE_MINUTES;
+  const stale = tooOld
+    ? `stale reading ${minutes(age)} old, past the ${FALLBACK_MAX_AGE_MINUTES / 60}-hour fallback${held.length ? "" : ", so one lane in all"}; run the meter again`
+    : age > MAX_AGE_MINUTES
+      ? `stale reading ${minutes(age)} old, past the ${MAX_AGE_MINUTES}-minute limit, used as the fallback for up to ${FALLBACK_MAX_AGE_MINUTES / 60} hours; run the meter again`
+      : null;
+
   if (held.length) {
     const times = held.map((h) => h.at);
     const resumes = times.includes(null) ? null : new Date(Math.max(...times) + RESUME_AFTER_MS).toISOString();
-    return hold(held.map((h) => h.why).join(", and "), resumes);
+    return { ...hold([held.map((h) => h.why).join(", and "), stale].filter(Boolean).join("; "), resumes), stale: Boolean(stale) };
   }
   const five = session ? `five-hour window at ${session.used}%` : "no five-hour window on this seat";
-  const fresh = Math.round(age * 10) < 0 ? `reading dated ${minutes(-age)} ahead of the clock` : `reading ${minutes(Math.max(age, 0))} old`;
-  return { verdict: "file", reason: `${five}, week at ${week.used}%, ${fresh}`, resumes_at: null, road: road(session, t) };
+  const fresh = stale ?? (Math.round(age * 10) < 0 ? `reading dated ${minutes(-age)} ahead of the clock` : `reading ${minutes(Math.max(age, 0))} old`);
+  const width = tooOld
+    ? { ...LANES.single, why: `no reading in ${FALLBACK_MAX_AGE_MINUTES / 60} hours` }
+    : stale ? { ...LANES.narrow, why: "stale reading" } : road(session, t);
+  return { verdict: "file", reason: `${five}, week at ${week.used}%, ${fresh}`, resumes_at: null, road: width, stale: Boolean(stale) };
 }
 
 // How wide the road is: how many heavy and light legs may run at once. Narrow at 60% of the
@@ -114,7 +130,9 @@ export function road(session, t) {
   return { ...LANES.open, why: gone === null ? "no reset time to pace against" : `on pace${pace}` };
 }
 
-const lanesLine = (r) => `road: ${r.heavy} heavy ${r.heavy === 1 ? "lane" : "lanes"}, ${r.light} light (${r.why})`;
+export const lanesLine = (r) => r.total
+  ? `road: ${r.total} ${r.total === 1 ? "lane" : "lanes"} in all, heavy or light (${r.why})`
+  : `road: ${r.heavy} heavy ${r.heavy === 1 ? "lane" : "lanes"}, ${r.light} light (${r.why})`;
 
 export function check(path, now = new Date()) {
   let text;

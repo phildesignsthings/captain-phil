@@ -7,11 +7,14 @@
 //   fuel-meter.mjs --from-pane <capture.txt> [--out <file>]
 //   fuel-meter.mjs --events <stream.jsonl | -> [--out <file>]
 //
-// The usage screen, between runs. It opens the harness in a private tmux server, closes any
-// one-time notice with Escape, types `/usage`, captures the pane once the screen has drawn, and
-// kills the server. It never answers a question that changes anything: a folder-trust prompt ends
-// the read with an error. `--from-pane` reads a saved capture instead, for tests and for checking a
-// screen by hand.
+// The usage screen, between runs. It first asks the harness whether it's signed in (`auth status
+// --json`) and stops with an error where it says no, since a signed-out harness draws a Usage tab
+// with no plan usage on it. Then it opens the harness in a private tmux server, closes any
+// one-time notice with Escape, types `/usage`, steps right through the settings panel's tabs until
+// the Usage tab is the one showing, captures the pane once the screen has drawn, and kills the
+// server. It never answers a question that changes anything: a folder-trust prompt ends the read
+// with an error. `--from-pane` reads a saved capture instead, for tests and for checking a screen
+// by hand.
 //
 // A run's rate_limit_event, live. Every `claude -p --output-format stream-json` run prints one or
 // more `rate_limit_event` lines, each with the seat's windows as fractions used. `--events <file>`
@@ -30,7 +33,9 @@
 // `session` is the five-hour window. It is null when the screen has no "Current session" block, or
 // the event no `five_hour` window, which is how a plan with no five-hour window shows; a window
 // that's there but can't be read is an error. `week` is "Current week (all models)", or the event's
-// `seven_day`; a per-model week is never read in its place.
+// `seven_day`; a per-model week is never read in its place. Either screen heading may carry a " · "
+// suffix, as a usage promotion adds. A line that starts with a window's name but isn't that heading
+// is an error, never a missing window.
 //
 // A reading replaces the file only when it is newer than the one there. A file that's missing,
 // unreadable or dated more than two minutes ahead of the clock is always replaced. The limit and
@@ -130,10 +135,13 @@ function block(lines, heading) {
 }
 
 // One window's block: its percent used and its reset. A missing block is null where the window is
-// optional, and an error where it's required. A block that's there but unreadable is always an
-// error, so a changed screen never reads as a missing window.
+// optional, and an error where it's required. A heading or block that's there but unreadable is
+// always an error, so a changed screen never reads as a missing window.
 function usageWindow(lines, label, { required, now }) {
-  const body = block(lines, new RegExp(`^${label.replace(/[()]/g, "\\$&")}$`));
+  const heading = new RegExp(`^${label.replace(/[()]/g, "\\$&")}(?: · .*)?$`);
+  const odd = lines.map((l) => l.trim()).find((l) => l.startsWith(label) && !heading.test(l));
+  if (odd) throw new Error(`The usage screen has a "${label}" heading this meter can't read: "${odd}"`);
+  const body = block(lines, heading);
   if (!body) {
     if (required) throw new Error(`The usage screen has no "${label}" block`);
     return null;
@@ -254,12 +262,67 @@ function readCurrent(path) {
 
 const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
+// The settings panel `/usage` opens has a row of tabs, the one showing drawn with a background or
+// in reverse. From one line of a capture taken with its escapes kept, the tab names in order and
+// the one that's selected; null when the line isn't that row. The selected tab is null when the
+// row carries no highlight the meter can see.
+export function tabRow(line) {
+  const plain = line.replace(/\x1b\[[0-9;]*m/g, "");
+  const names = plain.trim().split(/\s+/);
+  if (!names.includes("Usage") || !names.includes("Status") || names.length > 8 || !names.every((n) => /^[A-Z][a-z]+$/.test(n))) return null;
+  let lit = false;
+  let reversed = false;
+  let selected = null;
+  for (const part of line.split(/(\x1b\[[0-9;]*m)/)) {
+    const sgr = /^\x1b\[([0-9;]*)m$/.exec(part);
+    if (!sgr) {
+      const name = names.find((n) => new RegExp(`(^|\\s)${n}(\\s|$)`).test(part));
+      if (name && (lit || reversed) && part.trim() === name) selected = name;
+      continue;
+    }
+    const codes = sgr[1] === "" ? [0] : sgr[1].split(";").map(Number);
+    for (let i = 0; i < codes.length; i++) {
+      const c = codes[i];
+      if (c === 0) lit = reversed = false;
+      else if (c === 7) reversed = true;
+      else if (c === 27) reversed = false;
+      else if (c === 49) lit = false;
+      else if ((c >= 40 && c <= 47) || (c >= 100 && c <= 107)) lit = true;
+      else if (c === 48) {
+        lit = true;
+        i += codes[i + 1] === 5 ? 2 : codes[i + 1] === 2 ? 4 : 0;
+      } else if (c === 38) i += codes[i + 1] === 5 ? 2 : codes[i + 1] === 2 ? 4 : 0;
+    }
+  }
+  return { tabs: names, selected };
+}
+
+// Whether the harness is signed in, from `<harness> auth status --json`. False only when it
+// answers and says no; a harness that can't answer is left to the screen.
+export function signedIn(harness, { cwd = process.cwd(), env = process.env } = {}) {
+  const got = spawnSync(harness, ["auth", "status", "--json"], { cwd, env, encoding: "utf8", timeout: 20_000 });
+  try {
+    const status = JSON.parse(got.stdout.slice(got.stdout.indexOf("{")));
+    return status.loggedIn !== false;
+  } catch {
+    return true;
+  }
+}
+
+const NOT_SIGNED_IN = "Claude Code isn't signed in to a plan in this shell, so its Usage tab shows only the session's cost and no plan usage. Run the meter where the seat's login is: the session that holds its keychain login, or a shell with CLAUDE_CODE_OAUTH_TOKEN set. A shell a bot's tool opens may carry neither";
+
+// How long the Usage tab may sit drawn with no plan usage before the meter calls it signed out,
+// and how long a tab it can't tell apart sits before the meter steps to the next one.
+const NO_PLAN_MS = 8_000;
+const UNLIT_MS = 3_000;
+
 // Opens the harness in a tmux server of its own and returns the usage screen's text.
 export function capturePane({ harness = "claude", cwd = process.cwd(), timeoutMs = 45_000 } = {}) {
   if (spawnSync("tmux", ["-V"]).status !== 0) throw new Error("tmux isn't installed, and the meter reads the usage screen through it");
+  if (!signedIn(harness, { cwd })) throw new Error(NOT_SIGNED_IN);
   const socket = `captain-phil-fuel-${process.pid}`;
   const tmux = (...args) => spawnSync("tmux", ["-L", socket, ...args], { encoding: "utf8" });
-  const pane = () => tmux("capture-pane", "-p", "-J", "-t", "meter").stdout ?? "";
+  const pane = (...flags) => tmux("capture-pane", "-p", "-J", ...flags, "-t", "meter").stdout ?? "";
   const until = (done, what) => {
     const end = Date.now() + timeoutMs;
     while (Date.now() < end) {
@@ -290,15 +353,37 @@ export function capturePane({ harness = "claude", cwd = process.cwd(), timeoutMs
     tmux("send-keys", "-t", "meter", "-l", "/usage");
     sleep(800);
     tmux("send-keys", "-t", "meter", "Enter");
-    // The screen draws in pieces, so it counts as drawn once two captures in a row match.
+    // The screen draws in pieces, so it counts as drawn once two captures in a row match. The
+    // panel can open on another tab, so the meter steps right until the Usage tab is the one
+    // showing. A Usage tab that stays drawn with no plan usage is a harness that isn't signed in.
+    const end = Date.now() + timeoutMs;
     let last = null;
-    const { text } = until((t) => {
-      const drawn = /Current week \(all models\)/.test(t) && /%\s+used/.test(t) && t === last;
-      last = t;
-      return drawn;
-    }, "the usage screen");
-    tmux("send-keys", "-t", "meter", "Escape");
-    return text;
+    let steps = 0;
+    let bareSince = null;
+    while (Date.now() < end) {
+      const text = pane();
+      const drawn = text === last;
+      last = text;
+      if (drawn && /Current week \(all models\)/.test(text) && /%\s+used/.test(text)) {
+        tmux("send-keys", "-t", "meter", "Escape");
+        return text;
+      }
+      const row = drawn ? pane("-e").split("\n").map(tabRow).find(Boolean) : null;
+      // With no highlight to read, a tab that has sat still a few seconds without the week is
+      // taken as the wrong one too, so the meter steps through them all before it gives up.
+      const lost = row && !row.selected && bareSince !== null && Date.now() - bareSince >= UNLIT_MS;
+      if (row && ((row.selected && row.selected !== "Usage") || lost)) {
+        if (++steps > row.tabs.length) throw new Error(`Stepped through every tab of the settings panel and never reached the plan usage. Last screen:\n${text}`);
+        tmux("send-keys", "-t", "meter", "Right");
+        bareSince = null;
+        last = null;
+      } else if (row) {
+        bareSince ??= Date.now();
+        if (row.selected && Date.now() - bareSince >= NO_PLAN_MS) throw new Error(`${NOT_SIGNED_IN}. Last screen:\n${text}`);
+      }
+      sleep(250);
+    }
+    throw new Error(`Timed out after ${timeoutMs / 1000}s waiting for the usage screen. Last screen:\n${pane()}`);
   } finally {
     tmux("kill-server");
     if (socketPath) rmSync(socketPath, { force: true });

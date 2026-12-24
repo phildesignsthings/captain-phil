@@ -20,6 +20,8 @@ node <suite checkout>/packages/shared/fuel-meter.mjs
 
 It starts `claude` in the folder it's run from, or in `--cwd <dir>`. It never answers a folder-trust question: where one appears it stops, and you open `claude` in that folder once yourself and trust it. A run takes a few seconds and spends no tokens, since `/usage` sends no prompt.
 
+`claude` must be signed in to the seat's plan in the shell that runs the meter. The meter asks `claude auth status` first and stops where it says no, and it stops too where the Usage tab stays drawn with no plan usage on it, which is how a signed-out `claude` draws it. Where the settings panel opens on another tab, the meter steps right to Usage itself.
+
 ### Feeding it a run's stream
 
 A `claude -p` run started with `--output-format stream-json --verbose` prints a `rate_limit_event` with the seat's windows, so a run keeps the reading fresh for free. Pipe the run through the meter, which writes each event as it arrives:
@@ -32,7 +34,7 @@ Or read a finished run's log with `--events run.jsonl`. Either way the file take
 
 ## Filing a card
 
-A card is one subagent per leg, started with the Agent tool. Its prompt is the leg's brief, whole, plus one line naming the hand's driver to load, `<hand>-mode`. Run it in the foreground and wait for its result before the next fuel read; in Claude Code that wait keeps the road to one lane, whatever width the check allows. A subagent starts in a fresh context and can't see this chat, so the brief carries everything it needs.
+A card is one subagent per leg, started with the Agent tool. Its prompt is the leg's brief, whole, plus one line naming the hand's driver to load, `<hand>-mode`. Run it in the foreground and wait for its result before the next fuel read; in Claude Code that wait keeps the road to one lane, whatever width the check allows. A session has no shared board, so it skips the lane check, and the first mate keeps the one-Paper-leg rule among its own legs. A subagent starts in a fresh context and can't see this chat, so the brief carries everything it needs.
 
 Where the brief's Review line names a reviewer, the review lane runs by hand in the same leg. When the hand's subagent returns, start a reviewer subagent with the brief, the hand's result and one line naming the reviewer's driver to load, as for any hand. On a pass the leg is done. On a fail, start the hand's subagent again with the brief and the reviewer's findings, then the reviewer again. After the third failed round, stop the voyage for the designer.
 

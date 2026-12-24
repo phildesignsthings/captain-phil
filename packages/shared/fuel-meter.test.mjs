@@ -7,7 +7,7 @@ import { join, dirname } from "node:path";
 import { tmpdir } from "node:os";
 import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { parseUsage, parseReset, reading, eventReading, streamReading, isNewer } from "./fuel-meter.mjs";
+import { parseUsage, parseReset, reading, eventReading, streamReading, isNewer, tabRow } from "./fuel-meter.mjs";
 import { decide } from "../../skills/first-mate/run-voyage/scripts/fuel-gate.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -19,6 +19,11 @@ const WEEK_ONLY = join(HERE, "fixtures", "usage-week-only.txt");
 // The same screen with a five-hour block added in the week block's shape. No seat that shows one
 // has been captured yet.
 const WITH_SESSION = join(HERE, "fixtures", "usage-session.txt");
+// A real capture of the Usage tab from a harness that wasn't signed in (Claude Code 2.1.351): the
+// session's cost and the plugin footprint, and no plan usage. The plugin's name is a stand-in.
+const SIGNED_OUT = join(HERE, "fixtures", "usage-signed-out.txt");
+// The screen during a usage promotion, which adds a suffix to the window headings.
+const PROMO = join(HERE, "fixtures", "usage-promo.txt");
 const screen = (file) => readFileSync(file, "utf8");
 
 // 23:23 on Dec 15 in Chicago, when the real capture was made.
@@ -65,6 +70,28 @@ test("a screen with no week block is an error", () => {
 test("a per-model week block is never read as the whole week", () => {
   const fableOnly = screen(WEEK_ONLY).replace("Current week (all models)", "Current week (Opus)");
   assert.throws(() => parseUsage(fableOnly, CAPTURED), /Current week \(all models\)/);
+});
+
+// 09:22 on Dec 22 in Chicago.
+const PROMOTED = new Date("2026-12-22T15:22:00Z");
+
+test("headings with a suffix read as their windows", () => {
+  assert.deepEqual(parseUsage(screen(PROMO), PROMOTED), {
+    session: { used_percent: 11, resets_at: "2026-12-22T18:40:00.000Z" },
+    week: { used_percent: 9, resets_at: "2026-12-25T04:00:00.000Z" },
+  });
+});
+
+test("a five-hour heading that can't be read is an error, never a missing window", () => {
+  const broken = screen(PROMO).replace("Current session · 2x", "Current session (2x)");
+  assert.throws(() => parseUsage(broken, PROMOTED), /Current session/);
+});
+
+test("a per-model week with a suffix is never read as the whole week", () => {
+  const perModel = screen(PROMO).replace("Current week (Fable)", "Current week (Fable) · 2x");
+  assert.equal(parseUsage(perModel, PROMOTED).week.used_percent, 9);
+  const fableOnly = perModel.replace("Current week (all models)", "Current week (Opus)");
+  assert.throws(() => parseUsage(fableOnly, PROMOTED), /no "Current week \(all models\)" block/);
 });
 
 // ── Reset times ─────────────────────────────────────────────────────────────
@@ -394,9 +421,10 @@ test("the check reads a file written from an event", () => {
 
 // ── Reading a live pane ─────────────────────────────────────────────────────
 
-function fakeHarness(dir, mode) {
+function fakeHarness(dir, mode, env = {}) {
   const bin = join(dir, "harness");
-  writeFileSync(bin, `#!/bin/sh\nFAKE_SCREEN='${WITH_SESSION}' FAKE_MODE='${mode}' exec '${process.execPath}' '${FAKE}'\n`);
+  const vars = Object.entries({ FAKE_SCREEN: WITH_SESSION, FAKE_MODE: mode, ...env }).map(([k, v]) => `${k}='${v}'`).join(" ");
+  writeFileSync(bin, `#!/bin/sh\n${vars} exec '${process.execPath}' '${FAKE}' "$@"\n`);
   chmodSync(bin, 0o755);
   return bin;
 }
@@ -436,6 +464,59 @@ test("a live pane asking to trust the folder is never answered, and nothing is w
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+// The settings panel's tab row as Claude Code 2.1.351 drew it on the Usage tab, escapes kept.
+const REAL_ROW = "  \x1b[1mSettings  \x1b[0mStatus   Config  \x1b[1m\x1b[38;5;16m\x1b[48;5;153m Usage \x1b[0m  Stats";
+
+test("the tab row names the tab showing by its background or reverse video", () => {
+  assert.deepEqual(tabRow(REAL_ROW), { tabs: ["Settings", "Status", "Config", "Usage", "Stats"], selected: "Usage" });
+  assert.equal(tabRow("  Settings \x1b[48;5;153m Status \x1b[0m  Config   Usage   Stats").selected, "Status");
+  assert.equal(tabRow("  Settings  Status  \x1b[7m Config \x1b[27m  Usage   Stats").selected, "Config");
+  assert.equal(tabRow("  Settings  Status   Config   Usage   Stats").selected, null);
+  assert.equal(tabRow("  Current week (all models)"), null);
+  assert.equal(tabRow("  Usage:                  0 input, 0 output"), null);
+});
+
+const livePane = (env) => {
+  const dir = scratch();
+  const out = join(dir, "fuel.json");
+  const started = Date.now();
+  const got = run(METER, ["--harness", fakeHarness(dir, "notice", env), "--cwd", dir, "--out", out]);
+  const result = { got, took: Date.now() - started, written: existsSync(out) ? JSON.parse(readFileSync(out, "utf8")) : null };
+  rmSync(dir, { recursive: true, force: true });
+  return result;
+};
+
+test("a panel that opens on the Status tab is stepped right to Usage, and the reading written", { skip: !hasTmux && "tmux isn't installed" }, () => {
+  const { got, written } = livePane({ FAKE_TAB: "Status" });
+  assert.equal(got.status, 0, got.stderr);
+  assert.equal(written.week.used_percent, 40);
+  assert.equal(leftBehind(got.pid), false);
+});
+
+test("a tab row with no highlight is stepped through until the plan usage shows", { skip: !hasTmux && "tmux isn't installed" }, () => {
+  const { got, written } = livePane({ FAKE_TAB: "Status", FAKE_LIT: "0" });
+  assert.equal(got.status, 0, got.stderr);
+  assert.equal(written.session.used_percent, 86);
+});
+
+test("a harness that says it isn't signed in stops the meter before it opens, and nothing is written", { skip: !hasTmux && "tmux isn't installed" }, () => {
+  const { got, written, took } = livePane({ FAKE_AUTH: "out" });
+  assert.equal(got.status, 1);
+  assert.match(got.stderr, /isn't signed in to a plan in this shell/);
+  assert.equal(written, null);
+  assert.ok(took < 10_000, `took ${took}ms`);
+});
+
+test("a Usage tab with no plan usage on it, as a signed-out harness draws it, fails well before the timeout", { skip: !hasTmux && "tmux isn't installed" }, () => {
+  const { got, written, took } = livePane({ FAKE_TAB: "Usage", FAKE_SCREEN: SIGNED_OUT });
+  assert.equal(got.status, 1);
+  assert.match(got.stderr, /isn't signed in to a plan in this shell/);
+  assert.match(got.stderr, /Estimated cost/);
+  assert.equal(written, null);
+  assert.ok(took < 30_000, `took ${took}ms`);
+  assert.equal(leftBehind(got.pid), false);
 });
 
 // ── The check before a card ─────────────────────────────────────────────────
@@ -512,9 +593,11 @@ test("the age limits compare the reading's real age, not the age rounded to a mi
   assert.equal(ahead.verdict, "hold");
   assert.match(ahead.reason, /2\.4 minutes ahead of the clock/);
   const old = decide(fuel(10, 10, { read_at: at(-30.4) }), NOW);
-  assert.equal(old.verdict, "hold");
-  assert.match(old.reason, /30\.4 minutes old/);
-  assert.equal(decide(fuel(10, 10, { read_at: at(-30) }), NOW).verdict, "file");
+  assert.equal(old.stale, true);
+  assert.match(old.reason, /stale reading 30\.4 minutes old/);
+  assert.equal(decide(fuel(10, 10, { read_at: at(-30) }), NOW).stale, false);
+  assert.equal(decide(fuel(10, 10, { read_at: at(-360.4) }), NOW).road.total, 1);
+  assert.equal(decide(fuel(10, 10, { read_at: at(-360) }), NOW).road.total, undefined);
 });
 
 test("a reading slightly ahead of the clock says how far ahead it is", () => {
@@ -556,11 +639,54 @@ test("a seat with no five-hour window, or no reset time, keeps the road open", (
   assert.match(decide(fuel(10, 10, { session: { used_percent: 10, resets_at: null } }), NOW).road.why, /no reset time/);
 });
 
-test("a reading older than 30 minutes holds the card until the meter runs again", () => {
-  const got = decide(fuel(10, 10, { read_at: at(-40) }), NOW);
+test("a reading 30 minutes to 6 hours old is the fallback: it files on the narrow road and says it's stale", () => {
+  // The night the meter stuck: the last reading was 90 minutes old, at 9% and 30%.
+  const got = decide(fuel(9, 30, { read_at: at(-90) }), NOW);
+  assert.equal(got.verdict, "file");
+  assert.equal(got.stale, true);
+  assert.match(got.reason, /^five-hour window at 9%, week at 30%, stale reading 90 minutes old, past the 30-minute limit, used as the fallback for up to 6 hours; run the meter again$/);
+  assert.deepEqual(got.road, { heavy: 1, light: 2, why: "stale reading" });
+});
+
+test("a stale reading past a line still holds, and says it's stale", () => {
+  const got = decide(fuel(86, 30, { read_at: at(-90) }), NOW);
   assert.equal(got.verdict, "hold");
-  assert.equal(got.resumes_at, null);
-  assert.match(got.reason, /40 minutes old/);
+  assert.equal(got.resumes_at, resumes(SESSION_RESET));
+  assert.match(got.reason, /five-hour window is at 86%.*; stale reading 90 minutes old/);
+});
+
+test("a stale reading whose window has turned over reads that window as 0%", () => {
+  const turned = fuel(86, 30, { read_at: at(-5 * 60), session: { used_percent: 86, resets_at: at(-10) } });
+  assert.equal(decide(turned, NOW).verdict, "file");
+});
+
+test("a reading older than 6 hours still files, on one lane in all, rather than stopping the voyage", () => {
+  // The evening the meter stopped: the last reading was over 4 hours old and still aging.
+  const got = decide(fuel(10, 10, { read_at: at(-7 * 60) }), NOW);
+  assert.equal(got.verdict, "file");
+  assert.equal(got.stale, true);
+  assert.match(got.reason, /stale reading 420 minutes old, past the 6-hour fallback, so one lane in all; run the meter again$/);
+  assert.deepEqual(got.road, { heavy: 1, light: 1, total: 1, why: "no reading in 6 hours" });
+});
+
+test("a reading older than 6 hours past a line still holds", () => {
+  const got = decide(fuel(10, 90, { read_at: at(-7 * 60) }), NOW);
+  assert.equal(got.verdict, "hold");
+  assert.match(got.reason, /the week is at 90%.*; stale reading 420 minutes old, past the 6-hour fallback; run the meter again$/);
+  assert.doesNotMatch(got.reason, /lane/, "a held card's line never names a road");
+});
+
+test("the check prints one lane in all for a reading past 6 hours", () => {
+  const dir = scratch();
+  try {
+    const file = join(dir, "fuel.json");
+    writeFileSync(file, JSON.stringify(fuel(10, 10, { read_at: at(-7 * 60) })));
+    const got = run(GATE, ["--fuel", file], CLOCK);
+    assert.equal(got.status, 0, got.stderr);
+    assert.match(got.stdout, /^FILE · .* · road: 1 lane in all, heavy or light \(no reading in 6 hours\)$/m);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("a malformed reading holds the card", () => {
@@ -594,8 +720,9 @@ test("the check runs on the clock CAPTAIN_PHIL_FUEL_NOW names, and refuses one t
     const file = join(dir, "fuel.json");
     writeFileSync(file, JSON.stringify(fuel(86, 40)));
     const later = run(GATE, ["--fuel", file], { CAPTAIN_PHIL_FUEL_NOW: at(3.5 * 60 + 2) });
-    assert.equal(later.status, 1, later.stderr);
-    assert.match(later.stdout, /^HOLD · the fuel reading is 217 minutes old/);
+    assert.equal(later.status, 0, later.stderr);
+    assert.match(later.stdout, /^FILE · five-hour window at 0%, week at 40%, stale reading 217 minutes old/);
+    assert.match(later.stdout, /road: 1 heavy lane, 2 light \(stale reading\)$/m);
     const bad = run(GATE, ["--fuel", file], { CAPTAIN_PHIL_FUEL_NOW: "tonight" });
     assert.equal(bad.status, 2);
     assert.match(bad.stderr, /CAPTAIN_PHIL_FUEL_NOW/);

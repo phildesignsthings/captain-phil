@@ -254,6 +254,102 @@ class BareClaude(unittest.TestCase):
             with self.subTest(tool=tool):
                 self.assertIsNone(hook.pre_tool_call(tool, args, "t1"))
 
+    def assert_passes(self, commands):
+        for command in commands:
+            with self.subTest(command=command):
+                self.assertFalse(hook.bare_claude("terminal", {"command": command}))
+
+    def test_a_run_behind_xargs_with_a_replace_string_or_other_valued_flag_is_blocked(self):
+        self.assert_blocked((
+            "ls | xargs -I {} claude -p {}",
+            "ls | xargs -I{} claude -p {}",
+            "find . -print0 | xargs -0 -I {} claude -p {}",
+            "ls | xargs -t -r -I % claude --print %",
+            "ls | xargs -J % claude -p %",
+            "ls | xargs -n 1 -P 4 claude -p",
+            "ls | xargs -L 1 claude -p",
+            "ls | xargs -d '\\n' -I {} claude -p {}",
+            "ls | xargs -d ' ' -I {} claude -p {}",
+            "ls | xargs -E END claude -p",
+            "xargs -a list.txt -I {} claude -p {}",
+            "ls | xargs --replace={} claude -p {}",
+            "ls | xargs --null --max-procs 4 --max-args 1 claude -p",
+            "xargs --arg-file list.txt --process-slot-var SLOT claude -p",
+            "ls | xargs -I {} bash -c 'claude -p {}'",
+        ))
+
+    def test_a_heredoc_word_in_quotes_a_comment_or_arithmetic_opens_no_heredoc(self):
+        self.assert_blocked((
+            'echo "<<EOF"\nclaude -p hi',
+            "echo '<<EOF'\nclaude -p hi",
+            'echo "a\n<<EOF\n"\nclaude -p hi',
+            "ls # see <<EOF\nclaude -p hi",
+            "echo $((1<<n))\nclaude -p hi",
+            "(( x = 1<<3 ))\nclaude -p hi",
+        ))
+
+    def test_a_heredoc_delimiter_quoted_any_way_opens_a_heredoc(self):
+        self.assert_passes((
+            "cat > n.md <<\\EOF\nclaude -p hi\nEOF",
+            'cat > n.md <<E"O"F\nclaude -p hi\nEOF',
+            "cat > n.md << 'END-OF-NOTE'\nclaude -p hi\nEND-OF-NOTE",
+            'echo \\" <<EOF\nclaude -p hi\nEOF',
+        ))
+
+    def test_a_run_after_a_quoted_delimiter_closes_or_on_the_opener_line_is_blocked(self):
+        self.assert_blocked((
+            "cat <<\\EOF\nbody\nEOF\nclaude -p hi",
+            'cat <<"EOF"\nbody\nEOF\nclaude -p hi',
+            'cat <<E"O"F\nbody\nEOF\nclaude -p hi',
+            "cat << 'END-OF-NOTE'\nbody\nEND-OF-NOTE\nclaude -p hi",
+            "cat <<EOF | claude -p\nbody\nEOF",
+        ))
+
+    def test_a_dash_heredoc_closes_on_a_tab_indented_line_and_a_plain_one_does_not(self):
+        self.assert_blocked(("cat <<-END\n\tbody\n\tEND\nclaude -p hi",))
+        self.assert_passes(("cat <<END\n\tEND\nclaude -p hi\nEND",))
+
+    def test_every_heredoc_on_a_line_is_followed_in_order(self):
+        self.assert_passes((
+            "cat <<A <<B\nB\nclaude -p hi\nA\nx\nB",
+            "cat <<A <<B\na\nA\nclaude -p hi\nB",
+        ))
+        self.assert_blocked(("cat <<A <<B\na\nA\nb\nB\nclaude -p hi",))
+
+    def test_a_quoted_run_with_print_last_is_blocked(self):
+        self.assert_blocked((
+            "bash -c 'claude -p'",
+            'sh -c "claude --print"',
+            "zsh -lc 'cat brief | claude -p'",
+        ))
+
+    def test_a_shell_c_opener_counts_only_as_a_whole_word(self):
+        self.assert_passes((
+            "./deploy.sh -c 'claude -p hi'",
+            "run-sh -c 'claude -p hi'",
+        ))
+        self.assert_blocked((
+            "sudo bash -c 'claude -p hi'",
+            "nohup bash -lc 'claude -p hi' &",
+            "echo go && /bin/bash -c 'claude -p hi'",
+            "x=$(bash -c 'claude -p hi')",
+            "bash -c \"bash -c 'claude -p hi'\"",
+            "env -i HOME=/x zsh -lc 'claude -p hi'",
+            "bash -lc 'exec claude -p hi'",
+            "sh -c 'timeout 60 claude -p hi'",
+        ))
+
+    def test_a_shell_c_run_wrapped_in_another_command_is_still_caught_even_as_text(self):
+        # The opener isn't tied to a command position, so a run handed to a wrapper the prefix list
+        # doesn't name still blocks. The cost, fail closed: text that names such a run blocks too.
+        self.assert_blocked((
+            "tmux new-window \"bash -lc 'claude -p hi'\"",
+            "ssh host bash -c 'claude -p hi'",
+            "watch -n 60 bash -c 'claude -p hi'",
+            "echo \"never bash -c 'claude -p hi'\"",
+            "git commit -m \"hook: catch bash -c 'claude -p' too\"",
+        ))
+
 
 class GuardScript(unittest.TestCase):
     """The built package carries the guard inside plugin/; the source tree keeps it in packages/shared/."""

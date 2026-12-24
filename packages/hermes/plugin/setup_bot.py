@@ -530,6 +530,38 @@ def paper_mcp_steps(hand: str, user: str, home: Path) -> list[str]:
     ]
 
 
+# The fuel watch, for the first mate's host. The first mate gates every card on the fuel reading,
+# and nothing it runs can take one (fuel_watch.py says why), so a no-agent cron job on the default
+# profile takes one every 15 minutes in the crew's tmux session and prints one line when the
+# reading is stale (docs: user-guide/features/cron, "No-agent mode (script-only jobs)").
+FUEL_WATCH_SCRIPT = "captain-phil-fuel-watch.sh"
+FUEL_WATCH_EVERY = "every 15m"
+
+
+def fuel_watch_steps(hand: str, release: str, home: Path) -> list[str]:
+    if hand != "first-mate":
+        return []
+    scripts = default_home(home) / "scripts"
+    watch = Path(release) / "packages" / "hermes" / "plugin" / "fuel_watch.py"
+    return [
+        "",
+        "6. The fuel watch, once per host, for the first mate's fuel check. As the bots' user:",
+        "   a. The meter's folder, which Claude Code in the crew tmux session must already trust",
+        "      (start `claude` there once in that session and accept the trust question):",
+        "        mkdir -p ~/fuel",
+        f"   b. Save this as {scripts / FUEL_WATCH_SCRIPT}:",
+        "        #!/bin/sh",
+        f"        exec python3 {watch} watch --feed-file ~/.config/captain-phil/feed.log",
+        "   c. Schedule it on the default profile. Its output is the 🚧 line and nothing else, so",
+        "      deliver it to the crew's feed where this host has one, or `local` where it doesn't",
+        "      (the line also lands in the feed file for a feed that reads it from elsewhere):",
+        f"        hermes -p default cron create \"{FUEL_WATCH_EVERY}\" --name captain-phil-fuel-watch \\",
+        f"          --no-agent --script {FUEL_WATCH_SCRIPT} --deliver local",
+        "   d. Check it once by hand: it takes a reading and prints nothing while the reading is fresh.",
+        "        hermes -p default cron run captain-phil-fuel-watch",
+    ]
+
+
 def admin_sheet(hand: str, user: str, release: str, managed_dir: str, expected: dict, home: Path) -> str:
     """Everything the admin user installs by hand, as one printable sheet, in order."""
     plist_path = launcher_path()
@@ -567,6 +599,7 @@ def admin_sheet(hand: str, user: str, release: str, managed_dir: str, expected: 
             *skills_folder_steps(hand, user, home, expected),
             "",
             *paper_mcp_steps(hand, user, home),
+            *fuel_watch_steps(hand, release, home),
         ]
     )
 
