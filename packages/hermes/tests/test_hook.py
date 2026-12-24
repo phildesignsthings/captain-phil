@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import shutil
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -349,6 +350,58 @@ class BareClaude(unittest.TestCase):
             "echo \"never bash -c 'claude -p hi'\"",
             "git commit -m \"hook: catch bash -c 'claude -p' too\"",
         ))
+
+    def test_a_long_run_of_xargs_flags_is_read_quickly(self):
+        for flag in ("-a ", "-n 1 ", "-I '{}' ", "-d 'a -b' ", "-a xargs "):
+            with self.subTest(flag=flag):
+                start = time.perf_counter()
+                self.assert_passes(("xargs " + flag * 40 + "echo",))
+                self.assertLess(time.perf_counter() - start, 0.5)
+
+    def test_a_valued_xargs_flag_still_reaches_the_run_in_every_shape(self):
+        self.assert_blocked((
+            "xargs -n claude -p",
+            "xargs -a -n claude -p",
+            "xargs -n 1 -a -P 4 claude -p",
+            "xargs -a env claude -p",
+            "xargs -d - claude -p",
+            "xargs -I '{}' claude -p {}",
+            "xargs -I 'a b' claude -p",
+            "xargs -I -x claude -p",
+        ))
+
+    def test_a_shift_or_a_continued_line_opens_no_heredoc_that_swallows_a_run(self):
+        self.assert_blocked((
+            "cat <<EOF\\\n | cat\nbody\nEOF\nclaude -p hi",
+            "cat <<EOF\\\n\nbody\nEOF\nclaude -p hi",
+            "cat <<EO\\\nF\nbody\nEOF\nclaude -p hi",
+            "cat <<\\\nEOF\nbody\nEOF\nclaude -p hi",
+            "a[1<<2]=5\nclaude -p hi",
+            "a[1 << 2]+=5\nclaude -p hi",
+            "echo $[1<<2]\nclaude -p hi",
+        ))
+
+    def test_a_bracket_that_is_no_shift_still_opens_its_heredoc(self):
+        self.assert_passes((
+            "[ -f x ] || cat <<EOF\nclaude -p hi\nEOF",
+            "[[ -f x ]] && cat <<EOF\nclaude -p hi\nEOF",
+            "a[0]=$(cat <<EOF\nclaude -p hi\nEOF\n)",
+        ))
+
+    def test_a_run_behind_timeout_with_its_own_flags_is_blocked(self):
+        self.assert_blocked((
+            "timeout -s KILL 60 claude -p hi",
+            "timeout -k 5 60 claude -p hi",
+            "timeout --signal KILL --kill-after 5s 1m claude -p hi",
+            "timeout --signal=KILL 60 claude -p hi",
+            "timeout --foreground -vs TERM 60 claude -p hi",
+            "bash -c 'timeout -s KILL 60 claude -p hi'",
+        ))
+
+    def test_a_long_run_of_timeout_flags_is_read_quickly(self):
+        start = time.perf_counter()
+        self.assert_passes(("timeout " + "-s " * 40 + "echo",))
+        self.assertLess(time.perf_counter() - start, 0.5)
 
 
 class GuardScript(unittest.TestCase):
