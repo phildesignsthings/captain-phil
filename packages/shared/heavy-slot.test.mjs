@@ -2,11 +2,11 @@
 // `node --test packages/shared/`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, symlinkSync, rmSync, readdirSync, utimesSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, symlinkSync, rmSync, readdirSync, utimesSync, existsSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { tmpdir } from "node:os";
 import { spawn, spawnSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SCRIPT = join(HERE, "..", "..", "skills", "all-hands", "captain-phil-mode", "scripts", "heavy-slot.mjs");
@@ -140,6 +140,100 @@ test("a broken lock that named no process leaves a grave no later break can repl
   const graves = readdirSync(join(dir, "slots")).filter((name) => name.startsWith("lock-stale-"));
   assert.equal(graves.length, 1);
   assert.notDeepEqual(readdirSync(join(dir, "slots", graves[0])), []);
+});
+
+// This preload pauses a taker until the test lets it go. TAKER "a" pauses before it renames
+// the lock, then records whether the rename worked. TAKER "c" takes the lock and pauses before it
+// makes slot 1.
+const HOLD = `
+import fs from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
+import { basename, join } from "node:path";
+const { TAKER, MARKS } = process.env;
+const { renameSync, mkdirSync, writeFileSync, existsSync } = fs;
+const mark = (name) => writeFileSync(join(MARKS, name), "");
+const stop = (at, go) => {
+  mark(at);
+  const until = Date.now() + 20000;
+  while (!existsSync(join(MARKS, go))) {
+    if (Date.now() > until) throw new Error("never let go: " + go);
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
+  }
+};
+let held = false;
+fs.renameSync = (from, to) => {
+  if (TAKER !== "a" || held || basename(from) !== "lock") return renameSync(from, to);
+  held = true;
+  stop("a-at-rename", "a-go");
+  try {
+    renameSync(from, to);
+  } catch (error) {
+    mark("a-threw");
+    throw error;
+  }
+  mark("a-moved");
+};
+fs.mkdirSync = (path, options) => {
+  if (TAKER === "c" && !held && basename(path) === "1") {
+    held = true;
+    stop("c-in-lock", "c-go");
+  }
+  return mkdirSync(path, options);
+};
+syncBuiltinESMExports();
+`;
+
+test("two breakers of one dead lock never move a live one", async (t) => {
+  const { dir, env } = slots(t);
+  const lock = join(dir, "slots", "lock");
+  mkdirSync(lock, { recursive: true });
+  writeFileSync(join(lock, "pid"), String(spawnSync(process.execPath, ["-e", ""]).pid));
+  // Backdate the lock so a write into it must change its time, but not so far that age makes it stale.
+  const before = new Date(Date.now() - 10_000);
+  utimesSync(lock, before, before);
+  const hold = join(dir, "hold.mjs");
+  writeFileSync(hold, HOLD);
+
+  const children = [];
+  const taker = (name) => {
+    const args = ["--import", pathToFileURL(hold).href, SCRIPT, "take", `t_${name}`, "--wait", "20"];
+    const child = spawn(process.execPath, args, { env: { ...env, TAKER: name, MARKS: dir }, timeout: 30_000, killSignal: "SIGKILL" });
+    let out = "";
+    let err = "";
+    child.stdout.on("data", (d) => (out += d));
+    child.stderr.on("data", (d) => (err += d));
+    const done = new Promise((end) => child.on("close", (status) => end({ status, stdout: out, stderr: err })));
+    children.push({ child, done });
+    return done;
+  };
+  const marked = async (...names) => {
+    const until = Date.now() + 10_000;
+    for (;;) {
+      const found = names.find((name) => existsSync(join(dir, name)));
+      if (found) return found;
+      assert.ok(Date.now() < until, `no marker: ${names.join(" or ")}`);
+      await new Promise((done) => setTimeout(done, 10));
+    }
+  };
+  const letGo = (name) => writeFileSync(join(dir, name), "");
+
+  try {
+    const a = taker("a");
+    await marked("a-at-rename");
+    const c = taker("c");
+    await marked("c-in-lock");
+    letGo("a-go");
+    // If A moved C's lock, A must finish before C makes its slot, or the double claim can't show.
+    if ((await marked("a-moved", "a-threw")) === "a-moved") await a;
+    letGo("c-go");
+    const got = await Promise.all([a, c]);
+    for (const g of got) assert.equal(g.status, 0, g.stderr);
+    const taken = got.map((g) => g.stdout.match(/^TAKEN · slot (\d)/)?.[1]);
+    assert.deepEqual(taken.sort(), ["1", "2"]);
+  } finally {
+    for (const { child } of children) child.kill("SIGKILL");
+    await Promise.all(children.map(({ done }) => done));
+  }
 });
 
 test("it runs through a symlinked skill folder", (t) => {
