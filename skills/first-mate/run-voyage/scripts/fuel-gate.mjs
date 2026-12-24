@@ -130,7 +130,7 @@ export function road(session, t) {
   return { ...LANES.open, why: gone === null ? "no reset time to pace against" : `on pace${pace}` };
 }
 
-const lanesLine = (r) => r.total
+export const lanesLine = (r) => r.total
   ? `road: ${r.total} ${r.total === 1 ? "lane" : "lanes"} in all, heavy or light (${r.why})`
   : `road: ${r.heavy} heavy ${r.heavy === 1 ? "lane" : "lanes"}, ${r.light} light (${r.why})`;
 

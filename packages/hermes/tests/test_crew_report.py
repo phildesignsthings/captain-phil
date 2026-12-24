@@ -102,6 +102,12 @@ class Command(unittest.TestCase):
         self.assertIsNone(sample["five_hour_used"], "no reading, so no number")
         self.assertEqual(sample["road"], "hold", "the fuel check holds with no reading")
 
+    def test_a_title_tag_counts_and_wins_over_the_body_weight_line(self):
+        running = [{"assignee": "designer", "title": "[heavy] Leg 1 of 2: draw", "body": "no weight line"},
+                   {"assignee": "builder", "title": "[Light] Leg 2 of 2: a fix", "body": "**Weight:** heavy"}]
+        sample = crew_report.take_sample(fake_hermes({}, [], running))
+        self.assertEqual(sample["running"], {"designer": {"heavy": 1}, "builder": {"light": 1}})
+
     def test_a_sample_past_six_hours_records_one_lane_in_all(self):
         now = datetime(2026, 12, 17, 18, 0, tzinfo=timezone.utc)
         Path(os.environ["CAPTAIN_PHIL_FUEL"]).write_text(json.dumps({

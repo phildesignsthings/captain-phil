@@ -38,6 +38,8 @@ from . import fuel
 HANDS = ("first-mate", "navigator", "designer", "builder", "reviewer", "scribe")
 SAMPLES_ENV = "CAPTAIN_PHIL_CREW_SAMPLES"
 WEIGHT = re.compile(r"\*\*Weight:\*\*\s*(heavy|light)", re.I)
+# The tag run-voyage puts at the start of a leg's title; the brief's Weight line is the fallback.
+TITLE_WEIGHT = re.compile(r"^\s*\[(heavy|light)\]", re.I)
 
 
 def hermes_bin() -> str:
@@ -133,7 +135,7 @@ def take_sample(run=run_cmd, now: datetime | None = None) -> dict:
     road = checked["road"] if checked["verdict"] == "file" else "hold" if checked["verdict"] == "hold" else None
     lanes: dict = {}
     for card in running_cards(run):
-        found = WEIGHT.search(card.get("body") or "")
+        found = TITLE_WEIGHT.search(card.get("title") or "") or WEIGHT.search(card.get("body") or "")
         weight = found[1].lower() if found else "unmarked"
         lanes.setdefault(card.get("assignee") or "nobody", {}).setdefault(weight, 0)
         lanes[card.get("assignee") or "nobody"][weight] += 1
