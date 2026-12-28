@@ -84,3 +84,9 @@ A crew that shares one seat ran out of usage in its first hours, almost all of i
 - **Two heavy test steps at a time per machine.** A full test suite run, a recorded check run or a map or screen shot sweep waits for one of two slots, taken with `captain-phil-mode`'s new `scripts/heavy-slot.mjs` and released after, pass or fail. A slot older than 3 hours is taken over. Hands still write code in parallel.
 
 **`update` is enough.** No skill is added or removed.
+
+## Repeating a node in Paper
+
+- **`paper` says one thing about repeating a node.** Use `duplicate_nodes`. Clone inside `write_html`, which Paper marks deprecated, only where each copy needs its own text or a set place in the order. The reason it gives for writing a page in one call holds for a designer working alone.
+
+**`update` is enough.** No skill is added or removed.
