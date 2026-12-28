@@ -46,8 +46,8 @@ SHELL_TOOLS = {"terminal", "process_manage"}
 # start, after a separator, `(`, a backtick or `$(`, or after a `bash -c`, `zsh -lc` or `sh -c`
 # anywhere in the text (the shell named as a whole word, so `./deploy.sh -c` isn't one). It may
 # sit behind any `VAR=value`, `env` (with its flags), `exec`, `command`, `nohup`, `time`,
-# `timeout <n>`, `sudo [-u <user>]`, `xargs [flags]` (`-I {}` and its other flags that take a
-# value included), `caffeinate [flags]`, `npx [flags]` or the shell words `then`, `do`, `else`
+# `timeout [flags] <n>`, `sudo [-u <user>]`, `xargs [flags]` (`-I {}` and its other flags that
+# take a value included), `caffeinate [flags]`, `npx [flags]` or the shell words `then`, `do`, `else`
 # and `{`, and be named, given by path, or be the npx package `@anthropic-ai/claude-code`. Its
 # flags may come before -p, up to a `--`, after which the words belong to the command it starts.
 # This catches a bot sliding back into the habit, not one set on getting round it: text that only
@@ -56,22 +56,39 @@ SHELL_TOOLS = {"terminal", "process_manage"}
 # names a `bash -c 'claude -p'` run): the `sh -c` opener isn't tied to a command position, so a
 # run wrapped in `tmux new-window "bash -lc '…'"`, `ssh` or `watch` is still caught.
 FLAGS = r"(?:\s+-[^\s;&|]+(?:\s+\d+)?)*"
-# A value after an xargs flag: a quoted string or one word, such as `{}`, `%` or `'\n'`.
-VALUE = r"(?:'[^']*'|\"[^\"]*\"|[^\s;&|]+)"
-# xargs flags that take their value as the next word (BSD and GNU), plus FLAGS's own shapes.
-XARGS_FLAGS = (
-    r"(?:\s+(?:-[adEIJLnPRSs]\s+" + VALUE
-    + r"|--(?:arg-file|delimiter|max-args|max-chars|max-procs|process-slot-var)\s+" + VALUE
-    + r"|-[^\s;&|]+(?:\s+\d+)?))*"
+# Each xargs or timeout flag can be read only one way. A second way doubles the search with every
+# flag, and 40 of them took a minute.
+# A value after an xargs flag: a quoted string, else one word, such as `{}`, `%` or `'\n'`. A word
+# that starts with `-` is read as the next flag instead.
+QUOTED = r"""(?:'[^']*'|"[^"]*")(?=\s)"""
+VALUE = r"(?!-[^\s;&|]|" + QUOTED + r")[^\s;&|]+|" + QUOTED
+# xargs flags that take their value as the next word (BSD and GNU). One goes without only when
+# a flag or `claude` itself comes next.
+XARGS_VALUED = (
+    r"(?:-[adEIJLnPRSs]|--(?:arg-file|delimiter|max-args|max-chars|max-procs|process-slot-var))"
+    r"(?![^\s;&|])"
 )
+XARGS_FLAGS = (
+    r"(?:\s+(?:" + XARGS_VALUED + r"(?:\s+(?:" + VALUE + r")|(?=\s+(?:-|(?:\S*/)?claude)))"
+    + r"|(?!" + XARGS_VALUED + r")-[^\s;&|]+(?:\s+\d+)?))*"
+)
+# timeout's -s and -k take the next word too (`-s KILL`); the duration follows the flags.
+TIMEOUT_VALUED = r"(?:-[fpv]*[sk]|--signal|--kill-after)(?!\S)"
+TIMEOUT_FLAGS = r"(?:\s+(?:" + TIMEOUT_VALUED + r"\s+(?!-)\S+|(?!" + TIMEOUT_VALUED + r")-\S+))*"
 BARE_CLAUDE = re.compile(
     r"(?:^|[;&|(`\n]|\$\(|(?<![\w.-])(?:ba|z|da)?sh(?:\s+-[A-Za-z]+)*?\s+-[A-Za-z]*c[A-Za-z]*\s+['\"]?)\s*"
     r"(?:(?:[A-Za-z_][A-Za-z0-9_]*=\S*|env(?:\s+-u\s+\S+|\s+-[A-Za-z-]+)*|exec|command|nohup|time"
-    r"|timeout\s+\S+|sudo(?:\s+-u\s+\S+|\s+-[A-Za-z]+)*|xargs" + XARGS_FLAGS + r"|caffeinate" + FLAGS
+    r"|timeout" + TIMEOUT_FLAGS + r"\s+\S+|sudo(?:\s+-u\s+\S+|\s+-[A-Za-z]+)*"
+    r"|xargs" + XARGS_FLAGS + r"|caffeinate" + FLAGS
     + r"|npx" + FLAGS + r"|then|do|else|\{)\s+)*"
     r"(?:\S*/)?claude(?:-code(?:@[^\s;&|]+)?)?(?:\s+(?!--(?:\s|$))[^\s;&|]+)*?"
     r"\s+(?:-p|--print(?:=[^\s;&|)]*)?)(?=\s|$|[;&|)'\"])"
 )
+
+
+# A `[…]=` subscript or the old `$[…]` sum, where `<<` is a shift. Anything with a quote, comment
+# or second bracket inside is left to be read as usual.
+SHIFT_BRACKETS = re.compile(r"""\$\[[^][\n'"#\\`]*\]|(?<=\w)\[[^][\n'"#\\`]*\]\+?=""")
 
 
 def heredoc_word(text: str, i: int) -> tuple[bool, str, int]:
@@ -82,7 +99,9 @@ def heredoc_word(text: str, i: int) -> tuple[bool, str, int]:
         i += 1
     word = []
     while i < len(text) and text[i] not in " \t\n;&|<>()":
-        if text[i] == "\\" and i + 1 < len(text):
+        if text.startswith("\\\n", i):  # a continued line joins up, and adds nothing to the word
+            i += 2
+        elif text[i] == "\\" and i + 1 < len(text):
             word.append(text[i + 1])
             i += 2
         elif text[i] in "'\"":
@@ -137,8 +156,10 @@ def past_bodies(text: str, i: int, pending: list[tuple[bool, str]]) -> int:
 def without_heredoc_bodies(text: str) -> str:
     """The text with every heredoc's body dropped, since a body is text for the command it feeds.
 
-    It reads the text the way the shell does, so a `<<` inside quotes, a comment or `$((…))`
-    opens nothing, and the closing word may be quoted any way (`<<'EOF'`, `<<"EOF"`, `<<\\EOF`).
+    It reads the text the way the shell does, so a `<<` inside quotes, a comment, `$((…))`,
+    `$[…]` or an `a[…]=` subscript opens nothing, and the closing word may be quoted any way
+    (`<<'EOF'`, `<<"EOF"`, `<<\\EOF`). A heredoc inside double quotes (`"$(cat <<'EOF'`) reads as
+    part of the string, so its body stays in the search and fails closed.
     A body starts on the line after its opener, and `<<-` lets the closing line be indented with
     tabs. Every heredoc on a line is followed, in order. A `<<<` here-string opens nothing, since a
     closing word can't start with `<`. Anything it can't read, such as a quote that never closes,
@@ -160,6 +181,8 @@ def without_heredoc_bodies(text: str) -> str:
         elif c == "#" and (i == 0 or text[i - 1] in " \t\n;&|()"):
             end = text.find("\n", i)
             i = len(text) if end < 0 else end
+        elif shift := SHIFT_BRACKETS.match(text, i):
+            i = shift.end()
         elif text.startswith("((", i):
             i = past_arithmetic(text, i)
         elif text.startswith("<<", i):
