@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "description": "Captain Phil's portable agent-skill suite",
-  "license": "MIT",
+  "license": "UNLICENSED",
   "type": "module",
   "scripts": {
     "guard": "node scripts/skills-guard.mjs",
