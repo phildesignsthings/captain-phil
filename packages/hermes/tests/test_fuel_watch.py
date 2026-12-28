@@ -5,6 +5,9 @@ session of the same name on the machine is never seen or touched. Node is /bin/s
 a stand-in script, so no Claude Code screen is driven: the stand-in writes the fuel file the way
 the meter does, from the usage screen when FAKE_USAGE is "ok", and from the stream on stdin when
 it gets `--events -`.
+
+Cron's /usr/bin/python3 has no ruamel, which the plugin package needs and fuel_watch doesn't. There
+the module is imported on its own, the way the cron script imports it.
 """
 
 from __future__ import annotations
@@ -13,6 +16,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -20,11 +24,19 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
-from support import REPO  # noqa: F401  puts the plugin on the path
-from plugin import fuel_watch
+try:
+    from support import REPO  # noqa: F401  puts the plugin on the path
+    from plugin import fuel_watch
+except ModuleNotFoundError as error:
+    if error.name not in ("ruamel", "hermes_yaml"):
+        raise
+    REPO = Path(__file__).resolve().parents[3]
+    sys.path.insert(0, str(REPO / "packages" / "hermes" / "plugin"))
+    import fuel_watch  # type: ignore[no-redef]
 
 TMUX = shutil.which("tmux", path=os.pathsep.join([os.environ.get("PATH", ""), "/opt/homebrew/bin", "/usr/local/bin"]))
 NODE = shutil.which("node") or "node"
+CRON_PYTHON = "/usr/bin/python3"
 NOW = datetime(2026, 12, 19, 19, 18, tzinfo=timezone.utc)
 
 FAKE_METER = """#!/bin/sh
@@ -250,6 +262,35 @@ class Watch(Base):
     def test_the_stale_line_can_be_set(self):
         self.assertEqual(self.tick(20, stale_minutes=30), "")
         self.assertTrue(self.tick(40, stale_minutes=30))
+
+    def assert_the_check_could_not_say(self, line, reason):
+        self.assertTrue(line.startswith("🚧 fuel: the last reading is"), line)
+        self.assertIn(f"so the fuel check couldn't say what the first mate does ({reason}", line)
+        for claim in ("files cards", "holds every card", "lane", "narrow road"):
+            self.assertNotIn(claim, line)
+
+    def test_a_missing_node_binary_says_the_check_could_not_say(self):
+        missing = str(self.root / "no-node")
+        os.environ["CAPTAIN_PHIL_NODE"] = missing
+        line = self.tick(120)
+        self.assert_the_check_could_not_say(line, "the fuel check couldn't run: ")
+        self.assertIn(missing, line)
+
+    def test_a_missing_check_script_says_the_check_could_not_say(self):
+        # An empty tree: neither place gate_script() looks holds fuel-gate.mjs.
+        with mock.patch.object(fuel_watch.fuel, "PLUGIN_DIR", self.root / "a" / "b" / "plugin"):
+            line = self.tick(120)
+        self.assert_the_check_could_not_say(line, "run-voyage's fuel-gate.mjs isn't beside this plugin)")
+
+    @unittest.skipUnless(os.path.exists(CRON_PYTHON), f"{CRON_PYTHON} isn't there")
+    def test_the_cron_python_says_the_check_could_not_say_without_node(self):
+        missing = str(self.root / "no-node")
+        os.environ["CAPTAIN_PHIL_NODE"] = missing
+        self.fuel.write_text(json.dumps(reading(24 * 60)), encoding="utf-8")
+        got = subprocess.run([CRON_PYTHON, str(Path(fuel_watch.__file__)), "watch", "--no-read"], capture_output=True, text=True)
+        self.assertEqual(got.returncode, 0, got.stderr)
+        self.assert_the_check_could_not_say(got.stdout, "the fuel check couldn't run: ")
+        self.assertIn(missing, got.stdout)
 
     @unittest.skipUnless(TMUX, "tmux isn't installed")
     def test_a_failed_fresh_read_is_named_on_the_line(self):
