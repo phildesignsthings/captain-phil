@@ -63,6 +63,7 @@ Where the repo answers no `checks` block, run whatever its package manifest defi
 3. Say so in one line and move on where `issues.ladder` is `null` or absent. The repo tracks status somewhere this skill does not write, and `issues.doc` says where.
 4. Read every before and after value off the running app or off a check's output, per the repo's measuring rules at `verify.doc`. Where that slot is `null` or absent, the `verify-ui` skill's own bundled rules apply.
 5. Where `dev.platform` is `native`, or no probe ran, write each screen row in the looked-at format from `references/pr-templates.md` § The verification table, with the deep link and the taps that reach the screen. A check's output is still a measured row.
+6. Where the repo keeps scope or workflow docs (a `scope/` folder, or files that write down the product's steps and stories), add a Scope line to the body, under either template. The PR's Scope line names the IDs changed, or none (cosmetic), and the scope doc and section it builds. Any behavior change has its matching `scope/` edit in the same PR, with the repo's own folder in place of `scope/`. A repo with no such docs leaves the line out.
 
 ## 5. Open it, and keep it true
 
