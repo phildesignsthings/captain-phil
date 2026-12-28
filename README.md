@@ -141,7 +141,7 @@ Each row is a moment in a session and the skill that runs then. For more detail,
 
 ## Contributing
 
-The repo is public and read-only: issues, discussions and the wiki are off, and only collaborators open pull requests. To change a skill for yourself, fork the repo and install from the fork. Collaborators run `npm run guard` before every commit. CI runs it again on every push and pull request, and a red run does not block a merge, so somebody has to read it. Each check is described above its function in `scripts/skills-guard.mjs`, [AGENTS.md](AGENTS.md) holds the rules for editing the repo, and [CONTRIBUTING.md](CONTRIBUTING.md) says how to change a hand.
+The repo is public and read-only: issues, discussions and the wiki are off, and only collaborators open pull requests. Changing a skill needs written permission from the owner. See [LICENSE](LICENSE). Collaborators run `npm run guard` before every commit. CI runs it again on every push and pull request, and a red run does not block a merge, so somebody has to read it. Each check is described above its function in `scripts/skills-guard.mjs`, [AGENTS.md](AGENTS.md) holds the rules for editing the repo, and [CONTRIBUTING.md](CONTRIBUTING.md) says how to change a hand.
 
 ## License
 

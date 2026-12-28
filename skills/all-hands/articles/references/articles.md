@@ -177,4 +177,4 @@ Each hand has a driver, `<hand>-mode`: a role card in seven parts, always in thi
 
 ## Keeping the suite current
 
-Never edit an installed skill. The next update overwrites it without warning. To change a skill, fork the repo, fix the skill in the fork, and install from the fork. [Updating in INSTALL.md](https://github.com/phildesignsthings/captain-phil/blob/main/INSTALL.md#updating) has the commands.
+Never edit an installed skill. The next update overwrites it without warning. Changing a skill needs written permission from the owner. See [LICENSE](https://github.com/phildesignsthings/captain-phil/blob/main/LICENSE). [Updating in INSTALL.md](https://github.com/phildesignsthings/captain-phil/blob/main/INSTALL.md#updating) has the commands.

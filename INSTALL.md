@@ -227,5 +227,5 @@ Done when:
 - **Remove a retired skill** with `npx -y skills@1.9.0 remove <skill> -g -y`. For a project install, drop `-g` and run it in the product repo.
 - **Keep history** in a project install by committing `.agents/skills/` and `skills-lock.json`. `git log -- .agents/skills` is the record, and `git revert` is the rollback.
 - **Pin a version** by not running `update`. The lock file records the hash you installed.
-- **Never hand-edit an installed skill.** `update` reinstalls from source and overwrites the edit without warning. To change a skill, fork the repo, fix the skill in the fork, and install from the fork.
+- **Never hand-edit an installed skill.** `update` reinstalls from source and overwrites the edit without warning. Changing a skill needs written permission from the owner. See [LICENSE](LICENSE).
 - **Migrate before you update.** A repo that keeps its host file at `.agents/host.json` still works, with a warning naming `captain.json`. A future release stops reading it, so move each one into the brain first, by [Migrating from the in-repo host file](captain/README.md#migrating-from-the-in-repo-host-file).
