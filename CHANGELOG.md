@@ -6,6 +6,12 @@ house_style: true
 
 Each release says what it adds, and whether an install needs `npx skills update` or the install command again. [INSTALL.md](INSTALL.md#updating) has both.
 
+## Faster Paper drawing
+
+- **`paper` writes a page in one call, and screenshots each screen once.** Boards and notes go into the page as top-level frames in one `write_jsx`, in place of a small write and a screenshot per group. The new `references/one-write.md` shows a review page written that way. `show-me` also stops redrawing a repeated pattern on every screen: two or three examples, and one line naming the rest. `audit-design` and `designer-mode` carry the matching lines.
+
+**`update` is enough.** No skill is added or removed.
+
 ## v1
 
 **What v1 adds.** v1 lets any designer drive the suite from their own brain, with Phil's taste as the default.
@@ -87,6 +93,6 @@ A crew that shares one seat ran out of usage in its first hours, almost all of i
 
 ## Repeating a node in Paper
 
-- **`paper` says one thing about repeating a node.** Use `duplicate_nodes`. Clone inside `write_html`, which Paper marks deprecated, only where each copy needs its own text or a set place in the order. The reason it gives for writing a page in one call holds for a designer working alone.
+- **`paper` says one thing about repeating a node.** Use `duplicate_nodes`. Clone inside `write_html`, which Paper marks deprecated, only where each copy needs a set place in the order. The reason it gives for writing a page in one call holds for a designer working alone.
 
 **`update` is enough.** No skill is added or removed.
