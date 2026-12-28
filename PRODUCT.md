@@ -58,7 +58,7 @@ It sits beside a sister product, an overnight runner, which runs a gated plan un
 
 **Confirmed**
 
-- **One layer.** It's public and MIT, with no separate team pack. Client context lives in each designer's brain, never in the suite.
+- **One layer.** It's public with all rights reserved, and there's no separate team pack. Client context lives in each designer's brain, never in the suite.
 - **The suite doesn't build the brain.** It's personal and hands off. The suite only reads `captain.json`.
 - **`captain.json` slots follow the host-file rules.** A value means use it, `null` means skip the step, and a missing slot means run the fallback and offer to write the answer.
 - **Phil's taste is the default.** The designer's overrides sit on top. Correctness rules (counts add up, a tap equivalent for hover, a crowded stress case, the longest real content) can't be overridden.
