@@ -136,4 +136,4 @@ The repo is public and read-only: issues, discussions and the wiki are off, and 
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+All rights reserved. See [LICENSE](LICENSE).
