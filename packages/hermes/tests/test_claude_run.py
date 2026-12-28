@@ -121,14 +121,14 @@ class ClaudeCode(unittest.TestCase):
 
     @unittest.skipUnless(TMUX, "tmux isn't installed")
     def test_the_session_name_comes_from_the_environment(self):
-        os.environ[claude_run.SESSION_ENV] = "goji"
+        os.environ[claude_run.SESSION_ENV] = "deck"
         self.session("crew")
         out = self.start()
         self.assertEqual(out["via"], "direct")
-        self.assertIn("No goji tmux session", out["note"])
-        self.session("goji")
+        self.assertIn("No deck tmux session", out["note"])
+        self.session("deck")
         out = self.start()
-        self.assertTrue(out["via"].startswith("tmux session goji, window "), out["via"])
+        self.assertTrue(out["via"].startswith("tmux session deck, window "), out["via"])
         self.assertIn("token: unset", out["output"])
 
     @unittest.skipUnless(TMUX, "tmux isn't installed")
