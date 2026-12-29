@@ -4,15 +4,15 @@ house_style: true
 
 # A page in one write
 
-A worked example of `SKILL.md` § 4: a review page with a lo-fi phone Settings screen, two sticky notes beside it and a summary, written in one Paper call and checked against Paper Desktop. Built the old way, with an artboard and a small write per group and a screenshot after each, the same kind of page took about forty calls in a test run.
+A worked example of [build](build.md): a review page with a lo-fi phone Settings screen, two sticky notes beside it and a summary, written in one Paper call.
 
-The file is open, from section 1. `get_basic_info` gave the page's `rootNodeId`, here `root_node_Pa1`. The page doesn't have to be the active one: the write lands on an inactive page too, because every frame is absolute with a fixed height. The numbers come from section 5's table.
+The file is open, from [session](session.md). `get_basic_info` gave the page's `rootNodeId`, here `root_node_Pa1`. The page doesn't have to be the active one, because the write lands on an inactive page too when every frame is absolute with a fixed height. The numbers come from [layout](layout.md). The example file has no tokens, so the script writes colours and radii as literals. In a file with tokens, use them, as [build](build.md) says.
 
 ## 1. Write the page
 
-The `jsx` is a short script: the `const`s first, then ONE JSX fragment as the last statement, as below. Never wrap the fragment in an IIFE (`(() => { … return <>…</>; })()`) or in a `{ … }` expression, because Paper rejects both.
+The script below has the shape [build](build.md) asks for.
 
-Every top-level frame becomes its own artboard, placed by its own `left` and `top`. Give each one a fixed height: Paper can't measure a `fit-content` frame on a page nobody is viewing, so it moves the frames it can't place to an empty spot and says so in the call's `note`. Set the notes to `fit-content` afterwards, in one `update_styles`, if their text needs it. Rows and notes come from data arrays. Every slot that has to line up across rows gets a fixed width and `flexShrink: 0`, and the label takes `minWidth: 0`, per `references/paper.md` § Gotchas.
+The fixed heights matter because Paper can't measure a `fit-content` frame on a page nobody is viewing. It moves the frames it can't place to an empty spot and says so in the call's `note`. If the notes' text needs `fit-content`, set it afterwards in one `update_styles`. The row slots are sized as [looks-wrong](looks-wrong.md) says.
 
 ```jsx
 // write_jsx({ fileId, targetNodeId: "root_node_Pa1", mode: "insert-children", jsx: <the code below> })
@@ -47,7 +47,7 @@ const note = { position: 'absolute', width: 280, height: 160, padding: 16, borde
     </div>
   </div>
   {notes.map(([id, headline, why], i) => (
-    <div layer-name={'Note · ' + id + ' — ' + headline} style={{ ...note, left: 470, top: 316 + i * 200, backgroundColor: id.startsWith('GAP') ? '#FFE4E1' : '#E1F5E4' }}>
+    <div layer-name={'Note · ' + id + ' — ' + headline} style={{ ...note, left: 470 + i * 470, top: 316, backgroundColor: id.startsWith('GAP') ? '#FFE4E1' : '#E1F5E4' }}>
       <p style={{ fontSize: 12, fontWeight: 700 }}>{id}</p>
       <p style={{ fontSize: 16, fontWeight: 600 }}>{headline}</p>
       <p style={{ fontSize: 14 }}>{why}</p>
@@ -56,12 +56,12 @@ const note = { position: 'absolute', width: 280, height: 160, padding: 16, borde
 </>
 ```
 
-The call returns every node's ID beside its layer name (`A1 Settings`, `Row · Storage`, `Note · GAP G1 — Values don't line up`), so nothing needs reading back.
+The call returns every node's ID beside its layer name (`A1 Settings`, `Row · Storage`, `Note · GAP G1 — Values don't line up`).
 
 ## 2. Look once, fix once
 
-1. `get_screenshot({ fileId, nodeId: <the ID of A1 Settings> })` at 1x, on the board, never on `root_node_Pa1`: `get_screenshot` refuses a page's root node. Trace a line down the icons and the values: the fixed slots hold them in lanes. The notes and the summary are plain text and need no shot of their own.
+1. `get_screenshot({ fileId, nodeId: <the ID of A1 Settings> })` at 1x, on the board's ID and not `root_node_Pa1`. Trace a line down the icons and the values to check that the fixed slots hold them in lanes. The notes and the summary are plain text and need no shot of their own.
 2. If something's off, fix all of it in one call. A wrong row is a `write_jsx` in `replace` mode on that row's ID. Spacing on several nodes is one `update_styles` whose list holds every node.
 3. `finish_working_on_nodes({ fileId })`.
 
-That's three calls for the page, after the orientation in section 1.
+That's three calls for the page, after [opening the session](session.md).
