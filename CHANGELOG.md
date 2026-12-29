@@ -8,7 +8,7 @@ Each release says what it adds, and whether an install needs `npx skills update`
 
 ## A shorter Paper skill
 
-- **`paper` is a short front page, with one topic per page behind it.** The front page holds the job, the steps and what never to do. The drawing rules are the same, reworded where two of them disagreed.
+- **`paper` is a short front page, with one topic per page behind it.** The front page holds the job, the steps and what never to do. Where two drawing rules disagreed, it keeps one of them. For example, new work always goes under the first divider.
 
 **`update` is enough.** No skill is added or removed.
 

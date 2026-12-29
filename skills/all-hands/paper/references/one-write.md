@@ -4,7 +4,7 @@ house_style: true
 
 # A page in one write
 
-A worked example of [build](build.md): a review page with a lo-fi phone Settings screen, two sticky notes beside it and a summary, written in one Paper call and checked against Paper Desktop.
+A worked example of [build](build.md): a review page with a lo-fi phone Settings screen, two sticky notes beside it and a summary, written in one Paper call.
 
 The file is open, from [session](session.md). `get_basic_info` gave the page's `rootNodeId`, here `root_node_Pa1`. The page doesn't have to be the active one, because the write lands on an inactive page too when every frame is absolute with a fixed height. The numbers come from [layout](layout.md). The example file has no tokens, so the script writes colours and radii as literals. In a file with tokens, use them, as [build](build.md) says.
 
