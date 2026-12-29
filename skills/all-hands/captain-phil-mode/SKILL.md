@@ -158,6 +158,16 @@ Route the correction by what it is, and write a memory only for the last row.
 3. Invoke `unslop` on the commit message.
 4. Invoke `open-pr` (builder) where the work is being raised, and `unslop` the body before `gh pr create`.
 
+### Before updating a branch that is behind its base
+
+An update is a new commit nobody has reviewed, so being behind is not a reason on its own. Update the branch only where one of these is true:
+
+1. It conflicts with its base.
+2. Its work or its checks need something the base has and the branch does not.
+3. The brief or the repo's rules ask for it.
+
+Otherwise leave it as it is.
+
 ### Before pushing a rewritten branch
 
 After a rebase, an amend or a squash, the push has to replace what the remote holds.
