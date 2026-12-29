@@ -16,4 +16,4 @@ house_style: true
 - **Inline `<span>` styling is flattened.** Paper has no rich text, so a coloured or weighted span inside a text element loses its styling and inherits the parent's. Split the run into sibling text nodes inside a flex row with `align-items: baseline`.
 - **Wide multi-frame screenshots come back empty** (~6,000px+), so shoot one frame at a time.
 - **Reference assets by absolute path:** `<img src="paper-asset:///…/assets/…">`.
-- **A lane needs `minWidth: 0`.** `flex-grow: 1; flex-basis: 0` loses to the min-content floor when the child text is `white-space: nowrap`, so repeated rows drift by content length. Read widths out of `get_tree_summary` across the rows rather than eyeballing the screenshot.
+- **A lane needs `minWidth: 0`.** `flex-grow: 1; flex-basis: 0` loses to the min-content floor when the child text is `white-space: nowrap`, so repeated rows drift by content length. Where the screenshot shows drift, find the row by comparing widths from `get_tree_summary`, not by eye.
