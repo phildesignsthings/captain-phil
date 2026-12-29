@@ -6,6 +6,12 @@ house_style: true
 
 Each release says what it adds, and whether an install needs `npx skills update` or the install command again. [INSTALL.md](INSTALL.md#updating) has both.
 
+## Faster Paper drawing
+
+- **`paper` writes a page in one call, and screenshots each screen once.** Boards and notes go into the page as top-level frames in one `write_jsx`, in place of a small write and a screenshot per group. The new `references/one-write.md` shows a review page written that way. `show-me` also stops redrawing a repeated pattern on every screen: two or three examples, and one line naming the rest. `audit-design` and `designer-mode` carry the matching lines.
+
+**`update` is enough.** No skill is added or removed.
+
 ## v1
 
 **What v1 adds.** v1 lets any designer drive the suite from their own brain, with Phil's taste as the default.
