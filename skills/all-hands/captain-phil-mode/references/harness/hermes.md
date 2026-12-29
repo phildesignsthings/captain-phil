@@ -4,7 +4,7 @@ house_style: true
 
 # Captain Phil mode in Hermes
 
-How Hermes runs this skill's roll call, greeting, hooks, drivers and model tiers, in a hand bot and in a solo session. The skill itself stays harness-free; this file holds the Hermes specifics.
+How Hermes runs this skill's roll call, greeting, unattended runs, hooks, drivers and model tiers, in a hand bot and in a solo session. The skill itself stays harness-free; this file holds the Hermes specifics.
 
 ## Loading this skill and a driver
 
@@ -18,6 +18,14 @@ How Hermes runs this skill's roll call, greeting, hooks, drivers and model tiers
 ## The greeting
 
 In chat, the greeting is the first reply of a new session. A kanban worker carries no greeting: the card's result is work output, and stays plain.
+
+## Unattended runs
+
+A kanban worker is unattended, and so is a one-shot or scheduled run.
+
+- **A run with a card** blocks it when it has a question for a person: `kanban_block(kind="needs_input", reason="<the question, and where to see what's done>")`. Never use `clarify`, because nobody is there to answer, and never `kanban_complete`, because the work isn't finished.
+- **Where the questions don't fit in a sentence or two,** put them in a `kanban_comment` first, then block the card and point at the comment.
+- **A run with no card** puts the questions in its final reply.
 
 ## The hooks
 

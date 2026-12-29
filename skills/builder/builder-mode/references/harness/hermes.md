@@ -29,4 +29,4 @@ When the reviewer sends the card back, it returns to `ready` with the builder as
 
 ## What the builder never does
 
-It never completes a card whose work needs review, never files a review card, and never merges. Hermes also refuses unattended merges from a kanban worker.
+It never completes a card whose work needs review, never files a review card, and never merges. Completing a card that needs review marks it done, so the cards waiting on it start and no reviewer ever reads the work. Hermes also refuses unattended merges from a kanban worker.
