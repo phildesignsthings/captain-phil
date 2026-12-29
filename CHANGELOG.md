@@ -6,6 +6,12 @@ house_style: true
 
 Each release says what it adds, and whether an install needs `npx skills update` or the install command again. [INSTALL.md](INSTALL.md#updating) has both.
 
+## Faster Paper drawing
+
+- **`paper` writes a page in one call, and screenshots each screen once.** Boards and notes go into the page as top-level frames in one `write_jsx`, in place of a small write and a screenshot per group. The new `references/one-write.md` shows a review page written that way. `show-me` also stops redrawing a repeated pattern on every screen: two or three examples, and one line naming the rest. `audit-design` and `designer-mode` carry the matching lines.
+
+**`update` is enough.** No skill is added or removed.
+
 ## v1
 
 **What v1 adds.** v1 lets any designer drive the suite from their own brain, with Phil's taste as the default.
@@ -82,5 +88,11 @@ A crew that shares one seat ran out of usage in its first hours, almost all of i
 - **A board with a broken entry holds the leg.** An entry that isn't a card, such as `null`, prints `HOLD · the board can't be read` instead of crashing the lane check.
 - **One leg draws in Paper at a time.** The Paper app is one shared desktop process. A leg that draws in it is filed with `[paper]` after its weight tag, the leg brief gains a Paper line, and `lane-check.mjs --paper` holds the leg while any running or in-review card holds Paper. A card tagged `[paper]` or saying `**Paper:** yes` holds it, and otherwise one saying `**Paper:** no` doesn't. Otherwise a card holds it when its brief's Hand line says designer or it's assigned to the designer. Failing both, it doesn't when the Hand line names the navigator, builder, reviewer or scribe. A card with neither a Hand line nor a Paper tag or mark holds it too, unless it's running and assigned to the navigator, builder or scribe, because review moves a card off its designer.
 - **Two heavy test steps at a time per machine.** A full test suite run, a recorded check run or a map or screen shot sweep waits for one of two slots, taken with `captain-phil-mode`'s new `scripts/heavy-slot.mjs` and released after, pass or fail. A slot older than 3 hours is taken over. Hands still write code in parallel.
+
+**`update` is enough.** No skill is added or removed.
+
+## Repeating a node in Paper
+
+- **`paper` says one thing about repeating a node.** Use `duplicate_nodes`. Clone inside `write_html`, which Paper marks deprecated, only where each copy needs a set place in the order. The reason it gives for writing a page in one call holds for a designer working alone.
 
 **`update` is enough.** No skill is added or removed.
