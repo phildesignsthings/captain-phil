@@ -8,7 +8,7 @@ How the scribe bot ends a card in Hermes. The card itself stays harness-free.
 
 ## Ending a card
 
-A card whose work needs review ends with `kanban_request_review`, never `kanban_complete`:
+A card whose work needs review ends with `kanban_request_review`, never `kanban_complete`. Completing marks the card done, so the cards waiting on it start and no reviewer ever reads the work. The call:
 
 ```text
 kanban_request_review(

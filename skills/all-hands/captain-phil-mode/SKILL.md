@@ -41,6 +41,11 @@ A design call loads `design-process`; anything that animates loads `motion`.
 - **In a design review, the merged taste outranks the copy a spec wrote.**
 - **Hue alone never carries a signal.** The rules are in [Colour](#colour).
 - **Load `unslop` or `decision-request` the first time a step calls it,** and apply it from context after that without loading it again.
+- **In an unattended run, never wait for a person.** A run is unattended where nobody can answer before it ends. A live chat is not, and nothing changes there: ask and wait. This rule covers every step, in any skill, that waits for a person (a nod, a go, a choice, a sign-off, a login), and it outranks the step's own "wait".
+  - Where the brief already answers the question, carry on without asking.
+  - A brief that answers only part of it doesn't count. Never guess the rest, and never take a default for the person: a default "go" is theirs to give.
+  - Otherwise end the job and say what it needs: each question, and where to see what's done so far. A gate that closes may end by saying it's ready to look at.
+  - The harness page says how to tell a run is unattended, and how to end it.
 - **Work reaches a hand through its driver.** In a solo session you hold every hand: when the work reaches a moment in [The map](#the-map), load that hand's driver and follow it until the work leaves that hand. A hand's own session loads its driver from the start, and a moment its driver lists under Not mine goes to the hand named there.
 
 ## Steps
@@ -153,6 +158,16 @@ Route the correction by what it is, and write a memory only for the last row.
 3. Invoke `unslop` on the commit message.
 4. Invoke `open-pr` (builder) where the work is being raised, and `unslop` the body before `gh pr create`.
 
+### Before updating a branch that is behind its base
+
+An update is a new commit nobody has reviewed, so being behind is not a reason on its own. Update the branch only where one of these is true:
+
+1. It conflicts with its base.
+2. Its work or its checks need something the base has and the branch does not.
+3. The brief or the repo's rules ask for it.
+
+Otherwise leave it as it is.
+
 ### Before pushing a rewritten branch
 
 After a rebase, an amend or a squash, the push has to replace what the remote holds.
@@ -181,7 +196,7 @@ Two hooks hold the asking rules for the rest of the session. Both run `scripts/p
 
 | You need | Read |
 |---|---|
-| How Claude Code runs the roll call, the greeting, the hooks, a driver and a tier | `references/harness/claude-code.md` |
+| How Claude Code runs the roll call, the greeting, an unattended run, the hooks, a driver and a tier | `references/harness/claude-code.md` |
 | How Hermes runs the same, in a hand bot and in a solo session | `references/harness/hermes.md` |
 | How an overrides entry names its rule, to record a taste call | `references/overrides-format.md` |
 | Where the brain is, and the `taste` slot's three states | `references/captain-lookup.md` |

@@ -27,6 +27,10 @@
 
 <The most this leg may spend before it stops and reports: turns, minutes, or both. The same failure twice inside the budget also stops it.>
 
+## Computer notes
+
+<The path to the filled copy of `computer-notes.template.md` for the computer this leg runs on, to read before starting, or "none".>
+
 ## Harness
 
 <Where the leg runs: the harness, and the model tier from the hand's driver. A leg handed on to another harness names that one too, and its report says which ran it.>

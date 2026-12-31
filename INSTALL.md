@@ -12,6 +12,7 @@ Setup happens once per designer, in two steps: install the skills, then set up t
 |:---|:---|:---|
 | Step 1 | The skills | Globally (default), or the product repo if the team asked |
 | Step 2 | `captain.json`, the brain's index, and the pointer file to it | The brain's root, and `~/.claude/captain.json` |
+| Notes about a computer (optional) | One page of notes per computer | Outside any product repo, such as the brain |
 | Add a product repo | One host file per product repo, `hosts/<repo>.json`, and the repo's entry in `captain.json` | The brain |
 | The packages | The skills as a Claude Code plugin, or as a Hermes package for hand bots, in place of step 1 | A clone of this repo |
 
@@ -88,6 +89,17 @@ Done when:
 - `node -e 'JSON.parse(require("fs").readFileSync("captain.json", "utf8"))'` exits 0 in the brain.
 - `products` is `[]`, or lists only repos added through [Add a product repo](#add-a-product-repo).
 - `cat ~/.claude/captain.json` prints the brain's path, or `CAPTAIN_BRAIN` holds it.
+
+## Notes about a computer
+
+This part is optional. Run it once for each new computer the skills work on, after step 1. The page holds what a job needs to know about that computer before it starts.
+
+1. Find the blank page, which step 1 installed: `~/.agents/skills/run-voyage/assets/computer-notes.template.md` for a global install, or `.agents/skills/run-voyage/assets/computer-notes.template.md` in the project for a project install.
+2. Copy it to a folder outside any product repo, such as the brain, and name the copy after the computer. Leave the installed page blank, because an update overwrites it.
+3. Add notes as you learn them, one to a line. Never write down a password or a token: say where the login is kept.
+4. Give the copy's path under "Computer notes" in the brief of each job that runs on that computer.
+
+Done when: the copy exists outside every product repo, and holds no password or token.
 
 ## Add a product repo
 

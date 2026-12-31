@@ -4,7 +4,7 @@ house_style: true
 
 # Captain Phil mode in Claude Code
 
-How Claude Code runs this skill's roll call, greeting, hooks, drivers and model tiers. The skill itself stays harness-free; this file holds the Claude Code specifics.
+How Claude Code runs this skill's roll call, greeting, unattended runs, hooks, drivers and model tiers. The skill itself stays harness-free; this file holds the Claude Code specifics.
 
 ## The roll call
 
@@ -19,6 +19,15 @@ Run it as a plain step. A `` !`…` `` command line in the skill would end a `cl
 ## The greeting
 
 The greeting is the first reply of the session, before `confirm-scope` reads the request back. A `claude -p` run that reports to a person greets the same way. A run whose output is a commit, a pull request or a job's report for people at work carries no greeting.
+
+## Unattended runs
+
+A run is unattended where either of these is true:
+
+- `echo $CLAUDE_CODE_ENTRYPOINT` prints `sdk-cli`, which means a one-shot `claude -p` run. In a chat it prints `cli`.
+- The brief says nobody will answer.
+
+The final reply is the job's result. Where the job needs an answer from a person, put the questions there, with where to see what's done so far, and end the turn. Don't use the AskUserQuestion tool.
 
 ## The hooks
 
