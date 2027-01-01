@@ -50,6 +50,16 @@ The short version: find the tests folder, read the plan, survey the repo's test 
 - **Write only into the brain,** after a yes, and never into the product repo. Into the tests folder, only the move in step 6.
 - **Build nothing and run nothing that changes the repo.** The survey reads.
 
+## By level
+
+The levels are in `captain-phil-mode` § Levels.
+
+- **Silly:** write no test plan. Say so in one line and stop.
+- **Normal:** keep it short. One flow per promised behaviour, and one per control in a set. Add a flow for how it fails only where the source asks for one.
+- **Careful:** every step below.
+
+After "harden it", the source is what the designer asked for, plus the project's `SKIPPED.md`.
+
 ## Steps
 
 ### 1. Find the tests folder
@@ -86,7 +96,7 @@ Write the card in the shape `references/test-card.md` gives: build, start, tier,
 
 1. Write one flow per behaviour from step 2, with its steps in order and one `pass:` line.
 2. Where a behaviour covers a set of controls, list every interactive control in the set from the survey, and write one flow per control, named for it. Each one clicks that control and reads that control's resulting state.
-3. Add one flow for the obvious way it fails, such as bad input, an empty state or no network, where the source covers that case.
+3. At Careful, add one flow for the obvious way it fails, such as bad input, an empty state or no network, where the source covers that case.
 4. List what is out of scope in plain words, so "didn't test" in the report is honest.
 
 ### 5. Read it as the builder

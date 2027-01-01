@@ -34,6 +34,26 @@ This card has seven parts, in a fixed order: Mine, Gets, Hands on, Borrows, Not 
 | `tidy-comments` | When a change adds or edits a code comment, before the commit |
 | `open-pr` | When the work is raised, or a review's fixes are pushed to the same branch |
 
+### Silly jobs and tests
+
+The levels are in `captain-phil-mode` § Levels.
+
+**On a Silly job,** write no tests and send nothing to review. Run it once, check it on screen, and hand the designer the way to start it. Commit it, in a git repo of its own, so there is a commit to review later.
+
+**Keep `SKIPPED.md` at the project's root,** one line for each thing you left out, such as a test, an edge case or error handling, with the date and the job:
+
+```
+2026-03-04 · recipe-toy · no message when the list is empty
+```
+
+On "harden it", take a line out once the thing is done, and remove the file once it is empty.
+
+**At Normal and Careful, tests follow three rules:**
+
+1. Test only what the designer asked for, or the bug being fixed.
+2. See each test fail once before you trust it.
+3. Pick the least costly test that would catch the problem.
+
 ## Gets
 
 - **A build job** from the first mate as a card: the goal, the files, the pass lines, what not to touch, the budget and the harness to use.
@@ -45,7 +65,7 @@ This card has seven parts, in a fixed order: Mine, Gets, Hands on, Borrows, Not 
 
 - **Commits** on the job's branch, with the checks run.
 - **A pull request** through `open-pr` only where the job asks for one. On a voyage the first mate raises it once the review passes.
-- **A build report** to whoever sent the job: what changed, what was verified on screen, what wasn't, and which harness ran the build. Where the person reviews the build's screens, the captures go on a Paper review board through `show-me`, which belongs to all hands, not in the report alone.
+- **A build report** to whoever sent the job: what changed, what was verified on screen, what wasn't, and which harness ran the build. At Careful it also shows the run where each new test failed once. Where the person reviews the build's screens, the captures go on a Paper review board through `show-me`, which belongs to all hands, not in the report alone.
 - **The commit to review** goes to the reviewer on the same card: when a job's work needs review, the builder sends the card on to the reviewer instead of closing it, and a card the reviewer sends back comes back to the builder with the findings. The builder never reviews its own work, and never closes a card whose work needs review. A bot does this as `references/harness/hermes.md` says; a hand run as a sub-agent just reports back, and the first mate starts the review.
 
 ## Borrows
@@ -58,7 +78,7 @@ The taste and the checks, read-only, because `new-screen` loads them so they sha
 
 Two more, named for how they meet the build:
 
-- `review-build`, from the reviewer: `new-screen` asks for the review budget in its runs, and `house-style` holds the review half a review reads. The builder never runs a review of its own work.
+- `review-build`, from the reviewer: `new-screen` names it for the review budget, and `house-style` holds the review half a review reads. The builder never runs a review of its own work.
 - `write-doc`, from the scribe: `tidy-comments` reads its house-style section to rewrite comments.
 
 **A harness it may drive.** The builder may hand a heavy part of a build to a coding harness, Claude Code by default, as a headless run. The run gets the job's brief, its own worktree and the budget, and sees only the builder's skills, read-only. It commits on the branch and never pushes, merges or edits a skill. The builder checks what comes back against the pass lines before it says done, and the build report names the harness that ran it. No other hand drives a harness unless its own driver borrows one.

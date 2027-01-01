@@ -34,6 +34,12 @@ metadata:
 
 Call the thing by the word in `surfaces.unit` in every line printed. A repo that calls them prototypes and a skill that calls them surfaces are two vocabularies the designer has to translate between on every turn.
 
+## A Silly prototype
+
+A prototype can start as Silly (`captain-phil-mode` § Levels) where it is a throwaway in a project of its own. Inside the team's product repo it never is, so a surface under its `surfaces.root` starts at Normal or higher.
+
+For a Silly one, ask once where its new folder goes, make it a git repo, and commit what you scaffold. The product repo's host slots don't describe it, so read them as absent. Skip the tracker question and the `records.design` entry. Start its `SKIPPED.md`. At step 4, start it the way its own project starts, and open it once.
+
 ## 1. Interview first
 
 **Skip a question a form already answered.** Where the folder exists because somebody scaffolded it elsewhere, read what is in it and go to step 2. Re-asking what a file already says reads as the scaffold having failed.

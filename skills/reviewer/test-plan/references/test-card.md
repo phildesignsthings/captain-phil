@@ -91,7 +91,7 @@ flows:
 
 ## The obvious failure
 
-Add one flow for the way the feature most plainly fails, where the source covers that case: bad input, an empty state, no network, a list longer than the screen. Where the source says nothing about it, list it under `out_of_scope` instead, so the review does not hold the build to a promise nobody made.
+At Careful, add one flow for the way the feature most plainly fails, where the source covers that case: bad input, an empty state, no network, a list longer than the screen. At Normal, add it only where the source asks for one. Where the source says nothing about it, list it under `out_of_scope` instead, so the review does not hold the build to a promise nobody made.
 
 ## The bounce
 

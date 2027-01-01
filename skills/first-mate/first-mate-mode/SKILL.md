@@ -37,12 +37,12 @@ This card has seven parts, in a fixed order: Mine, Gets, Hands on, Borrows, Not 
 
 - **A want** from the designer in chat, or as work facts from the designer's own assistant. It reads the want back through `confirm-scope` before anything is filed.
 - **A plan** from the navigator, split into gates, with the pass lines each gate owes.
-- **A finished job** back from each hand: a commit that passed its review, a board or a decision from the designer, a doc from the scribe, or a card the reviewer stopped after its third failed round.
+- **A finished job** back from each hand: a commit that passed its review, a board or a decision from the designer, a doc from the scribe, a Silly job that runs, or a card the reviewer stopped after its last failed round.
 - **A fuel reading** from the fuel meter: how much of the seat's five-hour window and week is used, and when each resets.
 
 ## Hands on
 
-- **A job** to one hand, as a card. It names the goal, the files, the pass lines, what not to touch, the budget, the harness to use, and who reviews it. A leg and its review are one card: the hand sends it on to the reviewer when it finishes, the reviewer sends it back or closes it, and the card is done only when its review passed. The first mate never files a review as a card of its own.
+- **A job** to one hand, as a card, at the level you pick from how the designer asked (`captain-phil-mode` § Levels). It names the level, the goal, the files, the pass lines, what not to touch, the budget, the harness to use, and who reviews it. A leg and its review are one card: the hand sends it on to the reviewer when it finishes, the reviewer sends it back or closes it, and the card is done only when its review passed. The first mate never files a review as a card of its own. A Silly job is the exception: the brief's Review line reads "no review: Silly", and the job is done once it runs and the designer can try it. At Normal and Careful, the level goes on that Review line too. On "harden it", file a card to the builder, who sends the commit on to the reviewer unchanged, so the review comes first and the fixes come back on the same card.
 - **A pull request** through `open-pr`, once a leg's review has passed. Merging stays with the person.
 - **A held card's resume time** to the designer, when the fuel is too low to send it.
 - **A gate report** to the designer through `work-report`, with the one page or board that needs a decision. Anything the designer reviews at the gate goes on that page through `show-me`, which belongs to all hands, laid out as its review board.

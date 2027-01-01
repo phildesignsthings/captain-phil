@@ -46,7 +46,10 @@ The short version: pin the commit, make a fresh worktree at it, read the rules f
 - **Ask before reading the designer's own harness settings.** They sit outside the repo and the brain. The harness file names them.
 - **Never edit a saved report.** A later answer goes in the next message, not into the file.
 - **Every finding has a severity and a place:** `important`, `nit` or `pre-existing`, with file and line, plus the command or the steps that show it. No place, no finding.
-- **Three rounds per branch, then the designer.** Where the same check fails a third time on one branch, stop and hand it to them. There is no fourth round.
+- **The level sets the rounds,** counted per branch (`captain-phil-mode` § Levels):
+  - **Careful:** three rounds, then the designer. Where the same check fails a third time on one branch, stop and hand it to them. There is no fourth round.
+  - **Normal:** one pass plus the fix. Round 2 checks only the fix: whether each important finding is gone, and whether the fix broke anything. Where one still fails, hand it to the designer. There is no third round.
+  - **Silly:** no review until the designer says "harden it".
 - **Never write "looks good".** A clean review says what it checked.
 
 ## Steps
@@ -66,10 +69,12 @@ A review is worth something only where the build that made the change could not 
 
 1. Resolve what the designer named to one SHA (`git rev-parse <ref>`), and to the branch it is on. For a pull request, read its head, its head branch and its base. For a bare commit, take the one branch `git branch -r --contains <sha>` lists, and ask the designer where it lists none or several.
 2. Resolve the base: the pull request's base, then `git.trunk`, then the remote's default branch. Run `git fetch` first, and diff against `origin/<base>`, never a local branch that can lag.
-3. Count the round per branch, from the reports in `<plans>/reviews/` for this test plan and this branch, as `references/review-report.md` § Rounds names them. A review of another branch against the same test plan does not count. Where there is nowhere to save reports, ask the designer which round this is. A fourth round stops here, under the three-rounds rule.
+3. Count the round per branch, from the reports in `<plans>/reviews/` for this test plan and this branch, as `references/review-report.md` § Rounds names them. A review of another branch against the same test plan does not count. Where there is nowhere to save reports, ask the designer which round this is. A round past the level's last one stops here.
 4. End the turn where `.context/` is not ignored and the exclude line can't be added. Run the check in `references/scratch-worktrees.md` § Ignore the scratch folder locally. Where the append is refused, or the check still exits 1, print the exact `printf` line with the absolute path, ask the designer to run it in their own terminal, and stop. Read nothing through git objects, run no other step, and save no report and no verdict until they answer. Once they say it is done and the check exits 0, go on to step 5.
 5. Where the designer declines the line, ask whether they want a code read through git objects (`git show <sha>:<path>`) with no browser run, or no review. Do a code read only where they choose it. Skip `qa-run` in § 6. Check every finding, and write `not measured: no browser run (<reason>)` under Didn't test, such as `(you declined the .context/ exclude line)`.
 6. Otherwise make a fresh worktree at the SHA named `review-<short sha>`, in the product repo's `.context/worktrees/`, as `references/scratch-worktrees.md` says.
+
+**After "harden it",** the first round reads the whole project, not one change. Read `SKIPPED.md` at the commit first, and check each of its lines. A new project may have no remote, so in step 3 skip the fetch and the base, and take the branch that is checked out. The base is the empty tree, `git hash-object -t tree /dev/null`, here and in step 4, where the changed files are `git diff --name-only <base> <sha>`. Give the reviewer in step 5 that hash and `SKIPPED.md`, and tell it to diff with `git diff <base> <sha>` and read messages with `git log <sha>`, because a tree takes no `...` or `..` range.
 
 ### 4. Read the rules from outside the change
 

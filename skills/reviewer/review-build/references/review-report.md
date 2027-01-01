@@ -3,7 +3,7 @@ house_style: true
 read_when:
   - "`review-build` is about to write its report"
   - "A finding needs a severity tag, or its tag looks wrong"
-  - "A round has to be counted, or a third round has failed"
+  - "A round has to be counted, or the last round has failed"
   - "Something the review missed has turned up, and might become a checklist item"
 ---
 
@@ -14,7 +14,7 @@ The report is the only part of a review the designer reads, so it carries the co
 ## The shape
 
 ```
-Reviewed <sha> on <branch> (<repo>#<pull request>), round <n> of 3.
+Reviewed <sha> on <branch> (<repo>#<pull request>), round <n> of <2 at Normal, 3 at Careful>.
 
 important
 - <what is wrong, and who it hits>. <file>:<line>. Repro: <command or steps>.
@@ -44,7 +44,7 @@ VERDICT: PASS
 | `nit` | The change works, and could read better | A name, a small duplication, a comment that restates the code. Never blocking |
 | `pre-existing` | The problem is on the base already | Reported so it is not lost, and never held against the change |
 
-A tag is about the change, not about how strongly you feel. Where you cannot say which flow or rule an important finding breaks, it is a nit.
+A tag is about the change, not about how strongly you feel. Where you cannot say which flow or rule an important finding breaks, it is a nit. At Normal, fewer things are `important`, as `reviewer-mode` § What each level gets says.
 
 ## A place and a repro
 
@@ -56,7 +56,8 @@ Commit messages and trailers are outside `git diff`. Where a checklist item is a
 
 - **Rounds are counted per branch.** A round is one review of one pinned commit on one branch. Its report is saved as `<plans>/reviews/<test plan name>--<branch>-r<n>.md`, with each `/` in the branch name written as `-`, so the next round on that branch counts from disk. A second branch built against the same test plan, such as a fix tried two ways, starts at round 1. Where there is nowhere to save it, ask the designer which round this is.
 - **A later round starts from the last one on the same branch.** Read the previous report, check each of its findings against this round's commit first, and say which are fixed. Then read the part of the diff that changed since the previous round's commit (`git diff <previous sha> <sha>`).
-- **Three rounds, then the designer.** Where the same check fails a third time on one branch, the report ends with that check, its three results, and one line handing it to the designer. There is no fourth round.
+- **Normal is one pass plus the fix.** Round 2 reads only the diff since round 1's commit, and reports only whether each important finding is fixed and what the fix broke. Where one still fails, the report ends with that check, both results, and one line handing it to the designer.
+- **Careful is three rounds, then the designer.** Where the same check fails a third time on one branch, the report ends with that check, its three results, and one line handing it to the designer. There is no fourth round.
 
 ## Misses become rules
 
