@@ -8,7 +8,7 @@ Each release says what it adds, and whether an install needs `npx skills update`
 
 ## Silly, Normal and Careful
 
-- **Each job has a level that sets how hard it is checked.** A Silly job is a throwaway in a project of its own: you try it before any review, and what was left out is listed in its `SKIPPED.md`. Say "harden it" and the review starts from that list. Normal, the level when you don't say, is one review pass plus a check of the fix. Careful keeps up to three rounds, and covers passwords or keys, deleting files, real user or client data, and anything that ships or goes online. [`captain-phil-mode`](skills/all-hands/captain-phil-mode/SKILL.md#levels) defines them.
+- **Each job has a level that sets how hard it is checked.** A Silly job is a throwaway in a project of its own: you try it before any review, and what was left out is listed in its `SKIPPED.md`. Say "harden it" and the review starts from that list. Normal, the level when the ask doesn't make it clear, is one review pass plus a check of the fix. Careful keeps up to three rounds, and covers passwords or keys, deleting files, real user or client data, and anything that ships or goes online. [`captain-phil-mode`](skills/all-hands/captain-phil-mode/SKILL.md#levels) defines them.
 
 **`update` is enough.** No skill is added or removed.
 

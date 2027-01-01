@@ -125,7 +125,7 @@ A step that names another hand's skill runs through that hand: in a solo session
 
 1. Invoke `confirm-scope` where the request is prose describing a want. Invoke `gate` (first mate) where it picks up a wrapped gate or a handoff.
 2. Plan in gates where the work is bigger than one, and size each gate to fit a 250k context window.
-3. Leave the review budget to `new-screen` § 2, step 5 (builder), which asks it as its own question after the nod, with a default the designer takes by saying "go". Where the work has no new screen, ask it once in those same words before the first `review-build`. Where the designer has named a budget, or the job is Silly, ask nothing.
+3. The job's level sets the review budget, so never ask for one: none at Silly, one review pass and a check of the fix at Normal, up to three review rounds at Careful. Skip the budget question in `new-screen` § 2, step 5 (builder).
 
 ### Before asking the designer anything
 
