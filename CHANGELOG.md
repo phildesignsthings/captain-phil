@@ -6,6 +6,12 @@ house_style: true
 
 Each release says what it adds, and whether an install needs `npx skills update` or the install command again. [INSTALL.md](INSTALL.md#updating) has both.
 
+## Silly, Normal and Careful
+
+- **Each job has a level that sets how hard it is checked.** A Silly job is a throwaway in a project of its own: you try it before any review, and what was left out is listed in its `SKIPPED.md`. Say "harden it" and the review starts from that list. Normal, the level when you don't say, is one review pass plus a check of the fix. Careful keeps up to three rounds, and covers passwords or keys, deleting files, real user or client data, and anything that ships or goes online. [`captain-phil-mode`](skills/all-hands/captain-phil-mode/SKILL.md#levels) defines them.
+
+**`update` is enough.** No skill is added or removed.
+
 ## Faster Paper drawing
 
 - **`paper` writes a page in one call, and screenshots each screen once.** Boards and notes go into the page as top-level frames in one `write_jsx`, in place of a small write and a screenshot per group. The new `references/one-write.md` shows a review page written that way. `show-me` also stops redrawing a repeated pattern on every screen: two or three examples, and one line naming the rest. `audit-design` and `designer-mode` carry the matching lines.

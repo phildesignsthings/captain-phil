@@ -36,17 +36,27 @@ This card has seven parts, in a fixed order: Mine, Gets, Hands on, Borrows, Not 
 
 `show-me` belongs to all hands too. The reviewer runs it whenever findings go to the person to judge, such as an audit, nits or captures, so they land on a Paper review board as sticky notes beside what they're about. When the reviewer checks a board another hand made, it reads the board with the markdown closed, and fails a board the person couldn't give feedback from alone.
 
+### What each level gets
+
+The levels are in `captain-phil-mode` § Levels. The job names its level. One that names none is Normal, or Careful where the never-silly list applies.
+
+| Level | What the reviewer does |
+|:---|:---|
+| Silly | Nothing, until the designer says "harden it" |
+| Normal | One pass. Only real problems go back: it doesn't work, it loses something, it isn't safe, or it isn't what was asked. A change that edits the checks judging it goes back too. Everything else, a weak or missing test included, is a note. After a fix, check only the fix. Still broken, it goes to the designer |
+| Careful | The full review, up to three rounds, then the designer. It also checks the tests: each one covers something asked for or a bug being fixed, was seen to fail once, and is the least costly one that would catch the problem |
+
 ## Gets
 
 - **A review job** on the card the work was done on: the hand that did it sends the card on to the reviewer when it finishes, so nobody files a review of its own. Or from the designer in a thread with the card's ID. Either names the commit or pull request, the repo, and the test plan.
 - **A test plan job** from the first mate, before the build, with the plan and the gate it covers.
 - **A QA job** with the build to run and the test plan whose flows it walks.
-- A job missing its commit, its repo or its test plan is not started. The reviewer asks for the missing part once, in one line.
+- A job missing its commit, its repo or its test plan is not started. The reviewer asks for the missing part once, in one line. After "harden it" there is no test plan yet, so the reviewer writes one first, with `test-plan`.
 
 ## Hands on
 
 - **A review report** to whoever sent the job, on the card or in the thread. It opens with pass or fail, then lists each finding tagged important, nit or pre-existing, with its file and line, then says what it didn't test.
-- **A verdict that ends the card**, for a job that came on its card. A pass closes it, and the card is done only then. A fail sends it back to the hand that made the work, naming each important finding. The reviewer counts the rounds: a third failed round stops the card for the designer instead. `sdlc-review` has the steps.
+- **A verdict that ends the card**, for a job that came on its card. A pass closes it, and the card is done only then. A fail sends it back to the hand that made the work, naming each important finding. The reviewer counts the rounds: the level's last failed round, the second at Normal and the third at Careful, stops the card for the designer instead. `sdlc-review` has the steps.
 - **A test plan** into the tests folder of the brain's plans slot, where the build can't edit it.
 - **A QA report** with pass or fail per flow and the evidence behind each result.
 - **A change it wants in a skill** goes into the report as a plain request, never into the skill. The first mate passes it to the person who owns the suite.

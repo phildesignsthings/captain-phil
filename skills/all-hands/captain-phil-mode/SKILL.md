@@ -48,6 +48,34 @@ A design call loads `design-process`; anything that animates loads `motion`.
   - The harness page says how to tell a run is unattended, and how to end it.
 - **Work reaches a hand through its driver.** In a solo session you hold every hand: when the work reaches a moment in [The map](#the-map), load that hand's driver and follow it until the work leaves that hand. A hand's own session loads its driver from the start, and a moment its driver lists under Not mine goes to the hand named there.
 
+## Levels
+
+Every job that makes or changes something has a level, which says how hard it is checked.
+
+| Level | It fits | What checks it |
+|:---|:---|:---|
+| Silly | A throwaway to try an idea | Whoever builds it runs it once and hands it over. No test plan, no tests, no review |
+| Normal | Work the designer keeps | A short test plan and one review. After a fix, only the fix is checked |
+| Careful | Work that can do harm, or that the designer asks to have checked hard | A test plan and up to three review rounds |
+
+```
+Silly only in a project of its own,
+never inside the team's product repo
+
+Never silly, always Careful:
+  passwords or keys · deleting files
+  real user or client data
+  anything that ships or goes online
+```
+
+- **A project of its own** is a folder or a repo made for this try. A repo the designer already keeps is not one, so a job there starts at Normal.
+- **Set it per job.** The hand that takes the job picks the level from how the designer asks, and says which in one line. Where a first mate files the job, the first mate picks it. The designer can change it. Nothing stores a default, `captain.json` included.
+- **Where the designer didn't say and it isn't clear,** it is Normal.
+- **A job that turns out to touch the never-silly list** is Careful from then on. Say so in one line.
+- **A Silly job keeps a `SKIPPED.md`** in the project, listing what was left out.
+- **"Harden it"** is the designer moving a Silly job up to Normal, or to Careful where the list says so. The reviewer goes first: it starts from `SKIPPED.md` and reads the whole project as it stands. The builder fixes what comes back, and the review's pass ends the job. A `SKIPPED.md` line nobody had to act on stays in the file.
+- **The level wins over other pages.** Where a skill counts review rounds, or asks for a review because a repo changed, the level's answer holds: none at Silly, the fix and no more at Normal, up to three rounds at Careful.
+
 ## Steps
 
 Run these in order when the session opens, before the checklist below invokes `confirm-scope` or `gate`. Then run each checklist as its action comes up. How each harness runs the roll call and shows the greeting is in `references/harness/claude-code.md` and `references/harness/hermes.md`.
@@ -97,7 +125,7 @@ A step that names another hand's skill runs through that hand: in a solo session
 
 1. Invoke `confirm-scope` where the request is prose describing a want. Invoke `gate` (first mate) where it picks up a wrapped gate or a handoff.
 2. Plan in gates where the work is bigger than one, and size each gate to fit a 250k context window.
-3. Leave the review budget to `new-screen` § 2, step 5 (builder), which asks it as its own question after the nod, with a default the designer takes by saying "go". Where the work has no new screen, ask it once in those same words before the first `review-build`. Where the designer has named a budget, ask nothing.
+3. Leave the review budget to `new-screen` § 2, step 5 (builder), which asks it as its own question after the nod, with a default the designer takes by saying "go". Where the work has no new screen, ask it once in those same words before the first `review-build`. Where the designer has named a budget, or the job is Silly, ask nothing.
 
 ### Before asking the designer anything
 

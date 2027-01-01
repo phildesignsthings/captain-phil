@@ -34,6 +34,26 @@ This card has seven parts, in a fixed order: Mine, Gets, Hands on, Borrows, Not 
 | `tidy-comments` | When a change adds or edits a code comment, before the commit |
 | `open-pr` | When the work is raised, or a review's fixes are pushed to the same branch |
 
+### Silly jobs and tests
+
+The levels are in `captain-phil-mode` § Levels.
+
+**On a Silly job,** write no tests and send nothing to review. Run it once, check it on screen, and hand the designer the way to start it. Commit it, in a git repo of its own, so there is a commit to review later.
+
+**Keep `SKIPPED.md` at the project's root,** one line for each thing you left out, such as a test, an edge case or error handling, with the date and the job:
+
+```
+2026-03-04 · recipe-toy · no message when the list is empty
+```
+
+On "harden it", take a line out once the thing is done, and remove the file once it is empty.
+
+**At Normal and Careful, tests follow three rules:**
+
+1. Test only what the designer asked for, or the bug being fixed.
+2. See each test fail once before you trust it.
+3. Pick the least costly test that would catch the problem.
+
 ## Gets
 
 - **A build job** from the first mate as a card: the goal, the files, the pass lines, what not to touch, the budget and the harness to use.
